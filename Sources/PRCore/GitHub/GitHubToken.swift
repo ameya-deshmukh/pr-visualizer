@@ -4,7 +4,7 @@ import Security
 extension GitHubClient {
     /// Verify a candidate before replacing a working credential.
     public static func connect(token: String) async throws -> String {
-        let login = try await GitHubClient { try await GitHubToken.get($0, token: token) }.login()
+        let login = try await GitHubClient { try await GitHubToken.request($0, token: token) }.login()
         try Task.checkCancellation()
         let data = Data(try GitHubToken.checked(token).utf8)
         let query = GitHubToken.query
@@ -61,7 +61,7 @@ enum GitHubToken {
         return token
     }
 
-    static func get(_ path: String, token: String) async throws -> Data {
+    static func request(_ path: String, token: String, put: [String: String]? = nil) async throws -> Data {
         guard let url = URL(string: "https://api.github.com/\(path)") else {
             throw GitHubFailure("Invalid GitHub request.")
         }
@@ -69,9 +69,18 @@ enum GitHubToken {
         request.setValue("Bearer \(try checked(token))", forHTTPHeaderField: "Authorization")
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         request.setValue("PR-Visualizer", forHTTPHeaderField: "User-Agent")
+        if let put {
+            request.httpMethod = "PUT"
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = try JSONEncoder().encode(put)
+        }
         let (data, response) = try await session.data(for: request)
         switch (response as? HTTPURLResponse)?.statusCode {
         case 200: return data
+        case 202 where put != nil: return data
+        case 409, 422: throw GitHubFailure.changed
+        case 405: throw GitHubFailure("GitHub blocked the merge. Check required reviews, checks and squash settings.")
+        case _ where put != nil: throw GitHubFailure.writeFailed
         case 401: throw GitHubFailure("GitHub rejected the token. Check its value and expiration.")
         case 403, 404:
             throw GitHubFailure("Check the repository name, token access, Pull requests read permission and rate limit.")

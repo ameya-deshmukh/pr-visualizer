@@ -1,6 +1,6 @@
 # Working on PR Visualizer
 
-PR Visualizer is a native macOS reader for GitHub pull requests. Keep the app useful without a local checkout.
+PR Visualizer is a native macOS review app for GitHub pull requests. Keep the app useful without a local checkout.
 
 ## Change process
 
@@ -11,7 +11,8 @@ PR Visualizer is a native macOS reader for GitHub pull requests. Keep the app us
 
 ## Trust boundaries
 
-- GitHub access is read-only. Fetch PR data only for selected repositories. Never post reviews, push changes, run a checkout or execute code from a PR.
+- Browsing is read-only. Fetch PR data only for selected repositories. A squash merge, branch update or conflict resolution push requires a separate explicit confirmation for that PR. Recheck account, repository, branches and revisions. Pin every write to the reviewed head. Never bypass branch rules or post reviews.
+- Resolve only same-repository conflicts in a private temporary bare Git repository. Never check out or execute PR code, run hooks or give Git access to a model. Preview the proposed edits before publishing a fast-forward update to the PR branch.
 - Never persist or log tokens, prompts, patches or model responses. Store personal access tokens only in Keychain. Keep authentication out of subprocess arguments and model input.
 - Require an explicit generation action. Explain what goes to the selected model provider. Treat PR metadata, diffs and model responses as untrusted. Disable model tools, validate structured output, and render native views only.
 - Do not send private PR content to live services in tests. Use fixture data. Keep demo content clearly labeled and separate from real repositories.

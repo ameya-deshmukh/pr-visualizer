@@ -9,22 +9,28 @@ struct GitHubFailure: LocalizedError {
     init(_ message: String) { errorDescription = message }
 }
 
-/// Read-only GitHub.com endpoints. Repository discovery never triggers a pull or file fetch.
+/// GitHub.com transport. Repository discovery never triggers a pull or file fetch.
 public struct GitHubClient: Sendable {
     private static let pageSize = 100
     private let get: @Sendable (String) async throws -> Data
 
+    typealias Put = @Sendable (String, [String: String]) async throws -> Data
+    let put: Put
+
     public init(source: GitHubSource) {
-        self.init { path in
-            switch source {
-            case .cli: try await GitHubCLI.get(path)
-            case .token: try await GitHubToken.get(path, token: GitHubToken.read())
-            }
+        switch source {
+        case .cli:
+            self.init(get: { try await GitHubCLI.request($0) }, put: { try await GitHubCLI.request($0, put: $1) })
+        case .token:
+            self.init(get: { try await GitHubToken.request($0, token: GitHubToken.read()) },
+                      put: { try await GitHubToken.request($0, token: GitHubToken.read(), put: $1) })
         }
     }
 
-    init(get: @escaping @Sendable (String) async throws -> Data) {
+    init(get: @escaping @Sendable (String) async throws -> Data,
+         put: @escaping Put = { _, _ in throw GitHubFailure("Read-only connection.") }) {
         self.get = get
+        self.put = put
     }
 
     public static func isValidRepository(_ repository: String) -> Bool {
@@ -102,6 +108,10 @@ public struct GitHubClient: Sendable {
     }
 
     public func files(for pull: PullRequest) async throws -> [ChangedFile] {
+        try await review(for: pull).files
+    }
+
+    package func review(for pull: PullRequest) async throws -> (files: [ChangedFile], target: MergeTarget?) {
         guard Self.isValidRepository(pull.repository), pull.number > 0 else {
             throw GitHubFailure("Invalid pull request.")
         }
@@ -124,11 +134,11 @@ public struct GitHubClient: Sendable {
             ))
         }
         // A force-push during pagination could otherwise mix revisions in a single visualization.
-        let latest: Revision = try await decode(endpoint)
+        let latest: PullRevision = try await decode(endpoint)
         guard latest.head.sha == pull.headSHA, Set(files.map(\.path)).count == files.count else {
             throw GitHubFailure("This pull request changed. Refresh the list and try again.")
         }
-        return files
+        return (files, latest.target(for: pull))
     }
 
     private func each<Item: Decodable>(
@@ -146,7 +156,7 @@ public struct GitHubClient: Sendable {
         return try await decode("\(path)\(separator)per_page=\(Self.pageSize)&page=\(page)")
     }
 
-    private func decode<Value: Decodable>(_ path: String) async throws -> Value {
+    func decode<Value: Decodable>(_ path: String) async throws -> Value {
         try Task.checkCancellation()
         let data = try await get(path)
         try Task.checkCancellation()
@@ -173,7 +183,6 @@ private struct User: Decodable {
 private struct Repository: Decodable { let fullName: String }
 private struct Head: Decodable { let ref, sha: String }
 private struct Base: Decodable { let ref: String }
-private struct Revision: Decodable { let head: Head }
 
 private struct Pull: Decodable {
     let number: Int

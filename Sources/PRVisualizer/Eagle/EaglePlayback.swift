@@ -27,6 +27,12 @@ struct EaglePlayback: Equatable {
         running = false
     }
 
+    mutating func seek(_ point: EagleTrace.Point, in story: EagleScenario) {
+        seek(point.step, in: story)
+        let count = steps(story)[position(story)].route.count
+        fraction = (Double(point.offset) + 0.5) / Double(max(1, count))
+    }
+
     mutating func toggle(in story: EagleScenario) {
         if finished(story) { seek(0, in: story) }
         running.toggle()
@@ -36,8 +42,9 @@ struct EaglePlayback: Equatable {
 
     mutating func advance(_ seconds: TimeInterval, in story: EagleScenario) {
         guard running else { return }
-        let detail = steps(story)[position(story)].detail
-        let duration = min(9, max(3.6, Double(detail.split(separator: " ").count) * 0.32))
+        let step = steps(story)[position(story)]
+        let reading = min(9, max(3.6, Double(step.detail.split(separator: " ").count) * 0.32))
+        let duration = max(reading, Double(step.route.count) * 1.95)
         fraction += min(max(0, seconds), 0.3) * speed / duration
         if fraction >= 1 {
             index += 1

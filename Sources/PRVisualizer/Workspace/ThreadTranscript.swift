@@ -1,0 +1,58 @@
+import PRCore
+import SwiftUI
+
+struct ThreadTranscript: View {
+    let harness: Harness
+    let accent: Color
+    let openFile: (String) -> Void
+    @Environment(DiagramQuestions.self) private var questions
+
+    var body: some View {
+        let turns = questions.turns
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    ForEach(turns.indices, id: \.self) { index in
+                        let turn = turns[index]
+                        VStack(alignment: .leading, spacing: 10) {
+                            message(turn.question)
+                            reply(turn.response)
+                        }
+                        .id(index)
+                    }
+                    if questions.asking { message(questions.prompt).id(turns.count) }
+                }
+                .textSelection(.enabled).padding(.horizontal, 20).padding(.vertical, 12)
+            }
+            .onChange(of: turns.count, initial: true) {
+                if !turns.isEmpty { proxy.scrollTo(turns.count - 1, anchor: .top) }
+            }
+            .onChange(of: questions.asking) {
+                if questions.asking { proxy.scrollTo(turns.count, anchor: .bottom) }
+            }
+        }
+        .background(Color(nsColor: .textBackgroundColor).opacity(0.55))
+    }
+
+    private func message(_ question: String) -> some View {
+        Text(verbatim: question)
+            .font(.system(size: 14)).lineSpacing(2)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 12).padding(.vertical, 7)
+            .background(accent.opacity(0.13), in: .rect(cornerRadius: 12))
+            .padding(.leading, 42)
+            .frame(maxWidth: .infinity, alignment: .trailing)
+            .accessibilityLabel("You asked \(question)")
+    }
+
+    private func reply(_ answer: Explanation) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label(harness.name, systemImage: "sparkles")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(accent)
+            Text(verbatim: answer.answer).font(.system(size: 14)).lineSpacing(3)
+                .fixedSize(horizontal: false, vertical: true)
+            if !answer.files.isEmpty { FileLinks(paths: answer.files, openFile: openFile) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}

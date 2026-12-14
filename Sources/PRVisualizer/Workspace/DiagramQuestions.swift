@@ -2,40 +2,54 @@ import Foundation
 import Observation
 import PRCore
 
-/// Selection and answers belong to the visible diagram, independent of its generation.
+/// Threads belong to the current diagram. Hiding the panel keeps completed turns in memory.
 @MainActor @Observable
 final class DiagramQuestions {
     private(set) var selection: DiagramSelection?
-    private(set) var answer: Explanation?
+    private(set) var recent: DiagramSelection?
+    private var threads: [DiagramSelection: [DiagramTurn]] = [:]
     private(set) var error: String?
     private var task: Task<Void, Never>?
     static let limit = 500
     var question = "" {
-        didSet { if oldValue != question { answer = nil; error = nil } }
+        didSet { if oldValue != question { error = nil } }
     }
+    var turns: [DiagramTurn] { selection.flatMap { threads[$0] } ?? [] }
     var asking: Bool { task != nil }
+    private var trimmed: String { question.trimmingCharacters(in: .whitespacesAndNewlines) }
+    var prompt: String { trimmed.isEmpty ? "Explain this selection." : trimmed }
+    var canAsk: Bool {
+        selection != nil && !asking && question.count <= Self.limit && (turns.isEmpty || !trimmed.isEmpty)
+    }
 
     func select(_ target: DiagramSelection?) {
         guard target != selection else { return }
         cancel()
         selection = target
+        if !turns.isEmpty { recent = target }
         question = ""
-        answer = nil
         error = nil
     }
 
+    func reset() {
+        select(nil)
+        recent = nil
+        threads.removeAll()
+    }
+
     func ask(in workspace: Workspace) {
-        guard let selection, let pull = workspace.selected, !workspace.generating, !asking,
-              !workspace.files.isEmpty, question.count <= Self.limit else { return }
-        answer = nil
+        guard canAsk, let selection, let pull = workspace.selected,
+              !workspace.generating, !workspace.files.isEmpty else { return }
         error = nil
-        task = Task { [runner = workspace.runner, files = workspace.files, harness = workspace.harness, question] in
+        task = Task { [runner = workspace.runner, files = workspace.files, harness = workspace.harness, prompt, turns] in
             defer { if !Task.isCancelled { task = nil } }
             do {
-                let response = try await runner.explain(selection, question: question, pull: pull,
-                                                        files: files, harness: harness)
+                let response = try await runner.explain(selection, question: prompt, history: turns,
+                                                        pull: pull, files: files, harness: harness)
                 try Task.checkCancellation()
-                answer = response
+                threads[selection, default: []].append(DiagramTurn(question: prompt, response: response))
+                recent = selection
+                question = ""
             } catch {
                 if !Task.isCancelled { self.error = error.localizedDescription }
             }

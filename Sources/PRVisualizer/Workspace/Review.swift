@@ -50,46 +50,54 @@ struct Review: View {
                 }
                 .padding(12).background(.orange.opacity(0.1))
             }
-            Group {
-                if state.loadingFiles {
-                    ProgressView("Loading changed files…")
-                } else if let error = state.filesError {
-                    ContentUnavailableView {
-                        Label("Couldn’t load changes", systemImage: "wifi.exclamationmark")
-                    } description: { Text(error) } actions: {
-                        Button("Refresh") { state.refresh() }
+            GeometryReader { area in
+                VStack(spacing: 0) {
+                    diagram(visual)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .clipped()
+                    if let selection = state.questions.selection {
+                        ExplanationBar(workspace: state, selection: selection, availableHeight: area.size.height,
+                                       openFile: openFile)
+                            .id(selection)
                     }
-                } else if state.generating {
-                    VStack(spacing: 14) {
-                        ProgressView()
-                        Text("Creating your \(state.mode.label.title.lowercased()) with \(state.harness.name)…")
-                            .font(.headline)
-                        Text("Switching styles, harnesses or PRs cancels this request.").foregroundStyle(.secondary)
-                    }
-                } else if let visual {
-                    switch visual {
-                    case .sketchbook(let story):
-                        SketchbookPage(story: story, openFile: openFile) {
-                            sketchHeading(story)
-                        }.id(story)
-                    case .steps(let steps):
-                        VisualizationCanvas(mode: state.mode, visualization: steps, openFile: openFile)
-                    }
-                } else if state.files.isEmpty {
-                    ContentUnavailableView("No files changed", systemImage: "doc")
-                } else {
-                    preview
                 }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            if let selection = state.questions.selection {
-                Divider()
-                ExplanationBar(workspace: state, selection: selection, openFile: openFile)
             }
         }
         .environment(state.questions)
         .sheet(item: $inspecting) { file in
             PatchViewer(files: state.files, selected: file)
+        }
+    }
+
+    @ViewBuilder private func diagram(_ visual: VisualResult?) -> some View {
+        if state.loadingFiles {
+            ProgressView("Loading changed files…")
+        } else if let error = state.filesError {
+            ContentUnavailableView {
+                Label("Couldn’t load changes", systemImage: "wifi.exclamationmark")
+            } description: { Text(error) } actions: {
+                Button("Refresh") { state.refresh() }
+            }
+        } else if state.generating {
+            VStack(spacing: 14) {
+                ProgressView()
+                Text("Creating your \(state.mode.label.title.lowercased()) with \(state.harness.name)…")
+                    .font(.headline)
+                Text("Switching styles, harnesses or PRs cancels this request.").foregroundStyle(.secondary)
+            }
+        } else if let visual {
+            switch visual {
+            case .sketchbook(let story):
+                SketchbookPage(story: story, openFile: openFile) {
+                    sketchHeading(story)
+                }.id(story)
+            case .steps(let steps):
+                VisualizationCanvas(mode: state.mode, visualization: steps, openFile: openFile)
+            }
+        } else if state.files.isEmpty {
+            ContentUnavailableView("No files changed", systemImage: "doc")
+        } else {
+            preview
         }
     }
 
@@ -123,7 +131,7 @@ struct Review: View {
                     heading(showFiles: false).frame(width: 530).padding(20)
                 }
             Spacer(minLength: 0)
-            ExplainButton(target: story.focus(story.topic, area: "Overview"))
+            ExplainButton(target: story.focus(story.topic, area: "Overview"), overview: true)
             if state.pulls.count > 1, let index = state.pulls.firstIndex(where: { $0.id == pull.id }) {
                 HStack(spacing: 8) {
                     Button("Previous pull request", systemImage: "chevron.left") {

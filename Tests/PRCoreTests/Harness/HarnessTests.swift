@@ -72,3 +72,18 @@ func harnessPipesEvidenceAndHandlesProviderEnvelopes(_ harness: Harness) async t
     task.cancel()
     await #expect(throws: CancellationError.self) { try await task.value }
 }
+
+@Test func claudeExpiredSessionProvidesSafeRecovery() async {
+    do {
+        _ = try await fakeCLI("""
+            cat >/dev/null
+            printf '%s' '{"is_error":true,"result":"OAuth session expired and could not be refreshed. secret_marker"}'
+            exit 1
+            """, harness: .claude)
+        Issue.record("Expected authentication failure")
+    } catch {
+        #expect(error.localizedDescription.contains("claude auth login"))
+        #expect(!error.localizedDescription.contains("secret_marker"))
+        #expect(error.localizedDescription.contains("expired"))
+    }
+}

@@ -95,26 +95,10 @@ struct VisualizationCanvas: View {
                 .font(.system(size: mode == .walkthrough ? 15 : 13))
                 .lineSpacing(3).fixedSize(horizontal: false, vertical: true)
                 .textSelection(.enabled)
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 16) { fileLinks(step) }.fixedSize()
-                VStack(alignment: .leading, spacing: 9) { fileLinks(step) }
-            }
+            FileLinks(paths: step.files, openFile: openFile)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 22).padding(.vertical, 16)
-    }
-
-    private func fileLinks(_ step: VisualStep) -> some View {
-        ForEach(step.files, id: \.self) { path in
-            Button { openFile(path) } label: {
-                Label(path, systemImage: "doc.text")
-                    .font(.system(size: 12, design: .monospaced))
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .buttonStyle(.link)
-            .help("View the patch for \(path)")
-        }
     }
 
     private func priority(_ step: VisualStep) -> some View {
@@ -222,6 +206,31 @@ struct VisualizationCanvas: View {
     private func connector(hidden: Bool, filled: Bool) -> some View {
         Rectangle().fill(filled ? Color.indigo : .secondary.opacity(0.15))
             .frame(height: 2).opacity(hidden ? 0 : 1)
+    }
+}
+
+struct FileLinks: View {
+    let paths: [String]
+    let openFile: (String) -> Void
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 16) { links }.fixedSize()
+            VStack(alignment: .leading, spacing: 9) { links }
+        }
+    }
+
+    private var links: some View {
+        ForEach(paths, id: \.self) { path in
+            Button { openFile(path) } label: {
+                Label(path, systemImage: "doc.text")
+                    .font(.system(size: 12, design: .monospaced))
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .buttonStyle(.link)
+            .help("View the patch for \(path)")
+        }
     }
 }
 

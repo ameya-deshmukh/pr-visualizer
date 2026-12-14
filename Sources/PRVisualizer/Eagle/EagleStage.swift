@@ -34,6 +34,12 @@ struct EagleStage: View {
         VStack(alignment: .leading, spacing: 2) {
             if let point {
                 navigation(location(for: point))
+                if !system && !player.finished(story) {
+                    EagleContext(story: story, map: map, point: point, compact: compact) { step in
+                        player.seek(step, in: story)
+                        zoom = .inside
+                    }
+                }
             }
             Group {
                 if let point, !system, let part = zoom.partID {

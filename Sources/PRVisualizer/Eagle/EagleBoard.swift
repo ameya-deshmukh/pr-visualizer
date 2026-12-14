@@ -193,7 +193,7 @@ struct EagleBoard: View {
     }
 }
 
-private extension RepositoryMap.Icon {
+extension RepositoryMap.Icon {
     var scene: Sketchbook.Scene {
         switch self {
         case .input: .init(.terminal, "run", "")

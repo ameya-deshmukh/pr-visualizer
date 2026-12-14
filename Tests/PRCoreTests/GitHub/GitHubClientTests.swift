@@ -39,6 +39,23 @@ struct GitHubClientTests {
         #expect(page.nextPage == nil)
     }
 
+    @Test func profileUsesGitHubAvatarAndKeepsTheVersion() async throws {
+        let client = GitHubClient { path in
+            #expect(path == "user")
+            return Data(#"{"login":"octo","avatar_url":"https://avatars.githubusercontent.com/u/42?v=4"}"#.utf8)
+        }
+        let profile = try await client.profile()
+        #expect(profile.login == "octo")
+        #expect(profile.avatarURL?.absoluteString == "https://avatars.githubusercontent.com/u/42?v=4&s=64")
+    }
+
+    @Test(arguments: ["http://avatars.githubusercontent.com/u/42", "https://example.org/pic",
+                      "https://avatars.githubusercontent.com@other.example/avatar", "file:///photo"])
+    func profileIgnoresUntrustedAvatar(_ url: String) async throws {
+        let client = GitHubClient { _ in Data(#"{"login":"octo","avatar_url":"\#(url)"}"#.utf8) }
+        #expect(try await client.profile().avatarURL == nil)
+    }
+
     @Test func fullPageAdvancesBeforePickerDeduplication() async throws {
         let client = GitHubClient { _ in
             try JSONSerialization.data(withJSONObject: Array(repeating: ["full_name": "team/app"], count: 100))

@@ -33,8 +33,12 @@ public struct GitHubClient: Sendable {
     }
 
     public func login() async throws -> String {
+        try await profile().login
+    }
+
+    public func profile() async throws -> (login: String, avatarURL: URL?) {
         let user: User = try await decode("user")
-        return user.login
+        return (user.login, user.thumbnailURL)
     }
 
     public func repositories(page: Int) async throws -> (names: [String], nextPage: Int?) {
@@ -140,7 +144,18 @@ public struct GitHubClient: Sendable {
     }
 }
 
-private struct User: Decodable { let login: String }
+private struct User: Decodable {
+    let login: String
+    let avatarUrl: String?
+
+    var thumbnailURL: URL? {
+        guard let avatarUrl, let url = URL(string: avatarUrl),
+              url.scheme == "https", url.host == "avatars.githubusercontent.com",
+              url.user == nil, url.password == nil, url.port == nil else { return nil }
+        return url.appending(queryItems: [URLQueryItem(name: "s", value: "64")])
+    }
+}
+
 private struct Repository: Decodable { let fullName: String }
 private struct Head: Decodable { let ref, sha: String }
 private struct Base: Decodable { let ref: String }

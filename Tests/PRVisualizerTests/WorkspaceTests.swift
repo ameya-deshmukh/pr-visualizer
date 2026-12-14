@@ -62,6 +62,23 @@ struct WorkspaceTests {
         #expect(Workspace(defaults: defaults).isSample)
     }
 
+    @Test func avatarFollowsTheConnectedAccountWithoutRequiringRepositories() async throws {
+        let suite = UUID().uuidString
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let state = Workspace(defaults: defaults) { _ in
+            GitHubClient { endpoint in
+                #expect(endpoint == "user")
+                return Data(#"{"login":"owner","avatar_url":"https://avatars.githubusercontent.com/u/1"}"#.utf8)
+            }
+        }
+        state.configure(.cli, login: "owner")
+        for _ in 0..<100 where state.refreshing { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(state.avatarURL?.path == "/u/1")
+        state.configure(nil)
+        #expect(state.avatarURL == nil)
+    }
+
     @Test func accountChangeRequiresReconnectBeforePullLookup() async throws {
         let suite = UUID().uuidString
         let defaults = UserDefaults(suiteName: suite)!
@@ -69,12 +86,13 @@ struct WorkspaceTests {
         let state = Workspace(defaults: defaults) { _ in
             GitHubClient { endpoint in
                 #expect(endpoint == "user")
-                return Data(#"{"login":"other"}"#.utf8)
+                return Data(#"{"login":"other","avatar_url":"https://avatars.githubusercontent.com/u/2"}"#.utf8)
             }
         }
         state.configure(.cli, login: "expected", repositories: ["org/repo"])
         for _ in 0..<100 where state.refreshing { try await Task.sleep(for: .milliseconds(10)) }
         #expect(state.inboxError?.contains("account changed") == true)
+        #expect(state.avatarURL == nil)
         #expect(state.pulls.isEmpty && state.files.isEmpty)
     }
 }

@@ -98,7 +98,14 @@ struct Inbox: View {
             } else {
                 Button(action: manage) {
                     HStack(spacing: 10) {
-                        Image(systemName: "person.crop.circle.fill").font(.title).foregroundStyle(accent)
+                        AsyncImage(url: state.avatarURL) { image in
+                            image.renderingMode(.original).resizable().scaledToFill()
+                        } placeholder: {
+                            Image(systemName: "person.crop.circle.fill").font(.title).foregroundStyle(accent)
+                        }
+                        .frame(width: 26, height: 26)
+                        .clipShape(Circle())
+                        .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 2) {
                             Text("@\(state.account)").fontWeight(.medium).lineLimit(1)
                             Text(state.repositories.count == 1 ? "1 repository" : "\(state.repositories.count) repositories")

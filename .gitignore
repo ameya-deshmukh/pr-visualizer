@@ -6,3 +6,9 @@ DerivedData/
 xcuserdata/
 dist/
 .env
+.env.*
+!.env.example
+*.p12
+*.p8
+*.mobileprovision
+*.provisionprofile

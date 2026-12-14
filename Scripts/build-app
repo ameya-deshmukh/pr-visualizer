@@ -7,6 +7,7 @@ bin="$(swift build -c "$configuration" --show-bin-path)"
 app="dist/PR Visualizer.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp Resources/Info.plist "$app/Contents/Info.plist"
+cp LICENSE "$app/Contents/Resources/LICENSE"
 ditto Resources/Sketchbook "$app/Contents/Resources/Sketchbook"
 cp "$bin/PRVisualizer" "$app/Contents/MacOS/PRVisualizer"
 mkdir -p .build/AppIcon.iconset

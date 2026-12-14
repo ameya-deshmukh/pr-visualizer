@@ -1,0 +1,18 @@
+name: Feature request
+description: Suggest a change to the way PR Visualizer explains or reviews code.
+title: "[Feature] "
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is difficult to understand or do today?
+      description: Describe a review task using fictional code or the sample PRs.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: How would you know the feature worked?
+      description: Include an example of what you would want to see or do.
+    validations:
+      required: true

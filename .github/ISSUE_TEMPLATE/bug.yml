@@ -1,0 +1,33 @@
+name: Bug report
+description: Report a reproducible problem in a review, integration or installation.
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use sample data. Remove private code, tokens, usernames and local paths.
+        For security issues use [private reporting](https://github.com/ameya-deshmukh/pr-visualizer/blob/main/SECURITY.md).
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we reproduce it?
+      placeholder: "1. Open Help → Explore Sample PRs.\n2. Select Draft sync → Sketchbook.\n3. …"
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: What did you expect and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: setup
+    attributes:
+      label: Environment
+      description: Use Help → Setup and Diagnostics → Copy diagnostics or enter the app version and macOS version manually.
+      render: text
+  - type: textarea
+    id: screenshot
+    attributes:
+      label: Optional screenshot
+      description: Use the sample workspace or redact sensitive information before uploading.

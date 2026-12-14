@@ -12,15 +12,41 @@ extension EagleScenario {
             self.symbol = symbol
         }
 
-        /// Only the supplied patch can produce a source preview. Prefer a changed line.
-        public func sourceLine(in files: [ChangedFile]) -> String? {
+        public struct Excerpt: Sendable {
+            public let lines: [String]
+            public let selected: Int
+            public var match: String { lines[selected] }
+        }
+
+        /// Select an identifier in the supplied patch, preferring a changed line. No generated source.
+        public func excerpt(in files: [ChangedFile]) -> Excerpt? {
             guard !symbol.isEmpty, let patch = files.first(where: { $0.path == file })?.patch else { return nil }
-            var context: String?
-            for line in patch.split(separator: "\n") where line.contains(symbol) {
-                if line.hasPrefix("+") || line.hasPrefix("-") { return String(line.prefix(240)) }
-                if context == nil { context = String(line.prefix(240)) }
+            let lines = patch.split(separator: "\n", omittingEmptySubsequences: false)
+            var match: Int?
+            for (index, text) in lines.enumerated() where containsSymbol(text) {
+                if text.hasPrefix("+") || text.hasPrefix("-") {
+                    match = index
+                    break
+                }
+                if match == nil { match = index }
             }
-            return context
+            guard let match else { return nil }
+            var start = match
+            while start > 0 && match - start < 4 && !lines[start].hasPrefix("@@") { start -= 1 }
+            var end = match
+            while end + 1 < lines.count && end - match < 4 && !lines[end + 1].hasPrefix("@@") { end += 1 }
+            return Excerpt(lines: lines[start...end].map(String.init), selected: match - start)
+        }
+
+        private func containsSymbol(_ line: Substring) -> Bool {
+            func identifier(_ c: Character?) -> Bool {
+                guard let c else { return false }
+                return c.isLetter || c.isNumber || c == "_"
+            }
+            return line.ranges(of: symbol).contains { range in
+                !(identifier(symbol.first) && identifier(line[..<range.lowerBound].last)) &&
+                !(identifier(symbol.last) && identifier(line[range.upperBound...].first))
+            }
         }
     }
 

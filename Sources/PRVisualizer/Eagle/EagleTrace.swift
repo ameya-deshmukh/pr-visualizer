@@ -86,9 +86,17 @@ struct EagleTrace {
         return all.filter(keep.contains)
     }
 
-    func occurrence(part: Int, operation: String, near current: Point) -> Point? {
-        let matches = points.filter { $0.hop.part == part && $0.hop.operation == operation }
-        return matches.first { $0 == current } ?? matches.first { $0.after == current.after } ?? matches.first
+    /// When an actor appears more than once, a click should not rewind the request to its first call.
+    func occurrence(part: Int, operation: String? = nil, near current: Point) -> Point? {
+        guard let index = points.firstIndex(of: current) else { return nil }
+        var best: Point?
+        var distance = Int.max
+        for (i, item) in points.enumerated() where item.hop.part == part {
+            if let operation, operation != item.hop.operation { continue }
+            let cost = abs(index - i) + (item.after == current.after ? 0 : points.count)
+            if cost < distance { distance = cost; best = item }
+        }
+        return best
     }
 }
 

@@ -21,6 +21,21 @@ private let story = Sketchbook(
     #expect(throws: HarnessError.self) { try Sketchbook.decode(encoded, paths: ["Other.swift"]) }
 }
 
+@Test(arguments: Harness.allCases)
+func providersReceiveSketchSchemaAndReturnStories(_ harness: Harness) async throws {
+    let answer = String(decoding: try JSONEncoder().encode(story), as: UTF8.self)
+    let result = try await fakeCLI("""
+    grep "before-and-after picture story" >/dev/null
+    case "$1" in
+        --no-daemon) grep '"outcome"' schema.json >/dev/null; printf '%s' '\(answer)' ;;
+        --print) printf '%s' "$*" | grep '"outcome"' >/dev/null
+                 printf '%s' '{"is_error":false,"structured_output":\(answer)}' ;;
+        *) exit 1 ;;
+    esac
+    """, harness: harness, mode: .sketchbook)
+    #expect(result == .sketchbook(story))
+}
+
 @Test func sketchbookRejectsInvalidScenesAndCitations() throws {
     let encoded = String(decoding: try JSONEncoder().encode(story), as: UTF8.self)
     for (key, replacement) in [("receipt", "html"), ("cross", "custom"),

@@ -60,7 +60,12 @@ public struct ChangedFile: Identifiable, Hashable, Sendable {
 }
 
 public enum VisualMode: String, CaseIterable, Codable, Sendable {
-    case flow, impact, walkthrough
+    case sketchbook, flow, impact, walkthrough
+}
+
+public enum VisualResult: Hashable, Sendable {
+    case sketchbook(Sketchbook)
+    case steps(Visualization)
 }
 
 public enum Harness: String, CaseIterable, Codable, Sendable {

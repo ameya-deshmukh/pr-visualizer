@@ -5,9 +5,14 @@ private extension Harness {
     var name: String { self == .codex ? "Codex" : "Claude Code" }
 }
 
-private extension VisualMode {
+extension VisualMode {
+    func accent(in scheme: ColorScheme) -> Color {
+        self == .sketchbook ? (scheme == .dark ? .mint : SketchInk.after.accent) : .indigo
+    }
+
     var label: (title: String, systemImage: String, help: String) {
         switch self {
+        case .sketchbook: ("Sketchbook", "book.pages", "See what changes with a before-and-after example.")
         case .flow: ("Change map", "point.3.connected.trianglepath.dotted", "Trace how the changes fit together.")
         case .impact: ("Impact", "chart.bar.xaxis", "See which areas need the closest review.")
         case .walkthrough: ("Walkthrough", "list.number", "Review this PR one step at a time.")
@@ -18,8 +23,10 @@ private extension VisualMode {
 struct Review: View {
     @Bindable var state: Workspace
     let pull: PullRequest
+    @Environment(\.colorScheme) private var scheme
     @State private var inspecting: ChangedFile?
     @State private var missingHarness: Harness?
+    @State private var showingDetails = false
 
     private var actionTitle: String {
         if state.generated != nil { return "Regenerate" }
@@ -27,9 +34,13 @@ struct Review: View {
     }
 
     var body: some View {
+        let visual = state.visual
+        let illustrated = state.mode == .sketchbook && visual != nil
         VStack(alignment: .leading, spacing: 0) {
-            heading.padding(.horizontal, 22).padding(.top, 19)
-            controls.padding(.horizontal, 22).padding(.top, 12)
+            if !illustrated {
+                heading(showFiles: true).padding(.horizontal, 22).padding(.top, 19)
+            }
+            controls(illustrated: illustrated).padding(.horizontal, 22).frame(height: 60)
             Divider()
             if let error = state.generationError {
                 HStack {
@@ -53,11 +64,16 @@ struct Review: View {
                         ProgressView()
                         Text("Creating your \(state.mode.label.title.lowercased()) with \(state.harness.name)…")
                             .font(.headline)
-                        Text("Switching modes or PRs cancels this request.").foregroundStyle(.secondary)
+                        Text("Switching styles, harnesses or PRs cancels this request.").foregroundStyle(.secondary)
                     }
-                } else if let visual = state.visual {
-                    VisualizationCanvas(mode: state.mode, visualization: visual) { path in
-                        inspecting = state.files.first { $0.path == path }
+                } else if let visual {
+                    switch visual {
+                    case .sketchbook(let story):
+                        SketchbookPage(story: story, openFile: openFile) {
+                            sketchHeading(story.topic)
+                        }.id(story)
+                    case .steps(let steps):
+                        VisualizationCanvas(mode: state.mode, visualization: steps, openFile: openFile)
                     }
                 } else if state.files.isEmpty {
                     ContentUnavailableView("No files changed", systemImage: "doc")
@@ -72,7 +88,54 @@ struct Review: View {
         }
     }
 
-    private var heading: some View {
+    private func openFile(_ path: String) {
+        showingDetails = false
+        inspecting = state.files.first { $0.path == path }
+    }
+
+    private func sketchHeading(_ topic: String) -> some View {
+        HStack(spacing: 10) {
+            Group {
+                if !state.isSample, let url = pull.url {
+                    Link(destination: url) {
+                        HStack(spacing: 4) {
+                            Text("PR #\(pull.number)")
+                            Image(systemName: "arrow.up.right").imageScale(.small)
+                        }
+                    }.help("Open \(pull.repository) #\(pull.number) on GitHub")
+                } else {
+                    Text("Sample PR #\(pull.number)")
+                }
+            }
+            .font(.custom("Figtree-Bold", size: 15))
+            .foregroundStyle(SketchInk.after.accent).fixedSize()
+            Circle().fill(SketchInk.pencil.opacity(0.4)).frame(width: 4, height: 4)
+            Text(verbatim: topic).font(.custom("Figtree-Medium", size: 15))
+                .foregroundStyle(SketchInk.pencil.opacity(0.78)).lineLimit(1).help(topic)
+            Button("PR details", systemImage: "info.circle") { showingDetails = true }
+                .labelStyle(.iconOnly).buttonStyle(.plain).help(pull.title)
+                .popover(isPresented: $showingDetails) {
+                    heading(showFiles: false).frame(width: 530).padding(20)
+                }
+            Spacer(minLength: 0)
+            if state.pulls.count > 1, let index = state.pulls.firstIndex(where: { $0.id == pull.id }) {
+                HStack(spacing: 8) {
+                    Button("Previous pull request", systemImage: "chevron.left") {
+                        state.moveSelection(by: -1)
+                    }
+                    .disabled(index == 0).keyboardShortcut(.leftArrow, modifiers: .option)
+                    Text("\(index + 1) / \(state.pulls.count)").monospacedDigit()
+                    Button("Next pull request", systemImage: "chevron.right") {
+                        state.moveSelection(by: 1)
+                    }
+                    .disabled(index + 1 == state.pulls.count).keyboardShortcut(.rightArrow, modifiers: .option)
+                }
+                .labelStyle(.iconOnly).fixedSize()
+            }
+        }
+    }
+
+    private func heading(showFiles: Bool) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 7) {
                 Image(systemName: "folder").foregroundStyle(.secondary)
@@ -102,38 +165,40 @@ struct Review: View {
                     Text(pull.base).truncationMode(.middle)
                 }.font(.system(size: 11, design: .monospaced)).foregroundStyle(.secondary)
                 Spacer(minLength: 0)
-                if let first = state.files.first {
-                    Button { inspecting = first } label: {
-                        HStack(spacing: 7) {
-                            Image(systemName: "doc.on.doc")
-                            Text(state.files.count == 1 ? "1 file" : "\(state.files.count) files").fixedSize()
-                            Changes(files: state.files)
-                        }
-                    }
-                    .buttonStyle(.borderless).fixedSize().help("Browse changed files (⌘D)")
-                    .keyboardShortcut("d")
-                }
+                if showFiles { changedFiles }
             }.font(.callout).lineLimit(1)
         }
     }
 
-    private var controls: some View {
-        HStack(spacing: 10) {
-            ForEach(VisualMode.allCases, id: \.self) { mode in
-                let active = state.mode == mode
-                Button { state.mode = mode } label: {
-                    Label(mode.label.title, systemImage: mode.label.systemImage)
-                        .font(.system(size: 13, weight: active ? .semibold : .medium))
-                        .foregroundStyle(active ? Color.indigo : .secondary)
-                        .padding(.horizontal, 3).frame(height: 48)
-                        .overlay(alignment: .bottom) {
-                            Capsule().fill(active ? Color.indigo : .clear).frame(height: 2)
-                        }.contentShape(Rectangle())
+    @ViewBuilder private var changedFiles: some View {
+        if let first = state.files.first {
+            Button { inspecting = first } label: {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 7) {
+                        Image(systemName: "doc.on.doc")
+                        Text(state.files.count == 1 ? "1 file" : "\(state.files.count) files")
+                        Changes(files: state.files)
+                    }.fixedSize()
+                    Image(systemName: "doc.on.doc")
                 }
-                .buttonStyle(.plain).fixedSize()
-                .accessibilityAddTraits(active ? .isSelected : [])
-                .help(mode.label.help)
             }
+            .accessibilityLabel("Browse \(state.files.count) changed files")
+            .tint(state.mode.accent(in: scheme))
+            .buttonStyle(.borderless).help("Browse changed files (⌘D)")
+            .keyboardShortcut("d")
+        }
+    }
+
+    private func controls(illustrated: Bool) -> some View {
+        HStack(spacing: 12) {
+            Picker("Style", selection: $state.mode) {
+                ForEach(VisualMode.allCases, id: \.self) { mode in
+                    Label(mode.label.title, systemImage: mode.label.systemImage).tag(mode)
+                }
+            }
+            .pickerStyle(.menu).fixedSize().tint(state.mode.accent(in: scheme))
+            .help(state.mode.label.help)
+            if illustrated { changedFiles }
             Spacer(minLength: 0)
             Picker("Harness", selection: $state.harness) {
                 ForEach(Harness.allCases, id: \.self) { harness in

@@ -2,8 +2,9 @@
 
 Review open GitHub pull requests in a native SwiftUI app for macOS 14 and later. No repository checkout is needed.
 
-| View | How to use it |
+| Style | How to use it |
 | --- | --- |
+| Sketchbook | Follow the same input through the old and new behavior. Pause or replay the illustrations, read a worked example and open the cited patches. |
 | Change map | Follow dependencies from an entry point to downstream changes. Select a node to see its explanation and files. |
 | Impact | Start with the highest review priority. Each bar measures the number of files cited for that area. |
 | Walkthrough | Step through the review in reading order and inspect the suggested checks. |
@@ -24,10 +25,16 @@ Use `Scripts/package-dmg` to build and verify a disk image for the current archi
 
 ## First run
 
-1. Explore the three bundled sample PRs offline. **Run sample** sends the selected fictional change to the chosen CLI to test generation.
+1. Explore the three bundled sample PRs offline. The app starts in **Sketchbook**. Use **Style** to switch views. **Run sample** sends the selected fictional change to the chosen CLI to test generation.
 2. Select **Connect GitHub**. Continue with your existing `gh auth login` session or use a fine-grained token. Choose repositories and click **Apply**. You can also type an exact `owner/repo` name and click **Add**.
-3. Pick an open PR, a view and a signed-in harness. Inspect the changes, then choose **Visualize**. Changing the view, harness or PR cancels pending generation. Results for each view and harness remain in memory while you stay on the same PR.
+3. Pick an open PR, a style and a signed-in harness. Inspect the changes, then choose **Visualize**. Changing the style, harness or PR cancels pending generation. Results for each style and harness remain in memory while you stay on the same PR.
 4. Use the toolbar to hide the sidebar or move it to the right. Manage repositories from the account button. Disconnect to return to samples. Disconnecting removes the app's saved token, if any, and leaves the CLI account unchanged.
+
+### Reading a sketch
+
+The question highlights one consequence of the change. Both rows start with the same event in blue. Follow the orange arrows to see the old outcome and the green arrows to see the new one. Use **Replay** to run the animation again without calling the harness. With Reduce Motion enabled, the complete sketch appears immediately. The info button shows the original PR details.
+
+The app draws the illustrations locally from a fixed set of shapes, labels and marks. The [Caveat](Resources/Sketchbook/Caveat-OFL.txt) and [Figtree](Resources/Sketchbook/Figtree-OFL.txt) typefaces are bundled under the SIL Open Font License.
 
 ### Access and data handling
 
@@ -48,7 +55,8 @@ Sign into Codex with `codex login` or Claude Code with `claude auth login`. The 
 | ⌃ ⌘ S | Toggle the sidebar |
 | ⌘ D | Inspect changed files |
 | ⌘ Return | Generate or regenerate the selected view |
-| ⌥ ← / → | Move between steps |
+| ⌥ ← / → | Move between PRs on a sketch or between steps in other styles |
+| ⌥ ⌘ P | Pause, resume or replay the current sketch |
 | Escape | Cancel generation or close a sheet |
 
 See [AGENTS.md](AGENTS.md) for development and review guidelines.

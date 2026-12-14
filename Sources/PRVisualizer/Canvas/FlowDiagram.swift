@@ -5,6 +5,7 @@ struct FlowDiagram: View {
     let steps: [VisualStep]
     let selected: Int
     let select: (Int) -> Void
+    let explain: (Int) -> Void
 
     // References point backward, so one pass places each step after all its inputs.
     private var depths: [Int] {
@@ -98,6 +99,7 @@ struct FlowDiagram: View {
             .contentShape(shape)
         }
         .buttonStyle(.plain)
+        .contextMenu { Button("Explain this change…") { explain(index) } }
         .accessibilityAddTraits(active ? .isSelected : [])
         .help(step.detail)
     }

@@ -18,6 +18,7 @@ final class Workspace {
     private(set) var inboxError: String?
     private(set) var filesError: String?
     private(set) var generationError: String?
+    let questions = DiagramQuestions()
 
     var mode: VisualMode = .sketchbook {
         didSet { if oldValue != mode { stopGeneration() } }
@@ -143,6 +144,7 @@ final class Workspace {
     /// Only called by the Visualize action. Changing a selection never triggers a paid call.
     func generate() {
         guard let pull = selected, !files.isEmpty, !generating else { return }
+        questions.select(nil)
         generationError = nil
         generationTask = Task { [mode, harness, files] in
             defer { if !Task.isCancelled { generationTask = nil } }
@@ -157,6 +159,7 @@ final class Workspace {
     }
 
     func stopGeneration() {
+        questions.select(nil)
         generationTask?.cancel()
         generationTask = nil
         generationError = nil

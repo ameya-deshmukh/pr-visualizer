@@ -1,7 +1,7 @@
 import PRCore
 import SwiftUI
 
-private extension Harness {
+extension Harness {
     var name: String { self == .codex ? "Codex" : "Claude Code" }
 }
 
@@ -70,7 +70,7 @@ struct Review: View {
                     switch visual {
                     case .sketchbook(let story):
                         SketchbookPage(story: story, openFile: openFile) {
-                            sketchHeading(story.topic)
+                            sketchHeading(story)
                         }.id(story)
                     case .steps(let steps):
                         VisualizationCanvas(mode: state.mode, visualization: steps, openFile: openFile)
@@ -82,7 +82,12 @@ struct Review: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            if let selection = state.questions.selection {
+                Divider()
+                ExplanationBar(workspace: state, selection: selection, openFile: openFile)
+            }
         }
+        .environment(state.questions)
         .sheet(item: $inspecting) { file in
             PatchViewer(files: state.files, selected: file)
         }
@@ -93,7 +98,7 @@ struct Review: View {
         inspecting = state.files.first { $0.path == path }
     }
 
-    private func sketchHeading(_ topic: String) -> some View {
+    private func sketchHeading(_ story: Sketchbook) -> some View {
         HStack(spacing: 10) {
             Group {
                 if !state.isSample, let url = pull.url {
@@ -110,14 +115,15 @@ struct Review: View {
             .font(.custom("Figtree-Bold", size: 15))
             .foregroundStyle(SketchInk.after.accent).fixedSize()
             Circle().fill(SketchInk.pencil.opacity(0.4)).frame(width: 4, height: 4)
-            Text(verbatim: topic).font(.custom("Figtree-Medium", size: 15))
-                .foregroundStyle(SketchInk.pencil.opacity(0.78)).lineLimit(1).help(topic)
+            Text(verbatim: story.topic).font(.custom("Figtree-Medium", size: 15))
+                .foregroundStyle(SketchInk.pencil.opacity(0.78)).lineLimit(1).help(story.topic)
             Button("PR details", systemImage: "info.circle") { showingDetails = true }
                 .labelStyle(.iconOnly).buttonStyle(.plain).help(pull.title)
                 .popover(isPresented: $showingDetails) {
                     heading(showFiles: false).frame(width: 530).padding(20)
                 }
             Spacer(minLength: 0)
+            ExplainButton(target: story.focus(story.topic, area: "Overview"))
             if state.pulls.count > 1, let index = state.pulls.firstIndex(where: { $0.id == pull.id }) {
                 HStack(spacing: 8) {
                     Button("Previous pull request", systemImage: "chevron.left") {
@@ -212,9 +218,11 @@ struct Review: View {
                     Label(actionTitle, systemImage: "sparkles")
                         .padding(.horizontal, 4).padding(.vertical, 3)
                 }
-                .buttonStyle(.borderedProminent).keyboardShortcut(.return, modifiers: .command)
+                .buttonStyle(.borderedProminent)
+                .keyboardShortcut(state.questions.selection == nil ? KeyboardShortcut(.return, modifiers: .command) : nil)
                 .fixedSize().disabled(state.files.isEmpty)
-                .help("Send the title, description and changed file excerpts to \(state.harness.name) (⌘Return)")
+                .help("Send the title, description and changed file excerpts to \(state.harness.name)" +
+                      (state.questions.selection == nil ? " (⌘Return)" : ""))
             }
         }
     }

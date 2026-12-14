@@ -1,117 +1,62 @@
-# PR Visualizer
+<p align="center">
+  <img src="docs/images/app-icon.png" width="88" height="88" alt="">
+</p>
+<h1 align="center">PR Visualizer</h1>
+<p align="center"><strong>See what a pull request changes, one example at a time.</strong><br>
+A native macOS app for reviewing GitHub PRs with Codex or Claude Code.</p>
 
-Review open GitHub pull requests in a native SwiftUI app for macOS 14 and later. No repository checkout is needed.
+<p align="center">
+  <a href="https://github.com/ameya-deshmukh/pr-visualizer/releases/latest/download/PR-Visualizer-arm64.dmg"><strong>Download for Apple silicon ↓</strong></a> &nbsp;·&nbsp;
+  <a href="https://github.com/ameya-deshmukh/pr-visualizer/releases/latest">Release notes</a> &nbsp;·&nbsp;
+  <a href="docs/gallery.md">Gallery</a> &nbsp;·&nbsp;
+  <a href="docs/guide.md">User guide</a>
+</p>
 
-| Style | How to use it |
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/sketchbook-dark.png"><img src="docs/images/sketchbook-light.png" width="100%" alt="Sketchbook compares two tabs. Before the change, the second tab still shows Monday. After the change, both show Tuesday."></picture>
+
+You move a meeting from Monday to Tuesday in one tab. **What happens in the other tab?** Sketchbook plays the same save before and after the PR. Click the broadcast in the diagram and ask what happens if someone is still typing. Then open the cited patch to check the answer.
+
+## Five ways to read one PR
+
+| [Eagle’s Eye](docs/gallery.md#eagles-eye) | [Change map](docs/gallery.md#change-map) |
 | --- | --- |
-| Sketchbook | Follow the same input through the old and new behavior. Pause or replay the illustrations, read a worked example and open the cited patches. |
-| Eagle’s Eye | Play one scenario twice on the same repository map. Zoom from the system into the actors, operations and state changes behind each outcome. |
-| Change map | Follow dependencies from an entry point to downstream changes. Select a node to see its explanation and files. |
-| Impact | Start with the highest review priority. Each bar measures the number of files cited for that area. |
-| Walkthrough | Step through the review in reading order and inspect the suggested checks. |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/eagle-dark.png"><img src="docs/images/eagle-light.png" width="100%" alt="A repository map connects the editor, saved drafts, sync and the other window."></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/flow-dark.png"><img src="docs/images/flow-light.png" width="100%" alt="A timestamp change fans out into sending updates and protecting edits."></picture> |
+| Play the scenario on a reusable system map. Zoom into a component to follow its operations and state. | Follow dependencies from the entry point to the tests. Select a node to see the files behind it. |
+| **[Impact](docs/gallery.md#impact)** | **[Walkthrough](docs/gallery.md#walkthrough)** |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/impact-dark.png"><img src="docs/images/impact-light.png" width="100%" alt="Priority bars show that protecting edits involves three cited files."></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/walkthrough-dark.png"><img src="docs/images/walkthrough-light.png" width="100%" alt="Four review steps begin with assigning a timestamp to each draft."></picture> |
+| Pick a starting point by review priority. Bar length counts the files each area cites. | Read the change in order, with a question to check at each step and links into the diff. |
 
-Select a file link to inspect its patch. The file list before generation compares lines added and removed, scaled to the largest change in that PR.
+[Explore Sketchbook](docs/gallery.md#sketchbook) · [Watch Eagle’s Eye in action (MP4)](https://github.com/ameya-deshmukh/pr-visualizer/releases/download/v0.9.0/Eagles-Eye-Deep-Dive.mp4) · [See every screen](docs/gallery.md)
 
-## Install or build
+## Try it on your Mac
 
-Open the disk image and drag **PR Visualizer** to Applications. The local v0 build targets Apple silicon and uses an ad-hoc signature. It has no Developer ID notarization. To build locally, install a recent Swift 6 toolchain with the macOS SDK and run these commands from the repository root.
+**macOS 14 or later · Apple silicon · MIT** &nbsp; [macOS build and tests](https://github.com/ameya-deshmukh/pr-visualizer/actions/workflows/macos.yml)
+
+1. Download the [disk image](https://github.com/ameya-deshmukh/pr-visualizer/releases/latest/download/PR-Visualizer-arm64.dmg) and [SHA256SUMS](https://github.com/ameya-deshmukh/pr-visualizer/releases/latest/download/SHA256SUMS) into the same folder. Run `shasum -a 256 -c SHA256SUMS` there, then open the DMG and drag **PR Visualizer** to Applications.
+2. Try **Keep drafts in sync across tabs**. Use **Style** to switch between all five views. The three bundled PRs work offline without an account or model. Open them any time with **⇧⌘E**.
+3. For your own PRs, connect GitHub through `gh` or a fine-grained token. Pick repositories, a PR and a signed-in CLI, then choose **Visualize**. No local checkout is required.
+
+> The downloadable app is ad-hoc signed and has no Apple notarization. macOS may block it. You can [build from source](#build-from-source) with Swift 6.
+
+## Follow a question back to the code
+
+Click a shape or highlight a phrase to start a thread. Ask follow-ups, paste screenshots into Codex, and open the patches cited by each answer. Claude Code supports text questions.
+
+![A thread on the broadcast step explains how another tab preserves unsaved edits.](docs/images/diagram-thread.png)
+
+**Work through the queue.** Filter open PRs, move the sidebar to either side, and use **⌘[** and **⌘]** to move between matches. When a PR is ready, review its base and head before confirming a squash merge. You can also update a branch or preview a Codex conflict resolution before pushing it. [See the review controls →](docs/gallery.md#review-queue)
+
+**Choose what you share.** Browsing is read-only. Each GitHub write requires confirmation. Generating a view or asking a question sends selected PR context to your CLI, which may send it to its provider. **Resolve with Codex** sends conflict context separately. Simulations are inferred from the patch and can be wrong. Verify the code and checks before merging. [Permissions and data handling →](SECURITY.md)
+
+## Build from source
+
+On a Mac with Swift 6 and the macOS SDK, run these commands from the repository root. The app uses SwiftUI and Apple frameworks with no third-party package dependencies.
 
 ```sh
+swift build
 Scripts/test
 Scripts/build-app
 open "dist/PR Visualizer.app"
 ```
 
-Use `Scripts/package-dmg` to build and verify a disk image for the current architecture. The scripts use Apple's command-line tools and have no external package dependencies. `Scripts/test` locates Swift Testing with either Xcode or the standalone Command Line Tools.
-
-## First run
-
-1. Explore the three bundled sample PRs offline. The app starts in **Sketchbook**. Use **Style** to switch views. **Run sample** sends the selected fictional change to the chosen CLI to test generation.
-2. Select **Connect GitHub**. Continue with your existing `gh auth login` session or use a fine-grained token. Choose repositories and click **Apply**. You can also type an exact `owner/repo` name and click **Add**.
-3. Pick an open PR, a style and a signed-in harness. Inspect the changes, then choose **Visualize**. Changing the style, harness or PR cancels pending generation. Results for each style and harness remain in memory while you stay on the same PR.
-4. Use the toolbar to hide the sidebar or move it to the right. Manage repositories from the account button. Disconnect to return to samples. Disconnecting removes the app's saved token, if any, and leaves the CLI account unchanged.
-
-### Work through a PR queue
-
-Filter the inbox, then use the title bar arrows or **⌘[** and **⌘]** from any style. Selecting a PR loads its changes and asks GitHub for merge readiness. The action in the title bar reflects that PR’s current status.
-
-- **Squash & merge** shows the repository, PR number, source and destination branches and both revisions. Confirm to create one commit on the displayed base. For stacked PRs, check the destination carefully. A successful merge removes the PR and selects the next matching one. A warning appears if GitHub reports unstable checks.
-- **Update branch** asks GitHub to bring the base into a branch that must catch up. Check the refreshed PR before merging. GitHub may take a moment to update it.
-- **Resolve conflicts → Resolve with Codex** prepares a temporary Git merge and sends the title, paths, conflict blocks and up to eight nearby lines on each side to Codex. This uses the signed-in local Codex CLI even if another visualization harness is selected. Compare both sides with each proposed replacement. **Discard** leaves the branch unchanged. **Push resolution** adds a merge commit to the PR branch and reloads it. Squash merging requires a separate confirmation.
-- **Merge blocked** and **Draft** explain what to check on GitHub. Refresh after checks, approvals or changes to the PR.
-
-Browsing requires only read access. To [squash merge](https://docs.github.com/en/rest/pulls/pulls#merge-a-pull-request) or push a resolution, the account needs **Contents write** on the selected repository. The [Update branch](https://docs.github.com/en/rest/pulls/pulls#update-a-pull-request-branch) action needs **Pull requests write**. The app uses your existing permissions, rechecks the signed-in account and both revisions, and pins writes to the reviewed PR head. Branch rules still apply.
-
-Conflict resolution needs Apple Git with [merge-tree --write-tree](https://git-scm.com/docs/git-merge-tree). It fetches Git objects into a private temporary bare repository, with no checkout or execution of PR code. The app removes the temporary repository after you discard or finish the review. It supports ordinary UTF-8 text conflicts in the same repository, up to 40 conflict blocks, 1 MiB per conflicted file, 4 MiB total, and a 160 KiB prompt. Fork updates, binary or structural conflicts and larger merges need manual handling. Codex has no Git access and its proposed edits are untested. Verify the changes and checks before merging.
-
-### Trying Eagle’s Eye
-
-1. Choose **Style → Eagle’s Eye → Map → Play sample run**. Watch what happens when a PDF job arrives after its browser session closes. This fictional example works offline, including when you’re signed in.
-2. Pick a real PR. **Map → Build repository map** reads default-branch filenames and infers up to four groups with three components each. The app draws the assets locally. You can also go straight to **Visualize** to build the map and request a scenario in one step.
-3. Press **Play**. **Follow** opens the inside view as the example runs. A moving dot traces each handoff. The path above the diagram shows where this event fits in the system. Click any stop to return to it.
-4. **Regenerate** asks the selected harness for a new scenario using the same map. **Map → Rebuild repository map** refreshes the assets without a model call. If the map changes, choose **Visualize** again to generate a matching scenario.
-
-The app saves the ordered group names, component labels and icons in local preferences for each account and repository. Removing a repository or disconnecting clears its map. GitHub may return a partial tree for a large repository. When the tree is unavailable, the app labels the map **PR files only** and keeps it in memory for that selection.
-
-### Reading a component
-
-- **System** returns to the full map at the same point in time. The magnifying glass marks components that this scenario visits. Click one to see the parts involved. If an entire run happens inside one component, the path shows events within it.
-- **Inside a component**, each column shows a part and the latest value it handled. Click an operation to seek to it. Faded, dashed operations occur only in the other run. The view shows up to three interacting parts and four operations per part at once.
-- **Parts** lists the full set. Select a part or click its column heading to see what it owns and compare its complete Before and After histories. Longer histories scroll horizontally. Click any operation to return to that point. **Compare** highlights a changed decision when possible.
-- **View context** opens nearby lines from the actual patch when the cited symbol matches. The file link opens the full available patch. **Ask** opens a thread with the selected part, operation, scenario and its cited file.
-
-These inner views simulate one example from the selected PR’s patch excerpts. They can include inferred stages, and the model can miss details. The app never runs the PR. Only the top-level repository map persists. The deeper parts and paths are rebuilt with each scenario.
-
-### Reading a sketch
-
-The question highlights one consequence of the change. Both rows start with the same event in blue. Follow the orange arrows to see the old outcome and the green arrows to see the new one. Use **Replay** to run the animation again without calling the harness. With Reduce Motion enabled, the complete sketch appears immediately. The info button shows the original PR details.
-
-The app draws the illustrations locally from a fixed set of shapes, labels and marks. The [Caveat](Resources/Sketchbook/Caveat-OFL.txt) and [Figtree](Resources/Sketchbook/Figtree-OFL.txt) typefaces are bundled under the SIL Open Font License.
-
-### Ask about a diagram
-
-Click a drawing in Sketchbook, or double-click a word or drag across a phrase in the diagram's explanation. In Change map, Impact and Walkthrough, you can also select a step and click **Explain**, or right-click it for the same action.
-
-Leave the first question blank for a short explanation, or ask something specific like “When does SessionPool release the browser?” Click **Ask Codex** or **Ask Claude Code**. Use **Ask a follow-up** to continue with “What if it times out?” Each reply keeps its own links to the supporting patches.
-
-Scroll through the conversation or use **Expand thread** for more room. **Escape** hides the thread and cancels any pending question. Use **Resume** or reselect the same highlight to return. Each highlight has a separate thread in memory. Switching PRs, styles or harnesses, regenerating the diagram or closing the app clears these threads.
-
-### Add screenshots to a Codex question
-
-1. Select **Codex** and open a diagram thread. Press **Control-Shift-Command-4** and drag to copy a region of the screen. Paste it into the question field with **Command-V**. You can also use the paperclip or drop local images on the conversation.
-2. Click a thumbnail to inspect the image. Attach up to four images. Add a question or leave it blank to ask how the new images relate to the selected change.
-3. Choose **Ask Codex**. The thumbnails above the field show which images will accompany your next question. Remove one with **×** to stop sending it. Earlier messages and answers remain in the thread. Right-click a thumbnail to copy it again.
-
-Images are available in Codex threads. Claude Code uses text only. The app accepts PNG, JPEG, HEIC, HEIF, TIFF, WebP, GIF and BMP. It uses the first frame, scales the longest edge to at most 2,560 pixels and encodes the result as PNG. Crop large screenshots to make small text easier to read.
-
-### Access and data handling
-
-- The app reads from GitHub.com until you explicitly confirm a merge, branch update or resolution push. The GitHub CLI keeps its original permissions. To enforce a narrower grant on GitHub, create a [fine-grained token](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens) for **Only select repositories** with [Pull requests](https://docs.github.com/en/rest/pulls/pulls) set to **Read-only** and default metadata access. For full maps in private repositories, also set [Contents](https://docs.github.com/en/rest/git/trees#get-a-tree) to **Read-only**. The app stores the token in macOS Keychain.
-- Eagle’s Eye builds its map from the GitHub tree without fetching source bodies. Generating a scenario also sends the inferred group names, component labels and numeric IDs to the harness. The complete tree stays out of the prompt.
-- Selecting a PR reads file changes from GitHub. **Visualize**, **Regenerate** and **Run sample** send the PR title, description, file names, counts and available patch excerpts to the selected CLI over standard input.
-- Highlighting stays local. **Ask** sends your selection, question, surrounding diagram text, PR title and description, plus file details and available patch excerpts for files cited by that part of the diagram. Follow-ups include the most recent complete exchanges from that thread that fit within 24 KiB. Older turns remain visible in the app. Apply your organization's code-sharing rules before using a model. Provider processing, retention and usage limits still apply.
-- Pasting and previewing stay local. **Ask Codex** includes the active images, which can contain sensitive information. Review the thumbnails before sending. The app writes normalized copies with generic filenames in a private temporary folder for the request and removes the folder when it ends. It keeps sent images in memory with their thread.
-- The app limits patch text to 12 KiB per file and 96 KiB per PR. GitHub can omit patches and returns at most 3,000 files. The whole prompt is capped at 160 KiB. Large changes may have incomplete coverage. Verify model explanations and priorities against the actual code.
-- The app requests a structured answer in a temporary directory with model action tools disabled. It validates referenced files and step dependencies before drawing native views. No generated scripts or HTML run in the app.
-
-### Harness setup
-
-Sign into Codex with `codex login` or Claude Code with `claude auth login`. The app searches PATH, Homebrew, `~/.local/bin` and standard Mac app locations. CLI options were checked with Codex 0.177.4 and Claude Code 2.1.345. If a request fails, confirm the CLI is current and signed in. A stale Claude session can require a fresh login.
-
-| Shortcut | Action |
-| --- | --- |
-| ⌘ , | Manage GitHub |
-| ⌘ R | Refresh open PRs |
-| ⌘ F | Filter the visible inbox |
-| ⌘ [ / ⌘ ] | Previous or next matching PR in any style |
-| ⌃ ⌘ S | Toggle the sidebar |
-| ⌘ D | Inspect changed files |
-| ⌥ ⌘ E | Open, resume or hide a diagram thread |
-| ⌘ V | Paste text or attach a screenshot in the Codex question field |
-| ⌘ Return | Send the question when a thread is open, otherwise generate the selected view |
-| ⌘ 0 / ⌘ 1 | In Eagle’s Eye, show the system or zoom into the active component |
-| ⌥ ← / → | Move between PRs in Sketchbook, operations in Eagle’s Eye or steps in other styles |
-| ⌥ ⌘ P | Play, pause, resume or replay a sketch or Eagle’s Eye scenario |
-| Escape | Hide the thread, cancel generation or close a sheet |
-
-See [AGENTS.md](AGENTS.md) for development and review guidelines.
+[Contribute](CONTRIBUTING.md) · [Report a bug](https://github.com/ameya-deshmukh/pr-visualizer/issues/new/choose) · [Security](SECURITY.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [MIT license](LICENSE) · [Font licenses](THIRD_PARTY_NOTICES.md)

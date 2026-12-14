@@ -2,7 +2,7 @@ import Foundation
 import Observation
 import PRCore
 
-/// Only connection preferences survive a launch. PRs, patches and responses stay in memory.
+/// Preferences and locally inferred maps survive a launch. PRs, patches and responses stay in memory.
 @MainActor @Observable
 final class Workspace {
     private(set) var source: GitHubSource?
@@ -12,6 +12,9 @@ final class Workspace {
     private(set) var pulls: [PullRequest] = []
     private(set) var selected: PullRequest?
     private(set) var files: [ChangedFile] = []
+    private(set) var repositoryMap: RepositoryMap?
+    private var maps: RepositoryMaps { RepositoryMaps(defaults: defaults) }
+    private(set) var buildingMap = false
     var refreshing: Bool { inboxTask != nil }
     var loadingFiles: Bool { filesTask != nil }
     var generating: Bool { generationTask != nil }
@@ -62,6 +65,9 @@ final class Workspace {
 
     func configure(_ connection: GitHubSource?, login: String = "", repositories names: [String] = []) {
         if login != account || connection != source { avatarURL = nil }
+        for repository in repositories where login != account || !names.contains(repository) {
+            maps.remove(repository, account: account)
+        }
         source = connection
         account = login
         repositories = names.sorted()
@@ -121,13 +127,16 @@ final class Workspace {
         stopGeneration()
         responses = [:]
         selected = pull
+        repositoryMap = nil
         filesError = nil
         files = []
         guard let pull else { return }
         guard let source else {
             files = Demo.files(for: pull)
+            repositoryMap = Demo.eagleMap(for: pull)
             return
         }
+        repositoryMap = maps.read(pull.repository, account: account)
         let service = client(source)
         filesTask = Task {
             defer { if !Task.isCancelled { filesTask = nil } }
@@ -139,6 +148,33 @@ final class Workspace {
                 if !Task.isCancelled { filesError = error.localizedDescription }
             }
         }
+    }
+
+    /// Fetch tree names without starting a harness. A failed rebuild leaves the last good map intact.
+    func rebuildMap() {
+        guard let source, let pull = selected, !generating else { return }
+        questions.reset()
+        generationError = nil
+        generationTask = Task {
+            defer { if !Task.isCancelled { generationTask = nil } }
+            do {
+                try await loadMap(for: pull, using: source)
+            } catch {
+                if !Task.isCancelled {
+                    generationError = "Unable to read the repository tree. Check GitHub Contents read access and try again."
+                }
+            }
+        }
+    }
+
+    private func loadMap(for pull: PullRequest, using source: GitHubSource) async throws {
+        buildingMap = true
+        defer { if !Task.isCancelled { buildingMap = false } }
+        let map = try await client(source).repositoryMap(for: pull.repository)
+        try Task.checkCancellation()
+        guard pull == selected else { throw CancellationError() }
+        maps.save(map, for: pull.repository, account: account)
+        repositoryMap = map
     }
 
     /// Only called by the Visualize action. Changing a selection never triggers a paid call.
@@ -162,6 +198,7 @@ final class Workspace {
         questions.reset()
         generationTask?.cancel()
         generationTask = nil
+        buildingMap = false
         generationError = nil
     }
 

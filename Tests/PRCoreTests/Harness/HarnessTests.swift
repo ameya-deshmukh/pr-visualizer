@@ -35,15 +35,21 @@ private let answer = """
     }
 }
 
-func fakeCLI(_ script: String, timeout: Duration = .seconds(5), count: Int = 1,
-             harness: Harness = .codex, mode: VisualMode = .flow) async throws -> VisualResult {
+func withFakeCLI<Result>(_ script: String, timeout: Duration = .seconds(5),
+                         run: (HarnessClient) async throws -> Result) async throws -> Result {
     let binary = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
     try Data(("#!/bin/sh\nset -eu\n" + script).utf8).write(to: binary)
     defer { try? FileManager.default.removeItem(at: binary) }
     try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: binary.path)
-    let client = HarnessClient(timeout: timeout) { _ in binary }
-    return try await client.generate(pull: pull, files: Array(repeating: file, count: count),
-                                     mode: mode, harness: harness)
+    return try await run(HarnessClient(timeout: timeout) { _ in binary })
+}
+
+func fakeCLI(_ script: String, timeout: Duration = .seconds(5), count: Int = 1,
+             harness: Harness = .codex, mode: VisualMode = .flow) async throws -> VisualResult {
+    try await withFakeCLI(script, timeout: timeout) { client in
+        try await client.generate(pull: pull, files: Array(repeating: file, count: count),
+                                  mode: mode, harness: harness)
+    }
 }
 
 @Test(arguments: Harness.allCases)

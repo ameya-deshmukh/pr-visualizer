@@ -28,9 +28,21 @@ public struct HarnessClient: Sendable {
 
     public func generate(pull: PullRequest, files: [ChangedFile], mode: VisualMode,
                          harness: Harness) async throws -> VisualResult {
+        let prompt = try VisualizationPrompt(pull: pull, files: files, mode: mode)
+        let output = try await request(harness, input: prompt.input, schema: prompt.schema)
+        return try prompt.decode(output, for: harness)
+    }
+
+    public func explain(_ selection: DiagramSelection, question: String, pull: PullRequest,
+                        files: [ChangedFile], harness: Harness) async throws -> Explanation {
+        let evidence = try selection.evidence(question: question, pull: pull, files: files)
+        let output = try await request(harness, input: evidence.data, schema: Explanation.schema)
+        return try Explanation.decode(harness.structuredOutput(output), paths: evidence.paths)
+    }
+
+    private func request(_ harness: Harness, input: Data, schema: String) async throws -> Data {
         try Task.checkCancellation()
         guard let binary = executable(harness) else { throw HarnessError.missing(harness) }
-        let prompt = try VisualizationPrompt(pull: pull, files: files, mode: mode)
         let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false,
                                                 attributes: [.posixPermissions: 0o700])
@@ -38,7 +50,7 @@ public struct HarnessClient: Sendable {
         let process = Process()
         process.executableURL = binary
         process.currentDirectoryURL = folder
-        process.arguments = try arguments(harness, in: folder, schema: prompt.schema)
+        process.arguments = try arguments(harness, in: folder, schema: schema)
         let env = ProcessInfo.processInfo.environment
         let keys = ["HOME", "TMPDIR", "LANG", "USER", "LOGNAME",
                     harness == .codex ? "CODEX_HOME" : "CLAUDE_CONFIG_DIR"]
@@ -47,10 +59,10 @@ public struct HarnessClient: Sendable {
             ":/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 
         do {
-            let (output, succeeded) = try await run(process, input: prompt.input)
+            let (output, succeeded) = try await run(process, input: input)
             try Task.checkCancellation()
             guard succeeded else { throw HarnessError.exitFailure(for: harness, output: output) }
-            return try prompt.decode(output, for: harness)
+            return output
         } catch let error as HarnessError {
             throw error
         } catch is CancellationError {
@@ -158,7 +170,7 @@ enum HarnessError: LocalizedError {
         case .timeout:
             "The harness timed out. Retry or choose another harness."
         case .invalid:
-            "The harness returned an invalid visualization. Retry or choose another harness."
+            "The harness returned an invalid response. Retry or choose another harness."
         }
     }
 }

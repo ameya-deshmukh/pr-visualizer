@@ -40,13 +40,15 @@ The app draws the illustrations locally from a fixed set of shapes, labels and m
 
 Click a drawing in Sketchbook, or double-click a word or drag across a phrase in the diagram's explanation. In Change map, Impact and Walkthrough, you can also select a step and click **Explain**, or right-click it for the same action.
 
-Check the highlighted selection in the bar below the diagram. Leave the question blank for a short explanation, or ask something specific like “When does SessionPool release the browser?” Choose **Ask Codex** or **Ask Claude Code** to send it to the selected harness. Follow a file link in the answer to inspect its patch. Press **Escape** to return to the diagram. Changing the selection, PR, style or harness clears the answer and cancels any pending question.
+Leave the first question blank for a short explanation, or ask something specific like “When does SessionPool release the browser?” Click **Ask Codex** or **Ask Claude Code**. Use **Ask a follow-up** to continue with “What if it times out?” Each reply keeps its own links to the supporting patches.
+
+Scroll through the conversation or use **Expand thread** for more room. **Escape** hides the thread and cancels any pending question. Use **Resume** or reselect the same highlight to return. Each highlight has a separate thread in memory. Switching PRs, styles or harnesses, regenerating the diagram or closing the app clears these threads.
 
 ### Access and data handling
 
 - The app uses read-only GitHub.com requests. The existing GitHub CLI keeps its original permissions. To enforce a narrower grant on GitHub, create a [fine-grained token](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens) for **Only select repositories** with **Pull requests** set to **Read-only** and default metadata access. Keep all other optional permissions off. The app stores the token in macOS Keychain. [GitHub lists the required permissions for these endpoints.](https://docs.github.com/en/rest/pulls/pulls)
 - Selecting a PR reads file changes from GitHub. **Visualize**, **Regenerate** and **Run sample** send the PR title, description, file names, counts and available patch excerpts to the selected CLI over standard input.
-- Highlighting stays local. **Ask** sends your selection, optional question, surrounding diagram text, PR title and description, plus file details and available patch excerpts for files cited by that part of the diagram. Apply your organization's code-sharing rules before using a model. Provider processing, retention and usage limits still apply.
+- Highlighting stays local. **Ask** sends your selection, question, surrounding diagram text, PR title and description, plus file details and available patch excerpts for files cited by that part of the diagram. Follow-ups include the most recent complete exchanges from that thread that fit within 24 KiB. Older turns remain visible in the app. Apply your organization's code-sharing rules before using a model. Provider processing, retention and usage limits still apply.
 - The app limits patch text to 12 KiB per file and 96 KiB per PR. GitHub can omit patches and returns at most 3,000 files. The whole prompt is capped at 160 KiB. Large changes may have incomplete coverage. Verify model explanations and priorities against the actual code.
 - The app requests a structured answer in a temporary directory with model action tools disabled. It validates referenced files and step dependencies before drawing native views. No generated scripts or HTML run in the app.
 
@@ -61,10 +63,10 @@ Sign into Codex with `codex login` or Claude Code with `claude auth login`. The 
 | ⌘ F | Filter the visible inbox |
 | ⌃ ⌘ S | Toggle the sidebar |
 | ⌘ D | Inspect changed files |
-| ⌥ ⌘ E | Open or close the question bar |
-| ⌘ Return | Send the question when the bar is open, otherwise generate the selected view |
+| ⌥ ⌘ E | Open, resume or hide a diagram thread |
+| ⌘ Return | Send the question when a thread is open, otherwise generate the selected view |
 | ⌥ ← / → | Move between PRs on a sketch or between steps in other styles |
 | ⌥ ⌘ P | Pause, resume or replay the current sketch |
-| Escape | Close the question bar, cancel generation or close a sheet |
+| Escape | Hide the thread, cancel generation or close a sheet |
 
 See [AGENTS.md](AGENTS.md) for development and review guidelines.

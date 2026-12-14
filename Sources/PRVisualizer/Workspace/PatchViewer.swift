@@ -6,6 +6,12 @@ struct PatchViewer: View {
     @State var selected: ChangedFile
     @Environment(\.dismiss) private var dismiss
 
+    private func tint(for line: String) -> Color {
+        if line.hasPrefix("+") { return .green }
+        if line.hasPrefix("-") { return .red }
+        return line.hasPrefix("@@") ? .indigo : .clear
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
@@ -23,14 +29,12 @@ struct PatchViewer: View {
                         let lines = patch.components(separatedBy: "\n")
                         ForEach(lines.indices, id: \.self) { index in
                             let line = lines[index]
-                            let tint: Color = line.hasPrefix("+") ? .green : line.hasPrefix("-") ? .red :
-                                line.hasPrefix("@@") ? .indigo : .clear
                             Text(verbatim: line.isEmpty ? " " : line)
                                 .font(.system(size: 12, design: .monospaced))
                                 .textSelection(.enabled)
                                 .padding(.horizontal, 14).padding(.vertical, 3)
                                 .frame(minWidth: 780, alignment: .leading)
-                                .background(tint.opacity(0.11))
+                                .background(tint(for: line).opacity(0.11))
                         }
                     }
                 }.id(selected.id)
@@ -42,7 +46,7 @@ struct PatchViewer: View {
             HStack {
                 Text(selected.status.capitalized)
                 Spacer()
-                Text("Patch excerpts are limited to 12 KiB per file and 96 KiB per PR.")
+                Text("Patch excerpts are limited to \(PatchLimits.perFile / 1024) KiB per file and \(PatchLimits.perPull / 1024) KiB per PR.")
             }.font(.caption).foregroundStyle(.secondary).padding(12)
         }
         .frame(width: 780, height: 506)

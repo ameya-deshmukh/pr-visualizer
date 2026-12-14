@@ -6,7 +6,7 @@ private extension Harness {
 }
 
 private extension VisualMode {
-    var label: (String, String, String) {
+    var label: (title: String, systemImage: String, help: String) {
         switch self {
         case .flow: ("Change map", "point.3.connected.trianglepath.dotted", "Trace how the changes fit together.")
         case .impact: ("Impact", "chart.bar.xaxis", "See which areas need the closest review.")
@@ -19,6 +19,12 @@ struct Review: View {
     @Bindable var state: Workspace
     let pull: PullRequest
     @State private var inspecting: ChangedFile?
+    @State private var missingHarness: Harness?
+
+    private var actionTitle: String {
+        if state.generated != nil { return "Regenerate" }
+        return state.isSample ? "Run sample" : "Visualize"
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -45,7 +51,7 @@ struct Review: View {
                 } else if state.generating {
                     VStack(spacing: 14) {
                         ProgressView()
-                        Text("Creating your \(state.mode.label.0.lowercased()) with \(state.harness.name)…")
+                        Text("Creating your \(state.mode.label.title.lowercased()) with \(state.harness.name)…")
                             .font(.headline)
                         Text("Switching modes or PRs cancels this request.").foregroundStyle(.secondary)
                     }
@@ -116,7 +122,7 @@ struct Review: View {
             ForEach(VisualMode.allCases, id: \.self) { mode in
                 let active = state.mode == mode
                 Button { state.mode = mode } label: {
-                    Label(mode.label.0, systemImage: mode.label.1)
+                    Label(mode.label.title, systemImage: mode.label.systemImage)
                         .font(.system(size: 13, weight: active ? .semibold : .medium))
                         .foregroundStyle(active ? Color.indigo : .secondary)
                         .padding(.horizontal, 3).frame(height: 48)
@@ -126,7 +132,7 @@ struct Review: View {
                 }
                 .buttonStyle(.plain).fixedSize()
                 .accessibilityAddTraits(active ? .isSelected : [])
-                .help(mode.label.2)
+                .help(mode.label.help)
             }
             Spacer(minLength: 0)
             Picker("Harness", selection: $state.harness) {
@@ -138,8 +144,7 @@ struct Review: View {
                 Button("Cancel") { state.stopGeneration() }.keyboardShortcut(.cancelAction)
             } else {
                 Button(action: state.generate) {
-                    Label(state.generated != nil ? "Regenerate" : state.isSample ? "Run sample" : "Visualize",
-                          systemImage: "sparkles")
+                    Label(actionTitle, systemImage: "sparkles")
                         .padding(.horizontal, 4).padding(.vertical, 3)
                 }
                 .buttonStyle(.borderedProminent).keyboardShortcut(.return, modifiers: .command)
@@ -162,10 +167,10 @@ struct Review: View {
     private var preview: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                Label(state.mode.label.2, systemImage: state.mode.label.1).font(.title3.weight(.semibold))
+                Label(state.mode.label.help, systemImage: state.mode.label.systemImage).font(.title3.weight(.semibold))
                 Text("Visualize sends the PR title, description, file names and available patch excerpts to \(state.harness.name) through your local CLI. Your provider’s usage limits apply.")
                     .foregroundStyle(.secondary).lineSpacing(2)
-                if !state.runner.isAvailable(state.harness) {
+                if missingHarness == state.harness {
                     Label("Install \(state.harness.name) or choose a different harness.", systemImage: "exclamationmark.circle")
                 }
                 if !pull.body.isEmpty {
@@ -199,6 +204,11 @@ struct Review: View {
                 }
             }
             .padding(22)
+        }
+        .task(id: state.harness) { [harness = state.harness] in
+            let available = await state.runner.isAvailable(harness)
+            guard !Task.isCancelled, state.harness == harness else { return }
+            missingHarness = available ? nil : harness
         }
     }
 }

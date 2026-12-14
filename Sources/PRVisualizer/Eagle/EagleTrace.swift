@@ -61,11 +61,13 @@ struct EagleTrace {
             all.append(item.hop.operation)
         }
         guard all.count > 4 else { return all }
-        let active = [adjacent(to: point, by: -1), point].compactMap {
+        let active = [adjacent(to: point, by: -1), point, adjacent(to: point, by: 1)].compactMap {
             $0?.hop.part == part ? $0?.hop.operation : nil
         }
-        let rest = all.filter { !active.contains($0) }
-        let keep = Set(active).union(rest.prefix(4 - Set(active).count))
+        let used = Set(visits(to: part, after: point.after).map(\.hop.operation))
+        var keep = Set(active)
+        for name in all where keep.count < 4 && used.contains(name) { keep.insert(name) }
+        for name in all where keep.count < 4 { keep.insert(name) }
         return all.filter(keep.contains)
     }
 

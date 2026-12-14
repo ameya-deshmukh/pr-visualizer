@@ -52,7 +52,7 @@ public struct HarnessClient: Sendable {
             ":/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 
         do {
-            let output = try await run(process, input: prompt.input)
+            let output = try await run(process, input: prompt.input, harness: harness)
             try Task.checkCancellation()
             return try prompt.decode(output, for: harness)
         } catch let error as HarnessError {
@@ -87,7 +87,7 @@ public struct HarnessClient: Sendable {
     }
 
     /// Pump both pipes without blocking a cooperative executor, even when a CLI stalls or exits early.
-    private func run(_ process: Process, input: Data) async throws -> Data {
+    private func run(_ process: Process, input: Data, harness: Harness) async throws -> Data {
         let stdin = Pipe(), stdout = Pipe()
         process.standardInput = stdin
         process.standardOutput = stdout
@@ -127,7 +127,9 @@ public struct HarnessClient: Sendable {
             } else if count < 0 && errno != EAGAIN && errno != EINTR {
                 throw POSIXError(.EIO)
             } else if count == 0 && !process.isRunning {
-                guard sent == input.count, process.terminationStatus == 0 else { throw POSIXError(.EIO) }
+                guard sent == input.count, process.terminationStatus == 0 else {
+                    throw HarnessError.exitFailure(for: harness, output: output)
+                }
                 return output
             } else {
                 try await Task.sleep(for: .milliseconds(20))
@@ -137,7 +139,18 @@ public struct HarnessClient: Sendable {
 }
 
 enum HarnessError: LocalizedError {
-    case missing(Harness), failed(Harness), noEvidence, timeout, invalid
+    case missing(Harness), failed(Harness), noEvidence, timeout, invalid, expiredSession
+
+    // Never forward CLI diagnostics verbatim. They may include excerpts from the prompt.
+    static func exitFailure(for harness: Harness, output: Data) -> HarnessError {
+        if harness == .claude,
+           let result = try? JSONSerialization.jsonObject(with: output) as? [String: Any],
+           let message = result["result"] as? String,
+           message.localizedCaseInsensitiveContains("OAuth session expired") {
+            return .expiredSession
+        }
+        return .failed(harness)
+    }
 
     var errorDescription: String? {
         switch self {
@@ -145,6 +158,8 @@ enum HarnessError: LocalizedError {
             "Install \(harness == .codex ? "Codex CLI" : "Claude Code") or choose another harness."
         case .failed(let harness):
             "Check that \(harness.rawValue) is up to date and signed in. Run \(harness == .codex ? "codex login" : "claude auth login") in Terminal, then retry."
+        case .expiredSession:
+            "Your Claude Code session expired. Run claude auth login in Terminal, then retry or choose Codex."
         case .noEvidence:
             "There are no changed files to visualize."
         case .timeout:

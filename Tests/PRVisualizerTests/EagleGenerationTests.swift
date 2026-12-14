@@ -34,13 +34,14 @@ func eagleGeneratesOnDemandAndReusesItsComponents(treeAccess: Bool) async throws
     defaults.set(GitHubSource.token.rawValue, forKey: "connection")
     let binary = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: binary) }
-    let first = EagleScenario.Step(0, "Receive", "late", "A late task arrives.")
-    let second = EagleScenario.Step(0, "Check", "closed", "The session is closed.")
+    let first = EagleScenario.Step(0, "Receive", "late", "A late task arrives.", [.init(0, "add", "A", .send)])
+    let second = EagleScenario.Step(0, "Check", "closed", "The session is closed.", [.init(1, "closed", "true", .check)])
     let story = EagleScenario(title: "A late task", setup: "Job A comes in.", edgeCase: "The session ended.",
                               change: "The worker checks the closed flag.",
-                              before: [first, second, .init(0, "Open", "open", "The session returns.")],
-                              after: [first, second, .init(0, "Reject", "stopped", "The session stays closed.")],
-                              files: ["pool.swift"])
+                              before: [first, second, .init(0, "Open", "open", "The session returns.", [.init(1, "open", "ok", .reply)])],
+                              after: [first, second, .init(0, "Reject", "stopped", "The session stays closed.", [.init(1, "reject", "no", .stop)])],
+                              files: ["pool.swift"], parts: [.init("Pool", "Queues jobs.", "pool.swift"),
+                                                             .init("Session", "Owns a browser.", "pool.swift", "reject")])
     let data = String(decoding: try JSONEncoder().encode(story), as: UTF8.self)
     let expected = treeAccess ? "Worker" : "Pool"
     try Data("""

@@ -60,3 +60,9 @@ enum GitHubCLI {
         return data
     }
 }
+
+extension GitHubClient {
+    package static func isCLIAvailable() async -> Bool {
+        (try? GitHubCLI.executable()) != nil
+    }
+}

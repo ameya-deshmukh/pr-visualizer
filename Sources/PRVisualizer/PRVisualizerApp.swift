@@ -5,6 +5,7 @@ import SwiftUI
 struct PRVisualizerApp: App {
     @State private var state = Workspace()
     @State private var managing = false
+    @State private var guide: GuidePage?
     @State private var action: ActionRequest?
     @AppStorage("sidebarOnRight") private var onRight = false
     @AppStorage("sidebarHidden") private var hidden = false
@@ -54,6 +55,7 @@ struct PRVisualizerApp: App {
             .frame(minWidth: 960, minHeight: 620)
             .tint(state.mode.illustrated ? SketchInk.after.accent : .indigo)
             .sheet(isPresented: $managing) { Connections(state: state).tint(.indigo) }
+            .sheet(item: $guide) { page in Guide(page: page) }
             .sheet(item: $action) { request in
                 PullActionSheet(state: state, target: request.target)
             }
@@ -77,6 +79,10 @@ struct PRVisualizerApp: App {
                     }
                 }
                 ToolbarItem(placement: .primaryAction) {
+                    Button("Setup and examples", systemImage: "questionmark.circle") { guide = .setup }
+                        .help("Check setup, try sample PRs and view shortcuts")
+                }
+                ToolbarItem(placement: .primaryAction) {
                     Button(state.isSample ? "Connect GitHub" : "Repositories", systemImage: "folder.badge.gearshape") {
                         managing = true
                     }
@@ -95,6 +101,15 @@ struct PRVisualizerApp: App {
         }
         .defaultSize(width: 1160, height: 735)
         .commands {
+            CommandGroup(replacing: .help) {
+                Button("Setup and Diagnostics…") { guide = .setup }
+                Button("Explore Sample PRs…") { guide = .examples }
+                    .keyboardShortcut("e", modifiers: [.command, .shift])
+                Button("Keyboard Shortcuts…") { guide = .shortcuts }
+                Divider()
+                Link("User Guide", destination: ProjectLinks.guide)
+                Link("Release Notes", destination: ProjectLinks.releases)
+            }
             CommandGroup(after: .sidebar) {
                 layout
                 Button(hidden ? "Show Sidebar" : "Hide Sidebar") { hidden.toggle() }

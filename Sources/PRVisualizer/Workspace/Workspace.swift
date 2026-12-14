@@ -42,7 +42,7 @@ final class Workspace {
         didSet {
             guard oldValue != harness else { return }
             stopGeneration()
-            defaults.set(harness.rawValue, forKey: "harness")
+            if !examplesOnly { defaults.set(harness.rawValue, forKey: "harness") }
         }
     }
     var isSample: Bool { source == nil }
@@ -55,6 +55,7 @@ final class Workspace {
 
     private var responses: [VisualMode: [Harness: VisualResult]] = [:]
     private let defaults: UserDefaults
+    private let examplesOnly: Bool
     let client: (GitHubSource) -> GitHubClient
     let runner: HarnessClient
     private var inboxTask: Task<Void, Never>?
@@ -62,11 +63,16 @@ final class Workspace {
     private var statusTask: Task<Void, Never>?
     private var generationTask: Task<Void, Never>?
 
-    init(defaults: UserDefaults = .standard, runner: HarnessClient = HarnessClient(),
+    init(defaults: UserDefaults = .standard, runner: HarnessClient = HarnessClient(), examplesOnly: Bool = false,
          client: @escaping (GitHubSource) -> GitHubClient = GitHubClient.init(source:)) {
         self.defaults = defaults
+        self.examplesOnly = examplesOnly
         self.runner = runner
         self.client = client
+        if examplesOnly {
+            harness = .codex
+            return
+        }
         harness = defaults.string(forKey: "harness").flatMap(Harness.init(rawValue:)) ?? .codex
         if let key = defaults.string(forKey: "connection"), let source = GitHubSource(rawValue: key),
            let name = defaults.string(forKey: "login"), !name.isEmpty {
@@ -77,6 +83,7 @@ final class Workspace {
     }
 
     func configure(_ connection: GitHubSource?, login: String = "", repositories names: [String] = []) {
+        guard !examplesOnly else { return }
         if login != account || connection != source { avatarURL = nil }
         for repository in repositories where login != account || !names.contains(repository) {
             maps.remove(repository, account: account)

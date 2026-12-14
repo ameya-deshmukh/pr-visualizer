@@ -10,14 +10,15 @@ struct QueueNavigation: View {
                 Button("Previous pull request", systemImage: "chevron.left") { state.moveSelection(by: -1) }
                     .disabled(index == 0)
                     .keyboardShortcut(state.mode == .sketchbook ? KeyboardShortcut(.leftArrow, modifiers: .option) : nil)
-                    .help("Previous pull request (⌘[)")
+                    .accessibilityLabel("Previous pull request").help("Previous pull request (⌘[)")
                 Text("\(index + 1) / \(list.count)").font(.callout).monospacedDigit()
                 Button("Next pull request", systemImage: "chevron.right") { state.moveSelection(by: 1) }
                     .disabled(index + 1 == list.count)
                     .keyboardShortcut(state.mode == .sketchbook ? KeyboardShortcut(.rightArrow, modifiers: .option) : nil)
-                    .help("Next pull request (⌘])")
+                    .accessibilityLabel("Next pull request").help("Next pull request (⌘])")
             }
             .buttonStyle(.plain).labelStyle(.iconOnly).fixedSize()
+            .accessibilityElement(children: .contain)
             .disabled(state.applying)
         }
     }

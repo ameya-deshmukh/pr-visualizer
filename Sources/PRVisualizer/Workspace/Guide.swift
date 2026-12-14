@@ -1,0 +1,160 @@
+import PRCore
+import SwiftUI
+
+enum GuidePage: String, CaseIterable, Identifiable {
+    case setup = "Setup"
+    case examples = "Sample PRs"
+    case shortcuts = "Shortcuts"
+
+    var id: Self { self }
+}
+
+struct Guide: View {
+    @State var page: GuidePage
+    @State private var samples = Workspace(examplesOnly: true)
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 18) {
+                Picker("Help", selection: $page) {
+                    ForEach(GuidePage.allCases) { entry in Text(entry.rawValue).tag(entry) }
+                }.pickerStyle(.segmented).labelsHidden().frame(maxWidth: 360)
+                Spacer()
+                Button("Done") { dismiss() }
+                    .keyboardShortcut(samples.questions.selection == nil ? .cancelAction : nil)
+            }.padding(16)
+            Divider()
+            switch page {
+            case .setup:
+                SetupView { page = .examples }
+            case .shortcuts:
+                ShortcutsView()
+            case .examples:
+                examples
+            }
+        }
+        .frame(width: page == .examples ? 900 : 560)
+        .tint(.indigo)
+        .onAppear { samples.refresh() }
+        .onDisappear { samples.stop() }
+    }
+
+    @ViewBuilder private var examples: some View {
+        if let pull = samples.selected {
+            HStack(spacing: 10) {
+                Picker("Example", selection: Binding(get: { pull }, set: { samples.select($0) })) {
+                    ForEach(samples.pulls) { item in Text(item.title).tag(item) }
+                }
+                .frame(maxWidth: 410)
+                Spacer()
+                Text("Browsing is offline. Run sample and Ask use your CLI.")
+                    .font(.callout).foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, 20).padding(.vertical, 10)
+            Divider()
+            Review(state: samples, pull: pull).id(pull.id)
+                .frame(height: 464)
+                .background(Color(nsColor: .controlBackgroundColor))
+        }
+    }
+}
+
+struct SetupView: View {
+    let showExamples: () -> Void
+    @State private var report: SetupReport?
+    @State private var copied = false
+    @State private var check = 0
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 17) {
+            HStack(spacing: 12) {
+                Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 58, height: 58)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Try a review offline").font(.title2.bold())
+                    Text("Three sample PRs · Five ways to explore each one").foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button("Explore", action: showExamples).buttonStyle(PrimaryActionStyle(accent: .indigo))
+            }
+            Divider()
+            HStack {
+                Text("Local tools").font(.headline)
+                Spacer()
+                Button("Check again", systemImage: "arrow.clockwise") {
+                    copied = false
+                    check += 1
+                }.buttonStyle(.borderless)
+            }
+            Text("Use GitHub CLI or a token to read your PRs. Choose either AI tool to generate a review. These checks only look for installed tools.")
+                .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            VStack(spacing: 0) {
+                tool("GitHub CLI", symbol: "arrow.triangle.pull", command: "gh auth login", found: report?.github)
+                Divider()
+                tool("Codex CLI", symbol: "terminal", command: "codex login", found: report?.codex)
+                Divider()
+                tool("Claude Code", symbol: "terminal", command: "claude auth login", found: report?.claude)
+            }
+            .background(.primary.opacity(0.045), in: .rect(cornerRadius: 10))
+            HStack {
+                Link("Setup guide", destination: ProjectLinks.guide)
+                Spacer()
+                Button(copied ? "Report copied" : "Copy diagnostics", systemImage: copied ? "checkmark" : "doc.on.doc") {
+                    guard let report else { return }
+                    let board = NSPasteboard.general
+                    board.clearContents()
+                    copied = board.setString(report.text, forType: .string)
+                }
+                .disabled(report == nil).help(report?.text ?? "Checking installed tools")
+            }
+            Text("The report includes app and macOS versions, architecture and tool availability only.")
+                .font(.callout).foregroundStyle(.secondary)
+        }
+        .padding(24)
+        .task(id: check) {
+            let result = await SetupReport.detect()
+            if !Task.isCancelled { report = result }
+        }
+    }
+
+    private func tool(_ name: String, symbol: String, command: String, found: Bool?) -> some View {
+        HStack {
+            Label(name, systemImage: symbol).fontWeight(.medium).frame(width: 145, alignment: .leading)
+            Text(verbatim: command).font(.system(.callout, design: .monospaced)).textSelection(.enabled)
+            Spacer()
+            if let found {
+                Label(found ? "Found" : "Missing", systemImage: found ? "checkmark.circle.fill" : "minus.circle")
+                    .foregroundStyle(found ? Color.green : .secondary)
+            } else { ProgressView().controlSize(.small) }
+        }.padding(.horizontal, 14).padding(.vertical, 12)
+    }
+}
+
+private struct ShortcutsView: View {
+    var body: some View {
+        VStack(spacing: 12) {
+            row("Manage GitHub", "⌘ ,")
+            row("Refresh pull requests", "⌘ R")
+            row("Filter the inbox", "⌘ F")
+            row("Previous or next matching PR", "⌘ [    ⌘ ]")
+            row("Show or hide the sidebar", "⌃ ⌘ S")
+            row("Explore sample PRs", "⇧ ⌘ E")
+            Divider()
+            row("Browse patches", "⌘ D")
+            row("Visualize or send a question", "⌘ Return")
+            row("Open or resume a diagram thread", "⌥ ⌘ E")
+            row("Play or pause an illustrated review", "⌥ ⌘ P")
+            row("Eagle’s Eye overview or detail", "⌘ 0    ⌘ 1")
+            row("Previous or next step", "⌥ ←    ⌥ →")
+        }.padding(24)
+    }
+
+    private func row(_ title: String, _ keys: String) -> some View {
+        HStack {
+            Text(title)
+            Spacer()
+            Text(keys).font(.system(.body, design: .monospaced)).foregroundStyle(.secondary)
+        }
+    }
+}

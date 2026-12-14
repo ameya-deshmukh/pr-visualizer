@@ -7,25 +7,40 @@ import PRCore
 final class DiagramQuestions {
     private(set) var selection: DiagramSelection?
     private(set) var recent: DiagramSelection?
-    private var threads: [DiagramSelection: [DiagramTurn]] = [:]
+    private struct Thread {
+        var turns: [DiagramTurn] = []
+        var attached: [ChatImage] = []
+    }
+    private var threads: [DiagramSelection: Thread] = [:]
+    let attachments = ChatAttachments()
     private(set) var error: String?
     private var task: Task<Void, Never>?
     static let limit = 500
     var question = "" {
         didSet { if oldValue != question { error = nil } }
     }
-    var turns: [DiagramTurn] { selection.flatMap { threads[$0] } ?? [] }
+    var turns: [DiagramTurn] { selection.flatMap { threads[$0]?.turns } ?? [] }
     var asking: Bool { task != nil }
     private var trimmed: String { question.trimmingCharacters(in: .whitespacesAndNewlines) }
-    var prompt: String { trimmed.isEmpty ? "Explain this selection." : trimmed }
+    var prompt: String {
+        if !trimmed.isEmpty { return trimmed }
+        return attachments.images.isEmpty ? "Explain this selection." : "How do the attached images relate to this selection?"
+    }
     var canAsk: Bool {
-        selection != nil && !asking && question.count <= Self.limit && (turns.isEmpty || !trimmed.isEmpty)
+        let newImages = !attachments.images.isEmpty && attachments.images != turns.last?.images
+        return selection != nil && !asking && !attachments.loading && attachments.error == nil && question.count <= Self.limit &&
+            (turns.isEmpty || !trimmed.isEmpty || newImages)
     }
 
     func select(_ target: DiagramSelection?) {
         guard target != selection else { return }
         cancel()
+        if let selection, let sent = turns.last?.images {
+            // Never restore a removed image or carry an unsent draft into a resumed conversation.
+            threads[selection]?.attached = attachments.images.filter(sent.contains)
+        }
         selection = target
+        attachments.reset(to: target.flatMap { threads[$0]?.attached } ?? [])
         if !turns.isEmpty { recent = target }
         question = ""
         error = nil
@@ -41,13 +56,16 @@ final class DiagramQuestions {
         guard canAsk, let selection, let pull = workspace.selected,
               !workspace.generating, !workspace.files.isEmpty else { return }
         error = nil
+        let images = attachments.images
         task = Task { [runner = workspace.runner, files = workspace.files, harness = workspace.harness, prompt, turns] in
             defer { if !Task.isCancelled { task = nil } }
             do {
-                let response = try await runner.explain(selection, question: prompt, history: turns,
+                let response = try await runner.explain(selection, question: prompt, history: turns, images: images,
                                                         pull: pull, files: files, harness: harness)
                 try Task.checkCancellation()
-                threads[selection, default: []].append(DiagramTurn(question: prompt, response: response))
+                threads[selection, default: Thread()].turns.append(
+                    DiagramTurn(question: prompt, response: response, images: images)
+                )
                 recent = selection
                 question = ""
             } catch {

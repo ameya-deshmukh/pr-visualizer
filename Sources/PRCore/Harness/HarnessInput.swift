@@ -5,7 +5,7 @@ struct HarnessInput {
     private(set) var data: Data
     private(set) var paths = Set<String>()
 
-    init(pull: PullRequest, files: [ChangedFile], instructions: String, focus: [String: String]? = nil) throws {
+    init(pull: PullRequest, files: [ChangedFile], instructions: String, focus: Data = Data()) throws {
         try Task.checkCancellation()
         data = Data("""
         \(instructions)
@@ -15,7 +15,7 @@ struct HarnessInput {
         Do not invent behavior or claim checks ran.
 
         """.utf8)
-        if let focus { data += try Self.jsonLine(focus) }
+        data += focus
         data += try Self.jsonLine(["title": pull.title.utf8Prefix(512),
                                   "body": pull.body.utf8Prefix(4096),
                                   "fileCount": files.count])
@@ -31,7 +31,7 @@ struct HarnessInput {
         guard !paths.isEmpty else { throw HarnessError.noEvidence }
     }
 
-    private static func jsonLine(_ row: [String: Any]) throws -> Data {
+    static func jsonLine(_ row: [String: Any]) throws -> Data {
         var line = try JSONSerialization.data(withJSONObject: row, options: .withoutEscapingSlashes)
         line.append(10)
         return line

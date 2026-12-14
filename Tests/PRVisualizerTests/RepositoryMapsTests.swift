@@ -11,7 +11,7 @@ import Testing
             let files = Demo.files(for: pull)
             #expect(story.valid(on: map, paths: Set(files.map(\.path))))
             #expect(story.validRoutes())
-            #expect(story.parts.allSatisfy { $0.sourceLine(in: files) != nil })
+            #expect(story.parts.allSatisfy { $0.excerpt(in: files)?.match != nil })
             for other in Demo.pulls {
                 #expect((map == Demo.eagleMap(for: other)) == (other.repository == pull.repository))
             }

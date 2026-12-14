@@ -35,6 +35,15 @@ import Testing
         }
     }
 
+    @Test func selectingAPartStaysInTheNearestExchangeOfTheCurrentRun() throws {
+        let trace = EagleTrace(EagleExample.story)
+        let rejection = try #require(trace.points.first { $0.hop.kind == .stop })
+        #expect(trace.occurrence(part: 4, near: rejection) == rejection)
+        #expect(trace.occurrence(part: 3, near: rejection)?.hop.operation == "return error")
+        #expect(trace.occurrence(part: 5, near: rejection)?.hop.operation == "exit")
+        #expect(trace.occurrence(part: 5, operation: "start process", near: rejection)?.after == false)
+    }
+
     @Test func lateJobNeverReachesTheLauncherAfterShutdown() throws {
         let trace = EagleTrace(EagleExample.story)
         #expect(trace.comparisonPart == 4)

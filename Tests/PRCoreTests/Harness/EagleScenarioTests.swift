@@ -58,8 +58,25 @@ struct EagleScenarioTests {
     }
 
     @Test func sourcePreviewUsesOnlyAnActualLineOfTheCitedPatch() {
-        #expect(story.parts[0].sourceLine(in: files) == "+ guard !closed else { return }")
-        #expect(story.parts[1].sourceLine(in: files) == nil)
-        #expect(EagleScenario.Part("A", "B", "Queue.swift", "fake").sourceLine(in: files) == nil)
+        #expect(story.parts[0].excerpt(in: files)?.match == "+ guard !closed else { return }")
+        #expect(story.parts[1].excerpt(in: files)?.match == nil)
+        #expect(EagleScenario.Part("A", "B", "Queue.swift", "fake").excerpt(in: files)?.match == nil)
+    }
+
+    @Test func sourceContextStopsAtHunkBoundariesAndIgnoresPartialIdentifiers() throws {
+        let change = ChangedFile(path: "Queue.swift", status: "modified", additions: 2, deletions: 0, patch: """
+        @@ -1 +1,2 @@
+        + let disclosed = true
+        @@ -20 +21,3 @@
+          func end() {
+        +   closed = true
+          }
+        @@ -50 +53,2 @@
+        + another()
+        """)
+        let excerpt = try #require(story.parts[0].excerpt(in: [change]))
+        #expect(excerpt.match == "+   closed = true")
+        #expect(excerpt.lines.first == "@@ -20 +21,3 @@")
+        #expect(excerpt.lines.last == "  }")
     }
 }

@@ -70,16 +70,17 @@ struct EagleStage: View {
     }
 
     private func location(for point: EagleTrace.Point) -> EagleTrace.Point {
-        guard let part = zoom.partID, !trace.members(of: point.node).contains(part) else { return point }
-        return trace.visits(to: part, after: point.after).first ?? trace.visits(to: part, after: !point.after).first ?? point
+        guard let part = zoom.partID else { return point }
+        return trace.occurrence(part: part, near: point) ?? point
     }
 
     private func select(_ part: Int, near point: EagleTrace.Point) {
         player.pause()
         idle = nil
         zoom = .part(part)
-        let target = location(for: point)
-        if target != point { player.seek(target, in: story) }
+        if let target = trace.occurrence(part: part, near: point), target != point {
+            player.seek(target, in: story)
+        }
     }
 
     private func navigation(_ point: EagleTrace.Point) -> some View {
@@ -139,7 +140,8 @@ struct EagleStage: View {
                     }
                     let part = zoom.partID ?? point.hop.part
                     let focus = trace.parts[part]
-                    questions.select(story.focus(focus.name, map: map, action: focus.role, part: part))
+                    let action = "\(focus.role) Selected operation: \(point.hop.operation) → \(point.hop.value)"
+                    questions.select(story.focus(focus.name, map: map, action: action, part: part))
                 }
                 .help("Ask about the selected component or part and its handoffs")
                 .fixedSize()

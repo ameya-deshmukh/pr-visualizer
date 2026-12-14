@@ -24,11 +24,8 @@ struct EaglePartView: View {
                         .lineLimit(1).truncationMode(.middle)
                 }
                 .buttonStyle(.plain).foregroundStyle(SketchInk.after.accent)
-                if let source = owner.sourceLine(in: files) {
-                    Text(verbatim: source).font(.system(size: 12, design: .monospaced)).lineLimit(2)
-                        .textSelection(.enabled).help(source).padding(7)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(SketchInk.start.wash.opacity(0.35), in: .rect(cornerRadius: 6))
+                if let source = owner.excerpt(in: files) {
+                    SourcePreview(source: source, symbol: owner.symbol).id(part)
                 }
             }
         }
@@ -93,5 +90,51 @@ struct EaglePartView: View {
         .background(active ? tone.wash : SketchInk.paper, in: shape)
         .overlay(shape.strokeBorder(tone.accent.opacity(active ? 1 : 0.35), lineWidth: active ? 2 : 1))
         .contentShape(shape)
+    }
+}
+
+private struct SourcePreview: View {
+    let source: EagleScenario.Part.Excerpt
+    let symbol: String
+    @State private var showing = false
+
+    var body: some View {
+        Button { showing = true } label: {
+            HStack {
+                Text(verbatim: source.match).font(.system(size: 12, design: .monospaced))
+                    .lineLimit(1).truncationMode(.middle)
+                Spacer(minLength: 5)
+                Label("View context", systemImage: "text.alignleft")
+                    .font(.callout.weight(.medium)).foregroundStyle(SketchInk.start.accent).fixedSize()
+            }
+            .padding(8).background(SketchInk.start.wash.opacity(0.35), in: .rect(cornerRadius: 6))
+        }
+        .buttonStyle(.plain).help("Show \(symbol) in the cited patch")
+        .popover(isPresented: $showing) {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Text("Patch around \(symbol)").font(.headline).lineLimit(2)
+                    Spacer()
+                    Button("Done") { showing = false }.keyboardShortcut(.cancelAction)
+                }
+                ScrollView(.horizontal) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        ForEach(source.lines.indices, id: \.self) { i in
+                            let line = source.lines[i]
+                            let color = line.hasPrefix("-") ? SketchInk.before.accent :
+                                line.hasPrefix("+") ? SketchInk.after.accent : SketchInk.pencil
+                            Text(verbatim: line.isEmpty ? " " : line)
+                                .font(.system(size: 12, weight: source.selected == i ? .bold : .regular, design: .monospaced))
+                                .foregroundStyle(color).textSelection(.enabled)
+                                .padding(.vertical, 4).padding(.horizontal, 8)
+                                .frame(minWidth: 504, alignment: .leading)
+                                .background(source.selected == i ? SketchInk.start.wash.opacity(0.55) : Color.clear)
+                        }
+                    }
+                }
+            }
+            .frame(width: 508).padding(15).background(SketchInk.paper)
+            .environment(\.colorScheme, .light)
+        }
     }
 }

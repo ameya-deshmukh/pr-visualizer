@@ -1,7 +1,7 @@
 import Foundation
 
 enum GitHubCLI {
-    static func command(_ path: String) throws -> Process {
+    static func command(_ path: String, put: [String: String]? = nil) throws -> Process {
         let env = ProcessInfo.processInfo.environment
         let search = ExecutableSearch.homebrew + [ExecutableSearch.localBin] + ExecutableSearch.path
         guard let executable = ExecutableSearch.find("gh", in: search) else {
@@ -9,7 +9,11 @@ enum GitHubCLI {
         }
         let process = Process()
         process.executableURL = executable
-        process.arguments = ["api", "--hostname", "github.com", "--method", "GET", path]
+        var args = ["api", "--hostname", "github.com", "--method", put == nil ? "GET" : "PUT", path]
+        if let put {
+            for (key, value) in put { args += ["--raw-field", "\(key)=\(value)"] }
+        }
+        process.arguments = args
         var environment = env.filter { ["HOME", "USER", "GH_CONFIG_DIR", "XDG_CONFIG_HOME"].contains($0.key) }
         environment["GH_PROMPT_DISABLED"] = "1"
         environment["GH_NO_UPDATE_NOTIFIER"] = "1"
@@ -20,8 +24,8 @@ enum GitHubCLI {
         return process
     }
 
-    static func get(_ path: String) async throws -> Data {
-        let process = try command(path)
+    static func request(_ path: String, put: [String: String]? = nil) async throws -> Data {
+        let process = try command(path, put: put)
         let output = Pipe()
         process.standardOutput = output
         try Task.checkCancellation()
@@ -46,6 +50,7 @@ enum GitHubCLI {
         }
         try Task.checkCancellation()
         guard process.terminationStatus == 0 else {
+            if put != nil { throw GitHubFailure.writeFailed }
             throw GitHubFailure("GitHub CLI failed. Check gh auth status, your connection and repository access.")
         }
         return data

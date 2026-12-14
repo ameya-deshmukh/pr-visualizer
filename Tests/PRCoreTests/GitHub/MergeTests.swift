@@ -1,0 +1,91 @@
+import Foundation
+import Testing
+@testable import PRCore
+
+struct MergeTests {
+    let head = String(repeating: "a", count: 40)
+    let base = String(repeating: "b", count: 40)
+    var pull: PullRequest {
+        .init(repository: "org/project", number: 9, title: "Test", author: "dev", base: "main",
+              head: "feature", headSHA: head, updatedAt: .now, isDraft: false)
+    }
+
+    func revision(_ status: String, mergeable: String = "true", fork: Bool = false) -> Data {
+        Data("""
+        {"number":9,"state":"open","draft":false,"mergeable":\(mergeable),"mergeable_state":"\(status)",
+         "head":{"ref":"feature","sha":"\(head)","repo":{"full_name":"\(fork ? "fork" : "org")/project"}},
+         "base":{"ref":"main","sha":"\(base)","repo":{"full_name":"org/project"}}}
+        """.utf8)
+    }
+
+    func client(_ revision: Data, put: @escaping GitHubClient.Put = { _, _ in
+        Issue.record("Unexpected write")
+        return Data()
+    }) -> GitHubClient {
+        GitHubClient(get: { path in
+            switch path {
+            case "user": Data(#"{"login":"dev"}"#.utf8)
+            case "repos/org/project/pulls/9": revision
+            case "repos/org/project/pulls/9/files?per_page=100&page=1": Data("[]".utf8)
+            default: throw GitHubFailure("Bad route")
+            }
+        }, put: put)
+    }
+
+    @Test func squashOnlyTheReviewedHead() async throws {
+        let sha = String(repeating: "c", count: 40)
+        let api = client(revision("clean")) { path, fields in
+            #expect(path == "repos/org/project/pulls/9/merge")
+            #expect(fields == ["merge_method": "squash", "sha": head])
+            return Data(#"{"merged":true,"sha":"\#(sha)"}"#.utf8)
+        }
+        let review = try await api.review(for: pull)
+        let target = try #require(review.target)
+        #expect(target.state == .ready)
+        #expect(try await api.squash(target, account: "dev") == sha)
+    }
+
+    @Test func updateIncludesExpectedHeadAndCannotWriteToFork() async throws {
+        let api = client(revision("behind")) { path, fields in
+            #expect(path == "repos/org/project/pulls/9/update-branch")
+            #expect(fields == ["expected_head_sha": head])
+            return Data()
+        }
+        try await api.updateBranch(api.mergeTarget(for: pull), account: "dev")
+        let fork = client(revision("behind", fork: true))
+        let target = try await fork.mergeTarget(for: pull)
+        await #expect(throws: GitHubFailure.self) { try await fork.updateBranch(target, account: "dev") }
+    }
+
+    @Test func cannotWriteAcrossAccountRevisionOrStatusChanges() async throws {
+        let json = revision("clean")
+        let ready = try await client(json).mergeTarget(for: pull)
+        await #expect(throws: GitHubFailure.self) { try await client(json).squash(ready, account: "other") }
+        for pair in [(head, base), (base, head), ("main", "release"), ("feature", "other"),
+                     ("open", "closed"), ("false", "true"), ("clean", "blocked"), ("clean", "unstable")] {
+            let changed = String(decoding: json, as: UTF8.self).replacingOccurrences(of: pair.0, with: pair.1)
+            let api = client(Data(changed.utf8))
+            await #expect(throws: GitHubFailure.self) { try await api.squash(ready, account: "dev") }
+        }
+    }
+
+    @Test func requiresPositiveMergeConfirmation() async throws {
+        let api = client(revision("clean")) { _, _ in Data(#"{"merged":false,"message":"untrusted"}"#.utf8) }
+        let target = try await api.mergeTarget(for: pull)
+        await #expect(throws: GitHubFailure.self) { try await api.squash(target, account: "dev") }
+    }
+
+    @Test func distinguishUnknownBlockedAndConflictingBranches() async throws {
+        let waiting = try await client(revision("unknown", mergeable: "null")).mergeTarget(for: pull)
+        #expect(waiting.state == .checking)
+        let conflict = try await client(revision("dirty", mergeable: "false")).mergeTarget(for: pull)
+        #expect(conflict.canResolve)
+        let fork = try await client(revision("dirty", fork: true)).mergeTarget(for: pull)
+        #expect(!fork.canResolve)
+        let blocked = try await client(revision("blocked")).mergeTarget(for: pull)
+        for target in [conflict, fork, blocked, waiting] {
+            #expect(!target.canSquash && !target.canUpdate)
+            await #expect(throws: GitHubFailure.self) { try await client(revision("clean")).squash(target, account: "dev") }
+        }
+    }
+}

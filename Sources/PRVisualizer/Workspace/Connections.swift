@@ -54,7 +54,7 @@ struct Connections: View {
             } else {
                 Link("Create a token on GitHub ↗", destination: URL(string:
                     "https://github.com/settings/personal-access-tokens/new?name=PR%20Visualizer&pull_requests=read")!)
-                Text("Select the repository owner, choose Only select repositories, and set Pull requests to Read-only. Leave all other optional permissions off.")
+                Text("Choose Only select repositories and set Pull requests to Read-only. For full Eagle’s Eye maps, also set Contents to Read-only.")
                 SecureField("github_pat_…", text: $token)
                     .textFieldStyle(.roundedBorder)
                 Label("Saved in your Mac’s Keychain until you disconnect.", systemImage: "lock")

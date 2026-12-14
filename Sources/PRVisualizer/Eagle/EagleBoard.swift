@@ -13,11 +13,13 @@ struct EagleLayout {
     let height: CGFloat
     private let middle: CGFloat
 
-    init(map: RepositoryMap, width: CGFloat) {
+    init(map: RepositoryMap, width: CGFloat, compact: Bool = false) {
         let width = max(width, 320)
         let half = (width - 18) / 2
-        let row: CGFloat = 118
-        let gap: CGFloat = 42
+        let row: CGFloat = compact ? 103 : 118
+        let gap: CGFloat = compact ? 32 : 42
+        let inset: CGFloat = compact ? 7 : 10
+        let header: CGFloat = compact ? 32 : 35
         let split = map.planes.count > 2
         height = map.planes.count == 1 ? row + gap : row * 2 + gap
         middle = row + gap / 2
@@ -32,8 +34,8 @@ struct EagleLayout {
             let first = rect.midX - (w * CGFloat(count) + CGFloat(count - 1) * 10) / 2
             groups.append(Group(rect: rect, top: top, nodes: Array(boxes.count..<(boxes.count + count))))
             for column in 0..<count {
-                boxes.append(CGRect(x: first + CGFloat(column) * (w + 10), y: rect.minY + (top ? 35 : 10),
-                                    width: w, height: 73))
+                boxes.append(CGRect(x: first + CGFloat(column) * (w + 10), y: rect.minY + (top ? header : inset),
+                                    width: w, height: row - header - inset))
             }
         }
         self.groups = groups
@@ -71,6 +73,7 @@ struct EagleBoard: View {
     let trail: [Int]
     let ink: SketchInk
     let progress: CGFloat
+    var compact = false
     let select: (Int) -> Void
 
     private static let colors: [SketchInk] = [
@@ -82,7 +85,7 @@ struct EagleBoard: View {
 
     var body: some View {
         GeometryReader { geometry in
-            let layout = EagleLayout(map: map, width: geometry.size.width)
+            let layout = EagleLayout(map: map, width: geometry.size.width, compact: compact)
             ZStack(alignment: .topLeading) {
                 ForEach(layout.groups.indices, id: \.self) { i in
                     let group = layout.groups[i]
@@ -95,7 +98,7 @@ struct EagleBoard: View {
                         .frame(width: rect.width, height: rect.height)
                         .overlay(alignment: group.top ? .topLeading : .bottomLeading) {
                             Text(verbatim: plane.name)
-                                .font(.custom("CaveatRoman-Bold", size: 22))
+                                .font(.custom("CaveatRoman-Bold", size: compact ? 20 : 22))
                                 .foregroundStyle(tone.accent).lineLimit(1).minimumScaleFactor(0.8)
                                 .padding(.horizontal, 5)
                                 .background(SketchMarker().fill(tone.marker.opacity(0.9)))
@@ -112,20 +115,22 @@ struct EagleBoard: View {
                 trace(layout).allowsHitTesting(false).accessibilityHidden(true)
             }
         }
-        .frame(height: EagleLayout(map: map, width: 680).height)
+        .frame(height: EagleLayout(map: map, width: 680, compact: compact).height)
     }
 
     private func component(_ asset: RepositoryMap.Component, id: Int, tone: SketchInk, box: CGRect) -> some View {
         let active = trail.last == id
         let visited = trail.lastIndex(of: id)
         let shape = RoundedRectangle(cornerRadius: 9)
+        let longLabel = CGFloat(asset.name.count) * 7 > box.width * 1.45
+        let iconHeight = box.height - (longLabel ? 42 : 36)
         return Button { select(id) } label: {
             VStack(spacing: 2) {
                 SketchPlate(scene: asset.icon.scene, ink: active ? ink : tone).equatable()
-                    .frame(width: 56, height: 37)
+                    .frame(width: 56, height: iconHeight)
                 Text(verbatim: asset.name)
-                    .font(.custom("Figtree-SemiBold", size: 13))
-                    .lineLimit(2).minimumScaleFactor(0.81).multilineTextAlignment(.center)
+                    .font(.custom("Figtree-SemiBold", size: longLabel ? 11.5 : 13))
+                    .lineLimit(longLabel ? 3 : 2).minimumScaleFactor(0.82).multilineTextAlignment(.center)
                     .padding(.horizontal, 4)
             }
             .frame(width: box.width, height: box.height)

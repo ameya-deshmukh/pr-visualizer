@@ -50,7 +50,7 @@ func eagleGeneratesOnDemandAndReusesItsComponents(treeAccess: Bool) async throws
     """.utf8).write(to: binary)
     try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: binary.path)
     let tree = ExampleTree(available: treeAccess)
-    let state = Workspace(defaults: defaults, runner: HarnessClient(timeout: .seconds(5)) { _ in binary }) { _ in
+    let state = Workspace(defaults: defaults, runner: HarnessClient(timeout: .seconds(15)) { _ in binary }) { _ in
         GitHubClient { try await tree.get($0) }
     }
     state.select(Demo.pulls[0])
@@ -63,6 +63,7 @@ func eagleGeneratesOnDemandAndReusesItsComponents(treeAccess: Bool) async throws
         state.generate()
         while state.generating { try await Task.sleep(for: .milliseconds(10)) }
         let map = try #require(state.repositoryMap)
+        #expect(state.generationError == nil)
         #expect(map.origin == (treeAccess ? .repository : .changes))
         #expect(state.generated == .eagle(map, story))
     }

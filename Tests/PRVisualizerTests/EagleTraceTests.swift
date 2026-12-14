@@ -1,0 +1,43 @@
+import Testing
+@testable import PRCore
+@testable import PRVisualizer
+
+@MainActor struct EagleTraceTests {
+    @Test func preciseSeekingAcrossBothRuns() throws {
+        let story = EagleExample.story
+        let trace = EagleTrace(story)
+        var player = EaglePlayback()
+        for (i, point) in trace.points.enumerated() {
+            #expect(trace.current(for: player) == point)
+            let actors = trace.visibleParts(at: point)
+            #expect(actors.count <= 3 && actors.contains(point.hop.part))
+            #expect(trace.operations(of: point.hop.part, at: point).contains(point.hop.operation))
+            let previous = trace.adjacent(to: point, by: -1)
+            if let previous {
+                #expect(actors.contains(previous.hop.part))
+                #expect(trace.operations(of: previous.hop.part, at: point).contains(previous.hop.operation))
+            } else {
+                #expect(i == 0 || (point.step == story.before.count && point.offset == 0))
+            }
+            player.move(1, in: story, trace: trace)
+        }
+        #expect(player.finished(story))
+        for point in trace.points.reversed() {
+            player.move(-1, in: story, trace: trace)
+            #expect(trace.current(for: player) == point)
+            #expect(player.transferProgress(story) == 1)
+        }
+    }
+
+    @Test func lateJobNeverReachesTheLauncherAfterShutdown() throws {
+        let trace = EagleTrace(EagleExample.story)
+        #expect(trace.members(of: 6) == [3, 4, 5])
+        let before = trace.visits(to: 5, after: false).map(\.hop.operation)
+        let after = trace.visits(to: 5, after: true).map(\.hop.operation)
+        #expect(before == ["exit", "start process", "ready"])
+        #expect(after == ["exit"])
+        let stop = try #require(trace.points.first { $0.hop.kind == .stop })
+        #expect(trace.adjacent(to: stop, by: 1)?.hop.part == 3)
+        #expect(trace.adjacent(to: stop, by: -1)?.hop.operation == "admit request")
+    }
+}

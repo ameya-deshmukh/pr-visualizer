@@ -22,6 +22,7 @@ struct EagleInterior: View {
     let compact: Bool
     let inspect: (Int) -> Void
     let seek: (EagleTrace.Point) -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduced
 
     private var ink: SketchInk { point.after ? .after : .before }
     private var history: [EagleTrace.Point] {
@@ -87,13 +88,14 @@ struct EagleInterior: View {
                 Image(systemName: hop.kind == .stop ? hop.kind.glyph : "circle.fill")
                     .font(.system(size: hop.kind == .stop ? 11 : 6))
                 Text(verbatim: hop.value).font(.system(size: 11.5, weight: .semibold, design: .monospaced))
-                    .lineLimit(2).minimumScaleFactor(0.81)
+                    .lineLimit(2).minimumScaleFactor(0.81).contentTransition(.numericText())
             } else {
                 Text("Idle").font(.custom("Figtree-Medium", size: 13))
             }
         }
         .padding(.horizontal, 9).frame(height: 34)
         .foregroundStyle(active ? ink.accent : SketchInk.pencil.opacity(0.72))
+        .animation(reduced ? nil : .easeOut(duration: 0.23), value: hop)
     }
 
     private func operation(_ target: EagleTrace.Point, seen: Bool, box: CGRect) -> some View {
@@ -104,6 +106,7 @@ struct EagleInterior: View {
         return Button { seek(target) } label: {
             HStack(spacing: 5) {
                 Image(systemName: target.hop.kind.glyph).font(.system(size: 11, weight: .bold))
+                    .scaleEffect(active && !reduced ? 1 + 0.32 * sin(progress * .pi) : 1)
                 Text(verbatim: target.hop.operation).font(.custom("Figtree-SemiBold", size: 13.5))
                     .lineLimit(2).minimumScaleFactor(0.78).multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
@@ -117,6 +120,7 @@ struct EagleInterior: View {
                                        style: StrokeStyle(lineWidth: 1, dash: otherRun ? [3, 3] : [])))
             .opacity(otherRun ? 0.53 : 1)
             .shadow(color: color.opacity(active ? 0.18 : 0), radius: 4, y: 2)
+            .animation(reduced ? nil : .easeOut(duration: 0.22), value: active)
             .contentShape(card)
         }
         .buttonStyle(.plain)

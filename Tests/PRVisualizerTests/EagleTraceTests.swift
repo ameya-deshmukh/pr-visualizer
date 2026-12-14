@@ -3,6 +3,12 @@ import Testing
 @testable import PRVisualizer
 
 @MainActor struct EagleTraceTests {
+    @Test func contextRetainsReturnsAndGroupsOnlyConsecutiveSteps() {
+        let story = EagleExample.story
+        let path = EagleContext.route(story.after, offset: story.before.count)
+        #expect(path.map(\.node) == [0, 2, 6, 5, 6])
+        #expect(path.map(\.id) == [6, 7, 8, 9, 10])
+    }
     @Test func preciseSeekingAcrossBothRuns() throws {
         let story = EagleExample.story
         let trace = EagleTrace(story)

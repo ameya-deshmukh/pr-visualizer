@@ -5,6 +5,7 @@ import SwiftUI
 struct PRVisualizerApp: App {
     @State private var state = Workspace()
     @State private var managing = false
+    @State private var action: ActionRequest?
     @AppStorage("sidebarOnRight") private var onRight = false
     @AppStorage("sidebarHidden") private var hidden = false
 
@@ -53,6 +54,9 @@ struct PRVisualizerApp: App {
             .frame(minWidth: 960, minHeight: 620)
             .tint(state.mode.illustrated ? SketchInk.after.accent : .indigo)
             .sheet(isPresented: $managing) { Connections(state: state).tint(.indigo) }
+            .sheet(item: $action) { request in
+                PullActionSheet(state: state, target: request.target)
+            }
             .toolbar {
                 ToolbarItemGroup(placement: .navigation) {
                     Button("Toggle sidebar", systemImage: onRight ? "sidebar.right" : "sidebar.left") {
@@ -65,6 +69,11 @@ struct PRVisualizerApp: App {
                 ToolbarItem(placement: .primaryAction) {
                     if !state.isSample, state.selected != nil {
                         QueueNavigation(state: state)
+                    }
+                }
+                ToolbarItem(placement: .primaryAction) {
+                    if !state.isSample, state.selected != nil {
+                        PullActionButton(state: state, request: $action)
                     }
                 }
                 ToolbarItem(placement: .primaryAction) {

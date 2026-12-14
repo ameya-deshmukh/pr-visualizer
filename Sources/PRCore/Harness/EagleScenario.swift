@@ -40,7 +40,7 @@ public struct EagleScenario: Codable, Hashable, Sendable {
             (1...8).contains(files.count) && Set(files).count == files.count && paths.isSuperset(of: files) &&
             (3...6).contains(before.count) && (3...6).contains(after.count) &&
             before.first?.node == after.first?.node && before != after &&
-            (parts.isEmpty ? (before + after).allSatisfy { $0.route.isEmpty } : validRoutes()) &&
+            validRoutes() &&
             (before + after).allSatisfy {
                 indices.contains($0.node) && $0.action.isVisualText(limit: 52) &&
                 $0.signal.isVisualText(limit: 32) && $0.detail.isVisualText(limit: 200)
@@ -126,7 +126,7 @@ struct EaglePrompt {
         guard let story = try? JSONDecoder().decode(EagleScenario.self, from: data),
               let input = try? JSONSerialization.jsonObject(with: data) as? NSDictionary,
               input.isEqual(try JSONSerialization.jsonObject(with: JSONEncoder().encode(story))),
-              !story.parts.isEmpty, story.valid(on: map, paths: evidence.paths) else { throw HarnessError.invalid }
+              story.valid(on: map, paths: evidence.paths) else { throw HarnessError.invalid }
         return story
     }
 }

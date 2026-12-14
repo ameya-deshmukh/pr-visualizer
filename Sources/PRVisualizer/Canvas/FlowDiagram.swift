@@ -7,23 +7,23 @@ struct FlowDiagram: View {
     let select: (Int) -> Void
 
     // References point backward, so one pass places each step after all its inputs.
-    private var columns: [[Int]] {
-        var depth = [Int]()
+    private var depths: [Int] {
+        var depth: [Int] = []
         for step in steps {
             depth.append((step.dependsOn.map { depth[$0] }.max() ?? -1) + 1)
         }
-        if depth.max() == 0 {
-            return (0..<min(3, steps.count)).map { Array(stride(from: $0, to: steps.count, by: 3)) }
-        }
-        return (0..<(depth.max() ?? 0) + 1).map { level in steps.indices.filter { depth[$0] == level } }
+        return depth
     }
 
     var body: some View {
         GeometryReader { area in
-            let groups = columns
+            let depth = depths
+            let groups = (0...(depth.max() ?? 0)).map { level in
+                steps.indices.filter { depth[$0] == level }
+            }
             let gap = max(36, min(88, area.size.width * 0.07))
             let available = area.size.width - 44 - CGFloat(groups.count - 1) * gap
-            let nodeWidth = min(220, max(168, available / CGFloat(max(1, groups.count))))
+            let nodeWidth = min(220, max(168, available / CGFloat(groups.count)))
             ScrollViewReader { proxy in
                 ScrollView([.horizontal, .vertical]) {
                     HStack(spacing: gap) {
@@ -41,7 +41,7 @@ struct FlowDiagram: View {
                     .frame(minWidth: area.size.width, minHeight: area.size.height)
                     .backgroundPreferenceValue(NodeBounds.self) { anchors in
                         GeometryReader { content in
-                            links(anchors.mapValues { content[$0] })
+                            links(anchors.mapValues { content[$0] }, depth: depth)
                         }
                     }
                 }
@@ -102,8 +102,9 @@ struct FlowDiagram: View {
         .help(step.detail)
     }
 
-    private func links(_ frames: [Int: CGRect]) -> some View {
+    private func links(_ frames: [Int: CGRect], depth: [Int]) -> some View {
         Canvas { context, _ in
+            let top = (frames.values.lazy.map(\.minY).min() ?? 22) - 14
             for (index, step) in steps.enumerated() {
                 guard let target = frames[index] else { continue }
                 for input in step.dependsOn {
@@ -115,9 +116,8 @@ struct FlowDiagram: View {
                     let middle = (start.x + end.x) / 2
                     var path = Path()
                     path.move(to: start)
-                    if end.x - start.x > source.width {
+                    if depth[index] - depth[input] > 1 {
                         // An edge spanning several columns must bypass the intermediate nodes.
-                        let top = (frames.values.map(\.minY).min() ?? 22) - 14
                         let a = CGPoint(x: start.x + 15, y: start.y)
                         let b = CGPoint(x: a.x, y: top)
                         let c = CGPoint(x: end.x - 15, y: top)

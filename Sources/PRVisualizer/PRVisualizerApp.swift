@@ -53,7 +53,10 @@ struct PRVisualizerApp: App {
                 }
             }
             .onChange(of: onRight) { hidden = false }
-            .onAppear { state.refresh() }
+            .task {
+                await SketchFonts.load()
+                if !Task.isCancelled { state.refresh() }
+            }
             .onDisappear { state.stop() }
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
                 state.stop()

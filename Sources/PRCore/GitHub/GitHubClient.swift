@@ -59,6 +59,30 @@ public struct GitHubClient: Sendable {
         return pulls
     }
 
+    /// Keep paging serial within a repository. Limit concurrent gh processes and preserve
+    /// repository order for error messages and PRs with equal timestamps.
+    package func openPulls(in repositories: [String]) async throws -> (pulls: [PullRequest], errors: [String]) {
+        typealias Batch = (index: Int, pulls: [PullRequest], error: String?)
+        return try await withThrowingTaskGroup(of: Batch.self) { group in
+            var batches: [Batch] = []
+            for (index, repository) in repositories.enumerated() {
+                if index >= 3, let batch = try await group.next() { batches.append(batch) }
+                try Task.checkCancellation()
+                group.addTask {
+                    do { return (index, try await openPulls(in: repository), nil) }
+                    catch {
+                        try Task.checkCancellation()
+                        return (index, [], "\(repository) · \(error.localizedDescription)")
+                    }
+                }
+            }
+            for try await batch in group { batches.append(batch) }
+            batches.sort { $0.index < $1.index }
+            let pulls = batches.flatMap(\.pulls).sorted { $0.updatedAt > $1.updatedAt }
+            return (pulls, batches.compactMap(\.error))
+        }
+    }
+
     public func files(for pull: PullRequest) async throws -> [ChangedFile] {
         guard Self.isValidRepository(pull.repository), pull.number > 0 else {
             throw GitHubFailure("Invalid pull request.")

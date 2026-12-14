@@ -1,0 +1,140 @@
+import Foundation
+
+public enum GitHubSource: String, Sendable {
+    case cli, token
+}
+
+struct GitHubFailure: LocalizedError {
+    var errorDescription: String?
+    init(_ message: String) { errorDescription = message }
+}
+
+/// Read-only GitHub.com endpoints. Repository discovery never triggers a pull or file fetch.
+public struct GitHubClient: Sendable {
+    private static let pageSize = 100
+    private let get: @Sendable (String) async throws -> Data
+
+    public init(source: GitHubSource) {
+        self.init { path in
+            switch source {
+            case .cli: try await GitHubCLI.get(path)
+            case .token: try await GitHubToken.get(path, token: GitHubToken.read())
+            }
+        }
+    }
+
+    init(get: @escaping @Sendable (String) async throws -> Data) {
+        self.get = get
+    }
+
+    public static func isValidRepository(_ repository: String) -> Bool {
+        repository.wholeMatch(of: /[a-zA-Z0-9][a-zA-Z0-9_-]*\/[a-zA-Z0-9_.-]+/) != nil
+            && !repository.hasSuffix("/.") && !repository.hasSuffix("/..")
+    }
+
+    public func login() async throws -> String {
+        let user: User = try await decode("user")
+        return user.login
+    }
+
+    public func repositories(page: Int) async throws -> (names: [String], nextPage: Int?) {
+        guard page > 0 else { throw GitHubFailure("Invalid page number.") }
+        let repos: [Repository] = try await decodePage("user/repos?sort=pushed", page)
+        return (repos.map(\.fullName), repos.count == Self.pageSize ? page + 1 : nil)
+    }
+
+    public func openPulls(in repository: String) async throws -> [PullRequest] {
+        guard Self.isValidRepository(repository) else { throw GitHubFailure("Use an owner/repository name.") }
+        var pulls: [PullRequest] = []
+        var seen: Set<Int> = []
+        try await each("repos/\(repository)/pulls?state=open&sort=updated") { (pr: Pull) in
+            guard seen.insert(pr.number).inserted else { return }
+            pulls.append(PullRequest(
+                repository: repository, number: pr.number, title: pr.title,
+                author: pr.user?.login ?? "ghost", base: pr.base.ref, head: pr.head.ref,
+                headSHA: pr.head.sha, updatedAt: pr.updatedAt, isDraft: pr.draft ?? false,
+                body: pr.body ?? ""
+            ))
+        }
+        return pulls
+    }
+
+    public func files(for pull: PullRequest) async throws -> [ChangedFile] {
+        guard Self.isValidRepository(pull.repository), pull.number > 0 else {
+            throw GitHubFailure("Invalid pull request.")
+        }
+        let endpoint = "repos/\(pull.repository)/pulls/\(pull.number)"
+        var files: [ChangedFile] = []
+        var budget = PatchLimits.perPull
+        // GitHub exposes at most 3,000 files. Reduce patch data before fetching the next page.
+        try await each("\(endpoint)/files", maxPages: 3_000 / Self.pageSize) { (file: FileChange) in
+            var patch = file.patch
+            let limit = min(budget, PatchLimits.perFile)
+            if limit < 32 {
+                patch = nil
+            } else if let text = patch, text.utf8.count > limit {
+                patch = text.utf8Prefix(limit - 32) + "\n[patch truncated]"
+            }
+            budget -= patch?.utf8.count ?? 0
+            files.append(ChangedFile(
+                path: file.filename, status: file.status, additions: file.additions,
+                deletions: file.deletions, patch: patch
+            ))
+        }
+        // A force-push during pagination could otherwise mix revisions in a single visualization.
+        let latest: Revision = try await decode(endpoint)
+        guard latest.head.sha == pull.headSHA, Set(files.map(\.path)).count == files.count else {
+            throw GitHubFailure("This pull request changed. Refresh the list and try again.")
+        }
+        return files
+    }
+
+    private func each<Item: Decodable>(
+        _ path: String, maxPages: Int = .max, consume: (Item) -> Void
+    ) async throws {
+        for page in 1...maxPages {
+            let rows: [Item] = try await decodePage(path, page)
+            rows.forEach(consume)
+            if rows.count < Self.pageSize { break }
+        }
+    }
+
+    private func decodePage<Item: Decodable>(_ path: String, _ page: Int) async throws -> [Item] {
+        let separator = path.contains("?") ? "&" : "?"
+        return try await decode("\(path)\(separator)per_page=\(Self.pageSize)&page=\(page)")
+    }
+
+    private func decode<Value: Decodable>(_ path: String) async throws -> Value {
+        try Task.checkCancellation()
+        let data = try await get(path)
+        try Task.checkCancellation()
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        decoder.dateDecodingStrategy = .iso8601
+        do { return try decoder.decode(Value.self, from: data) }
+        catch { throw GitHubFailure("GitHub returned an unexpected response. Try refreshing.") }
+    }
+}
+
+private struct User: Decodable { let login: String }
+private struct Repository: Decodable { let fullName: String }
+private struct Head: Decodable { let ref, sha: String }
+private struct Base: Decodable { let ref: String }
+private struct Revision: Decodable { let head: Head }
+
+private struct Pull: Decodable {
+    let number: Int
+    let title: String
+    let user: User?
+    let base: Base
+    let head: Head
+    let updatedAt: Date
+    let draft: Bool?
+    let body: String?
+}
+
+private struct FileChange: Decodable {
+    let filename, status: String
+    let additions, deletions: Int
+    let patch: String?
+}

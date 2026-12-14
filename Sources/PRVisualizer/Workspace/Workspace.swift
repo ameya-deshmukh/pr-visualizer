@@ -7,6 +7,7 @@ import PRCore
 final class Workspace {
     private(set) var source: GitHubSource?
     private(set) var account = ""
+    private(set) var avatarURL: URL?
     private(set) var repositories: [String] = []
     private(set) var pulls: [PullRequest] = []
     private(set) var selected: PullRequest?
@@ -59,6 +60,7 @@ final class Workspace {
     }
 
     func configure(_ connection: GitHubSource?, login: String = "", repositories names: [String] = []) {
+        if login != account || connection != source { avatarURL = nil }
         source = connection
         account = login
         repositories = names.sorted()
@@ -79,19 +81,21 @@ final class Workspace {
             select(pulls.first)
             return
         }
-        guard !repositories.isEmpty else { return }
         let service = client(source)
         inboxTask = Task {
             defer { if !Task.isCancelled { inboxTask = nil } }
             do {
-                let login = try await service.login()
+                let profile = try await service.profile()
                 try Task.checkCancellation()
-                guard login == account else {
+                guard profile.login == account else {
+                    avatarURL = nil
                     pulls = []
                     select(nil)
                     inboxError = "The GitHub account changed. Disconnect and choose the new account."
                     return
                 }
+                avatarURL = profile.avatarURL
+                guard !repositories.isEmpty else { return }
                 let result = try await service.openPulls(in: repositories)
                 try Task.checkCancellation()
                 inboxError = result.errors.isEmpty ? nil : result.errors.joined(separator: "\n")

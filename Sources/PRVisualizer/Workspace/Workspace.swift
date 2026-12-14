@@ -12,6 +12,18 @@ final class Workspace {
     private(set) var pulls: [PullRequest] = []
     private(set) var selected: PullRequest?
     private(set) var files: [ChangedFile] = []
+    private(set) var mergeTarget: MergeTarget?
+    private(set) var applying = false
+    var filter = "" {
+        didSet { if selected == nil, let first = visiblePulls.first { select(first) } }
+    }
+    var actionNotice: String?
+    var visiblePulls: [PullRequest] {
+        guard !filter.isEmpty else { return pulls }
+        return pulls.filter { pull in
+            [pull.title, pull.id, pull.author, pull.head].contains { $0.localizedCaseInsensitiveContains(filter) }
+        }
+    }
     private(set) var repositoryMap: RepositoryMap?
     private var maps: RepositoryMaps { RepositoryMaps(defaults: defaults) }
     private(set) var buildingMap = false
@@ -47,6 +59,7 @@ final class Workspace {
     let runner: HarnessClient
     private var inboxTask: Task<Void, Never>?
     private var filesTask: Task<Void, Never>?
+    private var statusTask: Task<Void, Never>?
     private var generationTask: Task<Void, Never>?
 
     init(defaults: UserDefaults = .standard, runner: HarnessClient = HarnessClient(),
@@ -68,6 +81,7 @@ final class Workspace {
         for repository in repositories where login != account || !names.contains(repository) {
             maps.remove(repository, account: account)
         }
+        actionNotice = nil
         source = connection
         account = login
         repositories = names.sorted()
@@ -75,11 +89,16 @@ final class Workspace {
         defaults.set(login, forKey: "login")
         defaults.set(repositories, forKey: "repositories")
         pulls = []
+        filter = ""
         select(nil)
         refresh()
     }
 
     func refresh() {
+        if !applying { reloadInbox() }
+    }
+
+    private func reloadInbox(updated: PullRequest? = nil) {
         inboxTask?.cancel()
         inboxError = nil
         inboxTask = nil
@@ -103,25 +122,44 @@ final class Workspace {
                 }
                 avatarURL = profile.avatarURL
                 guard !repositories.isEmpty else { return }
+                if let updated {
+                    for _ in 0..<3 {
+                        if (try? await service.mergeTarget(for: updated)) == nil { break }
+                        try await Task.sleep(for: .seconds(1))
+                    }
+                    try Task.checkCancellation()
+                }
                 let result = try await service.openPulls(in: repositories)
                 try Task.checkCancellation()
                 inboxError = result.errors.isEmpty ? nil : result.errors.joined(separator: "\n")
                 pulls = result.pulls
-                let next = pulls.first { $0.id == selected?.id } ?? pulls.first
+                let preferred = selected?.id ?? updated?.id
+                let next = pulls.first { $0.id == preferred } ?? visiblePulls.first
                 if next != selected || filesError != nil { select(next) }
+                else if let next, !loadingFiles { recheckStatus(next, using: service) }
             } catch {
                 if !Task.isCancelled { inboxError = error.localizedDescription }
             }
         }
     }
 
+    func canMove(by offset: Int) -> Bool {
+        let list = visiblePulls
+        guard !applying, let index = list.firstIndex(where: { $0.id == selected?.id }) else { return false }
+        return list.indices.contains(index + offset)
+    }
+
     func moveSelection(by offset: Int) {
-        guard let index = pulls.firstIndex(where: { $0.id == selected?.id }),
-              pulls.indices.contains(index + offset) else { return }
-        select(pulls[index + offset])
+        let list = visiblePulls
+        guard !applying, let index = list.firstIndex(where: { $0.id == selected?.id }),
+              list.indices.contains(index + offset) else { return }
+        select(list[index + offset])
     }
 
     func select(_ pull: PullRequest?) {
+        statusTask?.cancel()
+        statusTask = nil
+        mergeTarget = nil
         filesTask?.cancel()
         filesTask = nil
         stopGeneration()
@@ -141,9 +179,11 @@ final class Workspace {
         filesTask = Task {
             defer { if !Task.isCancelled { filesTask = nil } }
             do {
-                let snapshot = try await service.files(for: pull)
+                let snapshot = try await service.review(for: pull)
                 try Task.checkCancellation()
-                files = snapshot
+                files = snapshot.files
+                mergeTarget = snapshot.target
+                if snapshot.target?.state == .checking { recheckStatus(pull, using: service, delay: true) }
             } catch {
                 if !Task.isCancelled { filesError = error.localizedDescription }
             }
@@ -218,9 +258,82 @@ final class Workspace {
 
     func stop() {
         inboxTask?.cancel()
+        statusTask?.cancel()
+        statusTask = nil
         filesTask?.cancel()
         stopGeneration()
         inboxTask = nil
         filesTask = nil
+    }
+}
+
+extension Workspace {
+    private func recheckStatus(_ pull: PullRequest, using service: GitHubClient, delay: Bool = false) {
+        statusTask?.cancel()
+        mergeTarget = nil
+        statusTask = Task {
+            defer { if !Task.isCancelled { statusTask = nil } }
+            do {
+                for attempt in 0...3 {
+                    if delay || attempt > 0 { try await Task.sleep(for: .seconds(1)) }
+                    let live = try await service.mergeTarget(for: pull)
+                    try Task.checkCancellation()
+                    guard selected == pull else { return }
+                    if live.state != .checking || attempt == 3 {
+                        mergeTarget = live
+                        return
+                    }
+                }
+            } catch {
+                if !Task.isCancelled { mergeTarget = nil }
+            }
+        }
+    }
+
+    var checkingStatus: Bool { loadingFiles || statusTask != nil }
+
+    func canAct(on target: MergeTarget) -> Bool {
+        !applying && !refreshing && !checkingStatus && source != nil && !account.isEmpty &&
+        target == mergeTarget && target.pull == selected && repositories.contains(target.pull.repository)
+    }
+
+    enum Change { case squash, update, publish(ConflictProposal) }
+    enum ActionError: LocalizedError {
+        case stale
+        var errorDescription: String? { "This review changed. Refresh the PR before continuing." }
+    }
+
+    func apply(_ change: Change, to target: MergeTarget) async throws {
+        guard canAct(on: target), let source else { throw ActionError.stale }
+        let service = client(source)
+        let pull = target.pull
+        let login = account
+        applying = true
+        defer { applying = false }
+        let message: String
+        switch change {
+        case .squash:
+            let commit = try await service.squash(target, account: login)
+            message = "Squash merged #\(pull.number) into \(pull.base) · \(commit.prefix(7))"
+        case .update:
+            try await service.updateBranch(target, account: login)
+            message = "GitHub accepted the update for #\(pull.number). Checks may restart."
+        case .publish(let proposal):
+            guard proposal.target == target else { throw ActionError.stale }
+            let commit = try await proposal.publish()
+            message = "Pushed the resolution to \(pull.head) · \(commit.prefix(7)). Review the updated PR before merging."
+        }
+        guard selected == pull, self.source == source, account == login else { return }
+        actionNotice = message
+        if case .squash = change {
+            let index = visiblePulls.firstIndex(of: pull) ?? 0
+            pulls.removeAll { $0.id == pull.id }
+            let remaining = visiblePulls
+            select(remaining.indices.contains(index) ? remaining[index] : remaining.first)
+        } else {
+            // Invalidate all evidence for the previous tip, then wait for GitHub's asynchronous update.
+            select(nil)
+            reloadInbox(updated: pull)
+        }
     }
 }

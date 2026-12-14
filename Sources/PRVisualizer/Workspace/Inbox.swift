@@ -2,27 +2,21 @@ import PRCore
 import SwiftUI
 
 struct Inbox: View {
-    let state: Workspace
+    @Bindable var state: Workspace
     let manage: () -> Void
-    @State private var query = ""
     @FocusState private var searching: Bool
     @Environment(\.colorScheme) private var scheme
 
     private var accent: Color { state.mode.accent(in: scheme) }
 
     private var emptyMessage: String {
-        if !query.isEmpty { return "No matching PRs" }
+        if !state.filter.isEmpty { return "No matching PRs" }
         if state.refreshing { return "Refreshing…" }
         return state.repositories.isEmpty ? "No repositories selected" : "No open pull requests"
     }
 
     var body: some View {
-        let visible = query.isEmpty ? state.pulls : state.pulls.filter { pull in
-            pull.title.localizedCaseInsensitiveContains(query) ||
-            pull.id.localizedCaseInsensitiveContains(query) ||
-            pull.author.localizedCaseInsensitiveContains(query) ||
-            pull.head.localizedCaseInsensitiveContains(query)
-        }
+        let visible = state.visiblePulls
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
                 if state.mode.illustrated {
@@ -43,10 +37,10 @@ struct Inbox: View {
             }.padding(.horizontal, 16)
             HStack(spacing: 7) {
                 Image(systemName: "magnifyingglass")
-                TextField("Filter open PRs", text: $query)
+                TextField("Filter open PRs", text: $state.filter)
                     .textFieldStyle(.plain).focused($searching).foregroundStyle(.primary)
-                if !query.isEmpty {
-                    Button("Clear", systemImage: "xmark.circle.fill") { query = "" }
+                if !state.filter.isEmpty {
+                    Button("Clear", systemImage: "xmark.circle.fill") { state.filter = "" }
                         .labelStyle(.iconOnly).buttonStyle(.plain)
                 } else {
                     Text("⌘F").font(.caption)
@@ -117,8 +111,6 @@ struct Inbox: View {
                 }.buttonStyle(.plain).help("Manage repositories")
             }
         }
-        .onChange(of: state.repositories) { query = "" }
-        .onChange(of: state.source) { query = "" }
     }
 
     private func row(_ pull: PullRequest) -> some View {

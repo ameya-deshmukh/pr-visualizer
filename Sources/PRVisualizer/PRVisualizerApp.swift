@@ -19,11 +19,12 @@ struct PRVisualizerApp: App {
                         ProgressView("Fetching open pull requests…")
                     } else {
                         ContentUnavailableView {
-                            Label(state.repositories.isEmpty ? "Choose a repository" : "No open pull requests",
+                            Label(!state.filter.isEmpty ? "No matching PRs" : state.repositories.isEmpty ? "Choose a repository" : "No open pull requests",
                                   systemImage: "tray")
                         } description: {
                             if let error = state.inboxError { Text(error).lineLimit(3) }
                         } actions: {
+                            if !state.filter.isEmpty { Button("Clear filter") { state.filter = "" } }
                             Button("Manage repositories") { managing = true }.buttonStyle(.borderedProminent)
                             if !state.repositories.isEmpty { Button("Refresh") { state.refresh() } }
                         }
@@ -32,6 +33,22 @@ struct PRVisualizerApp: App {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Color(nsColor: .controlBackgroundColor))
                 if !hidden && onRight { Divider(); sidebar }
+            }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if let notice = state.actionNotice {
+                    HStack {
+                        Label(notice, systemImage: "checkmark.circle.fill").lineLimit(2)
+                        Spacer()
+                        Button("Dismiss", systemImage: "xmark") { state.actionNotice = nil }
+                            .labelStyle(.iconOnly).buttonStyle(.plain)
+                    }
+                    .font(.callout.weight(.medium)).padding(.vertical, 9).padding(.horizontal, 18)
+                    .background(.green.opacity(0.12))
+                    .task(id: notice) {
+                        try? await Task.sleep(for: .seconds(7))
+                        if !Task.isCancelled, state.actionNotice == notice { state.actionNotice = nil }
+                    }
+                }
             }
             .frame(minWidth: 960, minHeight: 620)
             .tint(state.mode.illustrated ? SketchInk.after.accent : .indigo)
@@ -44,6 +61,11 @@ struct PRVisualizerApp: App {
                     Menu("Layout", systemImage: "rectangle.split.2x1") {
                         layout
                     }.help("Sidebar position")
+                }
+                ToolbarItem(placement: .primaryAction) {
+                    if !state.isSample, state.selected != nil {
+                        QueueNavigation(state: state)
+                    }
                 }
                 ToolbarItem(placement: .primaryAction) {
                     Button(state.isSample ? "Connect GitHub" : "Repositories", systemImage: "folder.badge.gearshape") {
@@ -70,6 +92,11 @@ struct PRVisualizerApp: App {
                     .keyboardShortcut("s", modifiers: [.control, .command])
             }
             CommandGroup(after: .newItem) {
+                Button("Previous Pull Request") { state.moveSelection(by: -1) }
+                    .keyboardShortcut("[").disabled(!state.canMove(by: -1))
+                Button("Next Pull Request") { state.moveSelection(by: 1) }
+                    .keyboardShortcut("]").disabled(!state.canMove(by: 1))
+                Divider()
                 Button("Refresh Pull Requests") { state.refresh() }.keyboardShortcut("r").disabled(state.isSample)
                 Button("Manage GitHub…") { managing = true }.keyboardShortcut(",")
             }

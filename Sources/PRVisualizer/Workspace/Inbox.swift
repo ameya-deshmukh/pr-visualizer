@@ -6,6 +6,9 @@ struct Inbox: View {
     let manage: () -> Void
     @State private var query = ""
     @FocusState private var searching: Bool
+    @Environment(\.colorScheme) private var scheme
+
+    private var accent: Color { state.mode.accent(in: scheme) }
 
     private var emptyMessage: String {
         if !query.isEmpty { return "No matching PRs" }
@@ -22,6 +25,10 @@ struct Inbox: View {
         }
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
+                if state.mode == .sketchbook {
+                    Image(systemName: "book.closed.fill").font(.title2).foregroundStyle(accent)
+                        .accessibilityHidden(true)
+                }
                 Text("Pull requests").font(.title2.weight(.semibold))
                 Text("\(state.pulls.count)").font(.caption.bold()).monospacedDigit()
                     .padding(.horizontal, 6).padding(.vertical, 2)
@@ -86,12 +93,12 @@ struct Inbox: View {
                         Label("Connect GitHub", systemImage: "link")
                             .frame(maxWidth: .infinity).padding(.vertical, 3)
                     }
-                    .buttonStyle(.borderedProminent).tint(.indigo).controlSize(.large)
+                    .buttonStyle(.borderedProminent).controlSize(.large)
                 }.padding(16)
             } else {
                 Button(action: manage) {
                     HStack(spacing: 10) {
-                        Image(systemName: "person.crop.circle.fill").font(.title).foregroundStyle(.indigo)
+                        Image(systemName: "person.crop.circle.fill").font(.title).foregroundStyle(accent)
                         VStack(alignment: .leading, spacing: 2) {
                             Text("@\(state.account)").fontWeight(.medium).lineLimit(1)
                             Text(state.repositories.count == 1 ? "1 repository" : "\(state.repositories.count) repositories")
@@ -133,8 +140,8 @@ struct Inbox: View {
             }
             .padding(.horizontal, 12).padding(.vertical, 11)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(active ? Color.indigo.opacity(0.12) : .clear, in: shape)
-            .overlay(shape.strokeBorder(active ? Color.indigo.opacity(0.19) : .clear))
+            .background(active ? accent.opacity(0.12) : .clear, in: shape)
+            .overlay(shape.strokeBorder(active ? accent.opacity(0.19) : .clear))
             .contentShape(shape)
         }
         .buttonStyle(.plain)

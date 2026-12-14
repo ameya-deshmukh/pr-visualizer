@@ -18,7 +18,7 @@ final class Workspace {
     private(set) var filesError: String?
     private(set) var generationError: String?
 
-    var mode: VisualMode = .flow {
+    var mode: VisualMode = .sketchbook {
         didSet { if oldValue != mode { stopGeneration() } }
     }
     var harness: Harness {
@@ -29,14 +29,14 @@ final class Workspace {
         }
     }
     var isSample: Bool { source == nil }
-    var generated: Visualization? { responses[mode]?[harness] }
-    var visual: Visualization? {
+    var generated: VisualResult? { responses[mode]?[harness] }
+    var visual: VisualResult? {
         if let generated { return generated }
         guard isSample, let selected else { return nil }
         return Demo.visualization(for: selected, mode: mode)
     }
 
-    private var responses: [VisualMode: [Harness: Visualization]] = [:]
+    private var responses: [VisualMode: [Harness: VisualResult]] = [:]
     private let defaults: UserDefaults
     let client: (GitHubSource) -> GitHubClient
     let runner: HarnessClient
@@ -102,6 +102,12 @@ final class Workspace {
                 if !Task.isCancelled { inboxError = error.localizedDescription }
             }
         }
+    }
+
+    func moveSelection(by offset: Int) {
+        guard let index = pulls.firstIndex(where: { $0.id == selected?.id }),
+              pulls.indices.contains(index + offset) else { return }
+        select(pulls[index + offset])
     }
 
     func select(_ pull: PullRequest?) {

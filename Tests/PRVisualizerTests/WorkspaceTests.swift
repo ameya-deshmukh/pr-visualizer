@@ -9,16 +9,36 @@ struct WorkspaceTests {
         let state = Workspace(defaults: UserDefaults(suiteName: UUID().uuidString)!)
         state.refresh()
         #expect(state.isSample && !state.pulls.isEmpty)
+        #expect(state.mode == .sketchbook)
         for pull in state.pulls {
             state.select(pull)
             for mode in VisualMode.allCases {
                 state.mode = mode
                 #expect(!state.generating && state.generated == nil)
-                #expect(state.visual?.steps.isEmpty == false)
                 let paths = Set(state.files.map(\.path))
-                #expect(paths.isSuperset(of: state.visual?.steps.flatMap(\.files) ?? []))
+                switch state.visual {
+                case .sketchbook(let story):
+                    #expect(mode == .sketchbook)
+                    #expect(paths.isSuperset(of: story.files))
+                case .steps(let visual):
+                    #expect(mode != .sketchbook && !visual.steps.isEmpty)
+                    #expect(paths.isSuperset(of: visual.steps.flatMap(\.files)))
+                case nil:
+                    Issue.record("Missing sample for \(mode)")
+                }
             }
         }
+    }
+
+    @Test func sketchNavigationStaysInTheInboxAndNeverGenerates() {
+        let state = Workspace(defaults: UserDefaults(suiteName: UUID().uuidString)!)
+        state.refresh()
+        state.moveSelection(by: -1)
+        #expect(state.selected == state.pulls.first)
+        state.moveSelection(by: 1)
+        #expect(state.selected == state.pulls[1])
+        #expect(state.files == Demo.files(for: state.pulls[1]))
+        #expect(state.mode == .sketchbook && !state.generating && state.generated == nil)
     }
 
     @Test func disconnectIgnoresPendingResponses() async throws {

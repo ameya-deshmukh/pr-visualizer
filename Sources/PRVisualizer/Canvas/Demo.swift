@@ -59,14 +59,16 @@ enum Demo {
         ]
     }
 
-    static func visualization(for pull: PullRequest, mode: VisualMode) -> Visualization {
-        guard pull.number == 482 else { return moreVisualization(for: pull) }
-        let summary = switch mode {
-        case .flow: "Saved drafts now reach other tabs. Tabs with unsaved edits keep their local text."
-        case .impact: "Start with the merge guard. A tab with unsaved edits drops incoming updates."
-        case .walkthrough: "Follow one save from the editor to a second tab, then check the conflict test."
+    static func visualization(for pull: PullRequest, mode: VisualMode) -> VisualResult {
+        let summary: String
+        switch mode {
+        case .sketchbook: return .sketchbook(sketchbook(for: pull))
+        case .flow: summary = "Saved drafts now reach other tabs. Tabs with unsaved edits keep their local text."
+        case .impact: summary = "Start with the merge guard. A tab with unsaved edits drops incoming updates."
+        case .walkthrough: summary = "Follow one save from the editor to a second tab, then check the conflict test."
         }
-        return Visualization(summary: summary, steps: [
+        guard pull.number == 482 else { return .steps(moreVisualization(for: pull)) }
+        return .steps(Visualization(summary: summary, steps: [
             VisualStep(title: "Stamp drafts", detail: "Each save gets a timestamp so other tabs can tell which copy is newer. Two saves in the same millisecond can still tie.",
                        priority: .medium, files: ["src/drafts/draft.ts"], dependsOn: []),
             VisualStep(title: "Send updates", detail: "Autosave waits for storage to succeed before broadcasting the draft. A failed save stays local.",
@@ -75,6 +77,6 @@ enum Demo {
                        priority: .high, files: ["src/editor/receive.ts", "src/drafts/channel.ts", "src/drafts/draft.ts"], dependsOn: [0]),
             VisualStep(title: "Test conflicts", detail: "The browser test types into one tab and saves in another. It checks that local text survives, but could pass before the message arrives.",
                        priority: .medium, files: ["tests/draft-sync.spec.ts"], dependsOn: [1, 2])
-        ])
+        ]))
     }
 }

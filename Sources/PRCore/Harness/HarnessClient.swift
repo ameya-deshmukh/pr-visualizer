@@ -27,7 +27,7 @@ public struct HarnessClient: Sendable {
     }
 
     public func generate(pull: PullRequest, files: [ChangedFile], mode: VisualMode,
-                         harness: Harness) async throws -> Visualization {
+                         harness: Harness) async throws -> VisualResult {
         try Task.checkCancellation()
         guard let binary = executable(harness) else { throw HarnessError.missing(harness) }
         let prompt = try VisualizationPrompt(pull: pull, files: files, mode: mode)
@@ -38,7 +38,7 @@ public struct HarnessClient: Sendable {
         let process = Process()
         process.executableURL = binary
         process.currentDirectoryURL = folder
-        process.arguments = try arguments(harness, in: folder)
+        process.arguments = try arguments(harness, in: folder, schema: prompt.schema)
         let env = ProcessInfo.processInfo.environment
         let keys = ["HOME", "TMPDIR", "LANG", "USER", "LOGNAME",
                     harness == .codex ? "CODEX_HOME" : "CLAUDE_CONFIG_DIR"]
@@ -60,11 +60,11 @@ public struct HarnessClient: Sendable {
         }
     }
 
-    private func arguments(_ harness: Harness, in folder: URL) throws -> [String] {
+    private func arguments(_ harness: Harness, in folder: URL, schema: String) throws -> [String] {
         switch harness {
         case .codex:
-            let schema = folder.appending(path: "schema.json")
-            try VisualizationPrompt.schema.write(to: schema, atomically: true, encoding: .utf8)
+            let schemaFile = folder.appending(path: "schema.json")
+            try schema.write(to: schemaFile, atomically: true, encoding: .utf8)
             let disabled = ["shell_tool", "shell_snapshot", "apps", "hooks", "plugins", "multi_agent",
                             "browser_use", "computer_use", "in_app_browser", "js_repl", "image_generation",
                             "view_image", "code_mode_host", "goals", "default_mode_request_user_input",
@@ -72,10 +72,10 @@ public struct HarnessClient: Sendable {
             return ["--no-daemon", "exec", "--ephemeral", "-c", "approval_policy=\"never\"",
                     "--ignore-user-config", "--sandbox", "read-only", "--skip-git-repo-check",
                     "-c", "web_search=\"disabled\"", "-c", "project_doc_max_bytes=0",
-                    "-c", "mcp_servers={}", "--output-schema", schema.path, "--color", "never"] +
+                    "-c", "mcp_servers={}", "--output-schema", schemaFile.path, "--color", "never"] +
                 disabled.flatMap { ["--disable", $0] } + ["-"]
         case .claude:
-            return ["--print", "--output-format", "json", "--json-schema", VisualizationPrompt.schema,
+            return ["--print", "--output-format", "json", "--json-schema", schema,
                     "--safe-mode", "--restricted", "--tools", "", "--strict-mcp-config",
                     "--disallowedTools", "mcp__*", "--permission-mode", "dontAsk",
                     "--permission-prompts", "none", "--disable-slash-commands", "--no-session-persistence"]

@@ -16,7 +16,6 @@ struct SketchbookPage<Heading: View>: View {
                 VStack(alignment: .leading, spacing: height * 0.15) {
                     HStack(spacing: 12) {
                         heading()
-                        Spacer(minLength: 0)
                         if !reduceMotion { playbackButton }
                     }
                     Text(verbatim: story.question)

@@ -12,8 +12,8 @@ private let answer = """
 """
 
 @Test func harnessValidatesEvidenceAndAcyclicSteps() throws {
-    _ = try JSONSerialization.jsonObject(with: Data(VisualizationPrompt.schema.utf8))
     let prompt = try VisualizationPrompt(pull: pull, files: [file], mode: .flow)
+    _ = try JSONSerialization.jsonObject(with: Data(prompt.schema.utf8))
     for (key, replacement) in [("Cart.swift", "../Other.swift"), ("[]", "[0]"),
                                ("medium", "urgent"), ("Price", " "), ("Price\"", "Price\",\"other\":1")] {
         let text = answer.replacingOccurrences(of: key, with: replacement)
@@ -28,22 +28,22 @@ private let answer = """
                     patch: String(repeating: "x", count: 30_000))
     }
     let prompts = try VisualMode.allCases.map { try VisualizationPrompt(pull: pull, files: files, mode: $0) }
-    #expect(Set(prompts.map(\.input)).count == 3)
+    #expect(Set(prompts.map(\.input)).count == VisualMode.allCases.count)
     for prompt in prompts {
         #expect(prompt.input.count <= 160 * 1024)
         #expect(!prompt.paths.contains("99"))
     }
 }
 
-private func fakeCLI(_ script: String, timeout: Duration = .seconds(5),
-                     count: Int = 1, harness: Harness = .codex) async throws -> Visualization {
+func fakeCLI(_ script: String, timeout: Duration = .seconds(5), count: Int = 1,
+             harness: Harness = .codex, mode: VisualMode = .flow) async throws -> VisualResult {
     let binary = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
     try Data(("#!/bin/sh\nset -eu\n" + script).utf8).write(to: binary)
     defer { try? FileManager.default.removeItem(at: binary) }
     try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: binary.path)
     let client = HarnessClient(timeout: timeout) { _ in binary }
     return try await client.generate(pull: pull, files: Array(repeating: file, count: count),
-                                     mode: .flow, harness: harness)
+                                     mode: mode, harness: harness)
 }
 
 @Test(arguments: Harness.allCases)
@@ -58,7 +58,11 @@ func harnessPipesEvidenceAndHandlesProviderEnvelopes(_ harness: Harness) async t
         *) exit 1 ;;
     esac
     """, count: 1200, harness: harness)
-    #expect(result.steps.first?.files == [file.path])
+    guard case .steps(let visual) = result else {
+        Issue.record("Expected review steps")
+        return
+    }
+    #expect(visual.steps.first?.files == [file.path])
 }
 
 @Test func harnessStopsOnFailureTimeoutOrCancellation() async throws {

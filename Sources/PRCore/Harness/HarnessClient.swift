@@ -33,14 +33,17 @@ public struct HarnessClient: Sendable {
         return try prompt.decode(output, for: harness)
     }
 
-    public func explain(_ selection: DiagramSelection, question: String, history: [DiagramTurn] = [],
+    public func explain(_ selection: DiagramSelection, question: String, history: [DiagramTurn] = [], images: [ChatImage] = [],
                         pull: PullRequest, files: [ChangedFile], harness: Harness) async throws -> Explanation {
-        let evidence = try selection.evidence(question: question, history: history, pull: pull, files: files)
-        let output = try await request(harness, input: evidence.data, schema: Explanation.schema)
+        guard images.isEmpty || harness == .codex else { throw ChatImageError.unsupported }
+        guard images.count <= ChatImage.limit else { throw ChatImageError.tooMany }
+        let evidence = try selection.evidence(question: question, history: history, imageCount: images.count,
+                                               pull: pull, files: files)
+        let output = try await request(harness, input: evidence.data, schema: Explanation.schema, images: images)
         return try Explanation.decode(harness.structuredOutput(output), paths: evidence.paths)
     }
 
-    private func request(_ harness: Harness, input: Data, schema: String) async throws -> Data {
+    private func request(_ harness: Harness, input: Data, schema: String, images: [ChatImage] = []) async throws -> Data {
         try Task.checkCancellation()
         guard let binary = executable(harness) else { throw HarnessError.missing(harness) }
         let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
@@ -50,7 +53,7 @@ public struct HarnessClient: Sendable {
         let process = Process()
         process.executableURL = binary
         process.currentDirectoryURL = folder
-        process.arguments = try arguments(harness, in: folder, schema: schema)
+        process.arguments = try arguments(harness, in: folder, schema: schema, images: images)
         let env = ProcessInfo.processInfo.environment
         let keys = ["HOME", "TMPDIR", "LANG", "USER", "LOGNAME",
                     harness == .codex ? "CODEX_HOME" : "CLAUDE_CONFIG_DIR"]
@@ -72,11 +75,20 @@ public struct HarnessClient: Sendable {
         }
     }
 
-    private func arguments(_ harness: Harness, in folder: URL, schema: String) throws -> [String] {
+    private func arguments(_ harness: Harness, in folder: URL, schema: String, images: [ChatImage]) throws -> [String] {
         switch harness {
         case .codex:
             let schemaFile = folder.appending(path: "schema.json")
             try schema.write(to: schemaFile, atomically: true, encoding: .utf8)
+            var attachments: [String] = []
+            for (index, image) in images.enumerated() {
+                try Task.checkCancellation()
+                let file = folder.appending(path: "image-\(index + 1).png")
+                guard FileManager.default.createFile(atPath: file.path, contents: image.png,
+                                                     attributes: [.posixPermissions: 0o600])
+                else { throw ChatImageError.staging }
+                attachments += ["--image", file.lastPathComponent]
+            }
             let disabled = ["shell_tool", "shell_snapshot", "apps", "hooks", "plugins", "multi_agent",
                             "browser_use", "computer_use", "in_app_browser", "js_repl", "image_generation",
                             "view_image", "code_mode_host", "goals", "default_mode_request_user_input",
@@ -85,7 +97,7 @@ public struct HarnessClient: Sendable {
                     "--ignore-user-config", "--sandbox", "read-only", "--skip-git-repo-check",
                     "-c", "web_search=\"disabled\"", "-c", "project_doc_max_bytes=0",
                     "-c", "mcp_servers={}", "--output-schema", schemaFile.path, "--color", "never"] +
-                disabled.flatMap { ["--disable", $0] } + ["-"]
+                attachments + disabled.flatMap { ["--disable", $0] } + ["-"]
         case .claude:
             return ["--print", "--output-format", "json", "--json-schema", schema,
                     "--safe-mode", "--restricted", "--tools", "", "--strict-mcp-config",

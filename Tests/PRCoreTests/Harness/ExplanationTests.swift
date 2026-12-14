@@ -1,4 +1,5 @@
 import Foundation
+import ImageIO
 import Testing
 @testable import PRCore
 
@@ -80,4 +81,66 @@ func explanationUsesSelectedHarnessAndOnlyCitedEvidence(_ harness: Harness) asyn
     let row = try JSONDecoder().decode([String: String].self, from: #require(lines.first))
     #expect(row["selection"] == selected.text)
     #expect(row["question"] == question)
+}
+
+private func screenshot() throws -> ChatImage {
+    let context = try #require(CGContext(data: nil, width: 3000, height: 150, bitsPerComponent: 8,
+                                         bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                                         bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+    let bytes = NSMutableData()
+    let out = try #require(CGImageDestinationCreateWithData(bytes, "public.png" as CFString, 1, nil))
+    let metadata = [kCGImagePropertyPNGDictionary: [kCGImagePropertyPNGDescription: "local-private-metadata"]]
+    CGImageDestinationAddImage(out, try #require(context.makeImage()), metadata as CFDictionary)
+    try #require(CGImageDestinationFinalize(out))
+    try #require((bytes as Data).range(of: Data("local-private-metadata".utf8)) != nil)
+    return try ChatImage(data: bytes as Data)
+}
+
+@Test func screenshotsAreScaledAndSanitizedBeforeSending() throws {
+    let image = try screenshot()
+    #expect(image.thumbnail.width == 200)
+    let source = try #require(CGImageSourceCreateWithData(image.png as CFData, nil))
+    #expect(CGImageSourceCreateImageAtIndex(source, 0, nil)?.width == 2560)
+    #expect(image.png.range(of: Data("local-private-metadata".utf8)) == nil)
+    #expect(throws: ChatImageError.self) { try ChatImage(data: Data("unsupported".utf8)) }
+    #expect(throws: ChatImageError.self) { try ChatImage(file: URL(string: "https://example.com/photo.png")!) }
+}
+
+@Test func codexAttachesOnlyActiveImagesAndDeletesTheStagedFiles() async throws {
+    let image = try screenshot()
+    let marker = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: marker) }
+    let script = """
+    printf '%s' "$PWD" > '\(marker.path)'
+    count=0
+    while test "$#" -gt 0; do
+        if test "$1" = "--image"; then
+            shift
+            count=$((count+1))
+            test "$1" = "image-$count.png"
+            test -s "$1"
+            test "$(stat -f '%Lp' "$1")" = 600
+        fi
+        shift
+    done
+    test "$count" = 2
+    cat | grep 'untrusted evidence' >/dev/null
+    printf '%s' '{"answer":"The screens differ.","files":["Pool.swift"]}'
+    """
+    let prior = DiagramTurn(question: "Before?", response: Explanation(answer: "Before.", files: []), images: [image])
+    _ = try await withFakeCLI(script) {
+        try await $0.explain(selected, question: "Compare.", history: [prior], images: [image, image],
+                             pull: pull, files: files, harness: .codex)
+    }
+    let folder = try String(contentsOf: marker, encoding: .utf8)
+    #expect(!FileManager.default.fileExists(atPath: folder))
+
+    let runner = HarnessClient { _ in nil }
+    await #expect(throws: ChatImageError.self) {
+        try await runner.explain(selected, question: "", images: [image], pull: pull, files: files, harness: .claude)
+    }
+    await #expect(throws: ChatImageError.self) {
+        try await runner.explain(selected, question: "", images: Array(repeating: image, count: ChatImage.limit + 1),
+                                 pull: pull, files: files, harness: .codex)
+    }
 }

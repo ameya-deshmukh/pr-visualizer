@@ -16,10 +16,10 @@ private let files = [
 func explanationUsesSelectedHarnessAndOnlyCitedEvidence(_ harness: Harness) async throws {
     let answer = #"{"answer":"It reuses a browser session.","files":["Pool.swift"]}"#
     let result = try await withFakeCLI("""
-    case "$*" in *SessionPool*|*reuseSession*|*borrow*) exit 1;; esac
+    case "$*" in *SessionPool*|*reuseSession*|*borrow*|*lifetime*|*sharedPool*) exit 1;; esac
     evidence=$(cat)
     case "$evidence" in *unrelated*|*Other.swift*) exit 1;; esac
-    for word in SessionPool browser borrow reuseSession; do
+    for word in SessionPool browser borrow reuseSession lifetime sharedPool; do
         printf '%s' "$evidence" | grep "$word" >/dev/null
     done
     case "$1" in
@@ -29,10 +29,36 @@ func explanationUsesSelectedHarnessAndOnlyCitedEvidence(_ harness: Harness) asyn
         *) exit 1 ;;
     esac
     """) { runner in
-        try await runner.explain(selected, question: "Why borrow?", pull: pull, files: files, harness: harness)
+        let previous = DiagramTurn(question: "Which pool manages the lifetime?",
+                                   response: Explanation(answer: "The sharedPool.", files: ["Pool.swift"]))
+        return try await runner.explain(selected, question: "Why borrow?", history: [previous],
+                                        pull: pull, files: files, harness: harness)
     }
     #expect(result.answer == "It reuses a browser session.")
     #expect(result.files == ["Pool.swift"])
+}
+
+@Test func threadUsesRecentWholeTurnsInOrderAndKeepsTheCitedPatch() throws {
+    let history = (0..<40).map { index in
+        DiagramTurn(question: "Question \(index)\n\"quoted\"",
+                    response: Explanation(answer: "Answer \(index) " + String(repeating: "🌱", count: 500),
+                                          files: ["Pool.swift", "Other.swift"]))
+    }
+    let initial = try selected.evidence(question: "And then?", pull: pull, files: files)
+    let followUp = try selected.evidence(question: "And then?", history: history, pull: pull, files: files)
+    #expect(followUp.data.count - initial.data.count <= 24 * 1024)
+    #expect(followUp.paths == initial.paths)
+    let lines = followUp.data.split(separator: 10).filter { $0.first == 123 }
+    let rows = try lines.map { try #require(JSONSerialization.jsonObject(with: $0) as? [String: Any]) }
+    let prior = rows.dropLast(3)
+    #expect(prior.count >= 2 && prior.count < history.count)
+    for (row, turn) in zip(prior, history.suffix(prior.count)) {
+        #expect(row["priorQuestion"] as? String == turn.question)
+        #expect(row["priorAnswer"] as? String == turn.response.answer)
+        #expect(row["priorFiles"] as? [String] == ["Pool.swift"])
+    }
+    #expect(rows.suffix(3).first?["question"] as? String == "And then?")
+    #expect(rows.last?["patch"] as? String == files.last?.patch)
 }
 
 @Test func explanationRequiresValidEvidenceAndOutput() throws {

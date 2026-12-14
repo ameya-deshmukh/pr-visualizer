@@ -33,9 +33,9 @@ public struct HarnessClient: Sendable {
         return try prompt.decode(output, for: harness)
     }
 
-    public func explain(_ selection: DiagramSelection, question: String, pull: PullRequest,
-                        files: [ChangedFile], harness: Harness) async throws -> Explanation {
-        let evidence = try selection.evidence(question: question, pull: pull, files: files)
+    public func explain(_ selection: DiagramSelection, question: String, history: [DiagramTurn] = [],
+                        pull: PullRequest, files: [ChangedFile], harness: Harness) async throws -> Explanation {
+        let evidence = try selection.evidence(question: question, history: history, pull: pull, files: files)
         let output = try await request(harness, input: evidence.data, schema: Explanation.schema)
         return try Explanation.decode(harness.structuredOutput(output), paths: evidence.paths)
     }

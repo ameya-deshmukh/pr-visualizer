@@ -1,5 +1,6 @@
 import PRCore
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct ExplainButton: View {
     let target: DiagramSelection
@@ -39,12 +40,22 @@ struct ExplanationBar: View {
     @Environment(\.colorScheme) private var scheme
     @State private var expanded = false
     @State private var showingInfo = false
-    @FocusState private var composing: Bool
+    @State private var dropping = false
 
     private var accent: Color { workspace.mode.accent(in: scheme) }
     private var started: Bool { questions.asking || !questions.turns.isEmpty }
+    private var supportsImages: Bool { workspace.harness == .codex && !questions.asking }
+    private var attachments: ChatAttachments { questions.attachments }
+    private var showImages: Bool { supportsImages && !attachments.images.isEmpty }
+    private var panelHeight: CGFloat? {
+        guard started else { return nil }
+        if expanded { return availableHeight }
+        let normal = min(335, max(216, availableHeight * 0.47))
+        return min(availableHeight, normal + (showImages ? 58 : 0))
+    }
     private var disclosure: String {
-        "Sends your selection, question, recent replies, diagram context, PR title, description and cited patches to \(workspace.harness.name)."
+        let input = workspace.harness == .codex ? "question, attached images" : "question"
+        return "Sends your selection, \(input), recent conversation, diagram context, PR title, description and cited patches to \(workspace.harness.name)."
     }
 
     var body: some View {
@@ -54,12 +65,24 @@ struct ExplanationBar: View {
             if started {
                 ThreadTranscript(harness: workspace.harness, accent: accent, openFile: openFile)
             }
-            if let error = questions.error {
-                Label(error, systemImage: "exclamationmark.triangle")
-                    .foregroundStyle(.secondary).padding(.horizontal, 20)
+            if let error = attachments.error ?? questions.error {
+                HStack {
+                    Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.secondary)
+                    if attachments.error != nil {
+                        Button("Dismiss") { attachments.dismissError() }.buttonStyle(.borderless)
+                    }
+                }
+                .padding(.horizontal, 20).padding(.vertical, 4)
             } else if questions.question.count > DiagramQuestions.limit {
                 Text("Limit your question to \(DiagramQuestions.limit) characters.")
                     .foregroundStyle(.secondary).padding(.horizontal, 20)
+            }
+            if showImages {
+                HStack(spacing: 14) {
+                    ChatImages(images: attachments.images, remove: attachments.remove)
+                    Text("Included with follow-ups until removed.").font(.caption).foregroundStyle(.secondary)
+                }
+                .padding(.horizontal, 20).padding(.top, 9).padding(.bottom, 5)
             }
             composer.padding(.horizontal, 20).padding(.top, started ? 8 : 0).padding(.bottom, 11)
             if !started {
@@ -68,10 +91,13 @@ struct ExplanationBar: View {
                     .padding(.horizontal, 20).padding(.bottom, 10)
             }
         }
-        .frame(height: started ? (expanded ? availableHeight : min(335, max(216, availableHeight * 0.47))) : nil)
+        .frame(height: panelHeight)
         .background(.bar)
-        .onChange(of: questions.asking) {
-            if !questions.asking { composing = true }
+        .overlay { if dropping { Rectangle().strokeBorder(accent, lineWidth: 2).allowsHitTesting(false) } }
+        .onDrop(of: supportsImages ? [UTType.image, .fileURL] : [], isTargeted: $dropping) { items in
+            guard supportsImages else { return false }
+            attachments.add(providers: items)
+            return true
         }
     }
 
@@ -101,7 +127,6 @@ struct ExplanationBar: View {
     }
 
     private var composer: some View {
-        @Bindable var questions = questions
         let initial = questions.turns.isEmpty
         return HStack(spacing: 10) {
             if questions.asking {
@@ -110,11 +135,12 @@ struct ExplanationBar: View {
                 Spacer()
                 Button("Cancel") { questions.cancel() }
             } else {
-                TextField(initial ? "Ask a question or leave blank to explain" : "Ask a follow-up…",
-                          text: $questions.question, axis: .vertical)
-                    .lineLimit(1...3).textFieldStyle(.roundedBorder)
-                    .focused($composing)
-                    .onSubmit { questions.ask(in: workspace) }
+                if supportsImages {
+                    if attachments.loading { ProgressView().controlSize(.small) }
+                    else { AttachImagesButton(attachments: attachments) }
+                }
+                QuestionField(workspace: workspace, placeholder: initial
+                              ? "Ask a question or leave blank to explain" : "Ask a follow-up…")
                 Button {
                     questions.ask(in: workspace)
                 } label: {

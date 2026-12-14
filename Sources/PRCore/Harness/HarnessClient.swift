@@ -1,0 +1,156 @@
+import Darwin
+import Foundation
+
+public struct HarnessClient: Sendable {
+    private let executable: @Sendable (Harness) -> URL?
+    private let timeout: Duration
+
+    public init() {
+        self.init(resolve: Self.find)
+    }
+
+    init(timeout: Duration = .seconds(180), resolve: @escaping @Sendable (Harness) -> URL?) {
+        self.executable = resolve
+        self.timeout = timeout
+    }
+
+    public func isAvailable(_ harness: Harness) -> Bool {
+        executable(harness) != nil
+    }
+
+    private static func find(_ harness: Harness) -> URL? {
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        var directories = (ProcessInfo.processInfo.environment["PATH"] ?? "")
+            .split(separator: ":").map(String.init).filter { $0.hasPrefix("/") }
+        directories += [
+            "\(home)/.local/bin", "/opt/homebrew/bin", "/usr/local/bin",
+            "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS",
+            "/Applications/Codex.app/Contents/Resources"
+        ]
+        return directories.lazy.map { URL(fileURLWithPath: "\($0)/\(harness.rawValue)") }
+            .first { FileManager.default.isExecutableFile(atPath: $0.path) }
+    }
+
+    public func generate(pull: PullRequest, files: [ChangedFile], mode: VisualMode,
+                         harness: Harness) async throws -> Visualization {
+        try Task.checkCancellation()
+        guard let binary = executable(harness) else { throw HarnessError.missing(harness) }
+        let prompt = try VisualizationPrompt(pull: pull, files: files, mode: mode)
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false,
+                                                attributes: [.posixPermissions: 0o700])
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let process = Process()
+        process.executableURL = binary
+        process.currentDirectoryURL = folder
+        process.arguments = try arguments(harness, in: folder)
+        let env = ProcessInfo.processInfo.environment
+        let keys = ["HOME", "TMPDIR", "LANG", "USER", "LOGNAME",
+                    harness == .codex ? "CODEX_HOME" : "CLAUDE_CONFIG_DIR"]
+        process.environment = env.filter { keys.contains($0.key) }
+        process.environment?["PATH"] = binary.deletingLastPathComponent().path +
+            ":/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+
+        do {
+            let output = try await run(process, input: prompt.input)
+            try Task.checkCancellation()
+            return try prompt.decode(output, for: harness)
+        } catch let error as HarnessError {
+            throw error
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            throw HarnessError.failed(harness)
+        }
+    }
+
+    private func arguments(_ harness: Harness, in folder: URL) throws -> [String] {
+        switch harness {
+        case .codex:
+            let schema = folder.appending(path: "schema.json")
+            try VisualizationPrompt.schema.write(to: schema, atomically: true, encoding: .utf8)
+            let disabled = ["shell_tool", "shell_snapshot", "apps", "hooks", "plugins", "multi_agent",
+                            "browser_use", "computer_use", "in_app_browser", "js_repl", "image_generation",
+                            "view_image", "code_mode_host", "goals", "default_mode_request_user_input",
+                            "defer_async_user_messaging", "memories"]
+            return ["--no-daemon", "exec", "--ephemeral", "-c", "approval_policy=\"never\"",
+                    "--ignore-user-config", "--sandbox", "read-only", "--skip-git-repo-check",
+                    "-c", "web_search=\"disabled\"", "-c", "project_doc_max_bytes=0",
+                    "-c", "mcp_servers={}", "--output-schema", schema.path, "--color", "never"] +
+                disabled.flatMap { ["--disable", $0] } + ["-"]
+        case .claude:
+            return ["--print", "--output-format", "json", "--json-schema", VisualizationPrompt.schema,
+                    "--safe-mode", "--restricted", "--tools", "", "--strict-mcp-config",
+                    "--disallowedTools", "mcp__*", "--permission-mode", "dontAsk",
+                    "--permission-prompts", "none", "--disable-slash-commands", "--no-session-persistence"]
+        }
+    }
+
+    /// Pump both pipes without blocking a cooperative executor, even when a CLI stalls or exits early.
+    private func run(_ process: Process, input: Data) async throws -> Data {
+        let stdin = Pipe(), stdout = Pipe()
+        process.standardInput = stdin
+        process.standardOutput = stdout
+        process.standardError = FileHandle.nullDevice
+        let writer = stdin.fileHandleForWriting, reader = stdout.fileHandleForReading
+        let writeFD = writer.fileDescriptor, readFD = reader.fileDescriptor
+        guard fcntl(writeFD, F_SETNOSIGPIPE, 1) == 0, fcntl(writeFD, F_SETFL, O_NONBLOCK) == 0,
+              fcntl(readFD, F_SETFL, O_NONBLOCK) == 0 else { throw POSIXError(.EIO) }
+        try process.run()
+        defer {
+            if process.isRunning {
+                let pid = process.processIdentifier
+                kill(getpgid(pid) == pid ? -pid : pid, SIGKILL)
+            }
+        }
+
+        let deadline = ContinuousClock.now + timeout
+        var sent = 0, output = Data(), buffer = [UInt8](repeating: 0, count: 16384)
+        while true {
+            try Task.checkCancellation()
+            guard ContinuousClock.now < deadline else { throw HarnessError.timeout }
+            if sent < input.count {
+                let count = input.withUnsafeBytes {
+                    Darwin.write(writeFD, $0.baseAddress!.advanced(by: sent), input.count - sent)
+                }
+                if count > 0 {
+                    sent += count
+                    if sent == input.count { try writer.close() }
+                } else if count < 0 && errno != EAGAIN && errno != EINTR {
+                    throw POSIXError(.EIO)
+                }
+            }
+            let count = Darwin.read(readFD, &buffer, buffer.count)
+            if count > 0 {
+                guard output.count + count <= 128 * 1024 else { throw HarnessError.invalid }
+                output.append(contentsOf: buffer.prefix(count))
+            } else if count < 0 && errno != EAGAIN && errno != EINTR {
+                throw POSIXError(.EIO)
+            } else if count == 0 && !process.isRunning {
+                guard sent == input.count, process.terminationStatus == 0 else { throw POSIXError(.EIO) }
+                return output
+            } else {
+                try await Task.sleep(for: .milliseconds(20))
+            }
+        }
+    }
+}
+
+enum HarnessError: LocalizedError {
+    case missing(Harness), failed(Harness), noEvidence, timeout, invalid
+
+    var errorDescription: String? {
+        switch self {
+        case .missing(let harness):
+            "Install \(harness == .codex ? "Codex CLI" : "Claude Code") or choose another harness."
+        case .failed(let harness):
+            "Check that \(harness.rawValue) is up to date and signed in. Run \(harness == .codex ? "codex login" : "claude auth login") in Terminal, then retry."
+        case .noEvidence:
+            "There are no changed files to visualize."
+        case .timeout:
+            "The harness timed out. Retry or choose another harness."
+        case .invalid:
+            "The harness returned an invalid visualization. Retry or choose another harness."
+        }
+    }
+}

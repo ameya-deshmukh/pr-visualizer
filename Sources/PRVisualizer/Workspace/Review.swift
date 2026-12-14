@@ -251,7 +251,7 @@ struct Review: View {
                 Button(action: state.generate) {
                     Label(actionTitle, systemImage: "sparkles")
                 }
-                .buttonStyle(GenerateStyle(accent: state.mode.accent(in: .light)))
+                .buttonStyle(PrimaryActionStyle(accent: state.mode.accent(in: .light)))
                 .keyboardShortcut(state.questions.selection == nil ? KeyboardShortcut(.return, modifiers: .command) : nil)
                 .fixedSize().disabled(state.files.isEmpty)
                 .help("Send the title, description and changed file excerpts to \(state.harness.name)" +
@@ -323,7 +323,7 @@ struct Review: View {
     }
 }
 
-private struct GenerateStyle: ButtonStyle {
+struct PrimaryActionStyle: ButtonStyle {
     let accent: Color
     @Environment(\.isEnabled) private var enabled
 

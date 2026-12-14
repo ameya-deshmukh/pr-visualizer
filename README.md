@@ -31,6 +31,19 @@ Use `Scripts/package-dmg` to build and verify a disk image for the current archi
 3. Pick an open PR, a style and a signed-in harness. Inspect the changes, then choose **Visualize**. Changing the style, harness or PR cancels pending generation. Results for each style and harness remain in memory while you stay on the same PR.
 4. Use the toolbar to hide the sidebar or move it to the right. Manage repositories from the account button. Disconnect to return to samples. Disconnecting removes the app's saved token, if any, and leaves the CLI account unchanged.
 
+### Work through a PR queue
+
+Filter the inbox, then use the title bar arrows or **⌘[** and **⌘]** from any style. Selecting a PR loads its changes and asks GitHub for merge readiness. The action in the title bar reflects that PR’s current status.
+
+- **Squash & merge** shows the repository, PR number, source and destination branches and both revisions. Confirm to create one commit on the displayed base. For stacked PRs, check the destination carefully. A successful merge removes the PR and selects the next matching one. A warning appears if GitHub reports unstable checks.
+- **Update branch** asks GitHub to bring the base into a branch that must catch up. Check the refreshed PR before merging. GitHub may take a moment to update it.
+- **Resolve conflicts → Resolve with Codex** prepares a temporary Git merge and sends the title, paths, conflict blocks and up to eight nearby lines on each side to Codex. This uses the signed-in local Codex CLI even if another visualization harness is selected. Compare both sides with each proposed replacement. **Discard** leaves the branch unchanged. **Push resolution** adds a merge commit to the PR branch and reloads it. Squash merging requires a separate confirmation.
+- **Merge blocked** and **Draft** explain what to check on GitHub. Refresh after checks, approvals or changes to the PR.
+
+Browsing requires only read access. To [squash merge](https://docs.github.com/en/rest/pulls/pulls#merge-a-pull-request) or push a resolution, the account needs **Contents write** on the selected repository. The [Update branch](https://docs.github.com/en/rest/pulls/pulls#update-a-pull-request-branch) action needs **Pull requests write**. The app uses your existing permissions, rechecks the signed-in account and both revisions, and pins writes to the reviewed PR head. Branch rules still apply.
+
+Conflict resolution needs Apple Git with [merge-tree --write-tree](https://git-scm.com/docs/git-merge-tree). It fetches Git objects into a private temporary bare repository, with no checkout or execution of PR code. The app removes the temporary repository after you discard or finish the review. It supports ordinary UTF-8 text conflicts in the same repository, up to 40 conflict blocks, 1 MiB per conflicted file, 4 MiB total, and a 160 KiB prompt. Fork updates, binary or structural conflicts and larger merges need manual handling. Codex has no Git access and its proposed edits are untested. Verify the changes and checks before merging.
+
 ### Trying Eagle’s Eye
 
 1. Choose **Style → Eagle’s Eye → Map → Play sample run**. Watch what happens when a PDF job arrives after its browser session closes. This fictional example works offline, including when you’re signed in.
@@ -73,7 +86,7 @@ Images are available in Codex threads. Claude Code uses text only. The app accep
 
 ### Access and data handling
 
-- The app uses read-only GitHub.com requests. The existing GitHub CLI keeps its original permissions. To enforce a narrower grant on GitHub, create a [fine-grained token](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens) for **Only select repositories** with [Pull requests](https://docs.github.com/en/rest/pulls/pulls) set to **Read-only** and default metadata access. For full maps in private repositories, also set [Contents](https://docs.github.com/en/rest/git/trees#get-a-tree) to **Read-only**. The app stores the token in macOS Keychain.
+- The app reads from GitHub.com until you explicitly confirm a merge, branch update or resolution push. The GitHub CLI keeps its original permissions. To enforce a narrower grant on GitHub, create a [fine-grained token](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens) for **Only select repositories** with [Pull requests](https://docs.github.com/en/rest/pulls/pulls) set to **Read-only** and default metadata access. For full maps in private repositories, also set [Contents](https://docs.github.com/en/rest/git/trees#get-a-tree) to **Read-only**. The app stores the token in macOS Keychain.
 - Eagle’s Eye builds its map from the GitHub tree without fetching source bodies. Generating a scenario also sends the inferred group names, component labels and numeric IDs to the harness. The complete tree stays out of the prompt.
 - Selecting a PR reads file changes from GitHub. **Visualize**, **Regenerate** and **Run sample** send the PR title, description, file names, counts and available patch excerpts to the selected CLI over standard input.
 - Highlighting stays local. **Ask** sends your selection, question, surrounding diagram text, PR title and description, plus file details and available patch excerpts for files cited by that part of the diagram. Follow-ups include the most recent complete exchanges from that thread that fit within 24 KiB. Older turns remain visible in the app. Apply your organization's code-sharing rules before using a model. Provider processing, retention and usage limits still apply.
@@ -90,6 +103,7 @@ Sign into Codex with `codex login` or Claude Code with `claude auth login`. The 
 | ⌘ , | Manage GitHub |
 | ⌘ R | Refresh open PRs |
 | ⌘ F | Filter the visible inbox |
+| ⌘ [ / ⌘ ] | Previous or next matching PR in any style |
 | ⌃ ⌘ S | Toggle the sidebar |
 | ⌘ D | Inspect changed files |
 | ⌥ ⌘ E | Open, resume or hide a diagram thread |

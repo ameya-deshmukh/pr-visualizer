@@ -1,0 +1,231 @@
+import PRCore
+import SwiftUI
+
+struct ActionRequest: Identifiable {
+    let target: MergeTarget
+    var id: String { target.pull.id }
+}
+
+private extension MergeTarget {
+    var action: (title: String, icon: String) {
+        switch state {
+        case .ready: ("Squash & merge", "arrow.triangle.merge")
+        case .unstable: ("Squash & merge", "exclamationmark.triangle")
+        case .conflicts: ("Resolve conflicts", "arrow.triangle.branch")
+        case .behind: ("Update branch", "arrow.triangle.2.circlepath")
+        case .draft: ("Draft", "circle.dashed")
+        case .blocked: ("Merge blocked", "lock")
+        case .checking: ("Check status", "clock")
+        case .closed: ("Closed", "xmark.circle")
+        }
+    }
+
+    var explanation: String {
+        switch state {
+        case .ready, .unstable:
+            "GitHub will add one commit to \(pull.base) and close this PR. You’ll move to the next matching PR."
+        case .behind where canUpdate:
+            "GitHub will merge \(pull.base) into \(pull.head) and rerun any configured checks. This PR stays open."
+        case .conflicts where canResolve:
+            "Send the PR title, conflicting lines, file paths and nearby code to Codex. You’ll see both sides and the proposed edits before anything is pushed."
+        case .behind, .conflicts:
+            "The source branch is in another repository or is unavailable. Open GitHub to update the contributor’s branch."
+        case .draft:
+            "Mark this PR ready for review on GitHub, then refresh."
+        case .blocked:
+            "GitHub is blocking this merge. Open the PR to check required reviews, checks or merge queue rules."
+        case .checking:
+            "GitHub is still calculating whether this PR can be merged. Refresh in a moment."
+        case .closed:
+            "This PR is no longer open. Refresh to update your queue."
+        }
+    }
+}
+
+struct PullActionButton: View {
+    let state: Workspace
+    @Binding var request: ActionRequest?
+
+    var body: some View {
+        if state.checkingStatus {
+            HStack(spacing: 7) {
+                ProgressView().controlSize(.small)
+                Text("Checking…").foregroundStyle(.secondary)
+            }.fixedSize()
+        } else if let target = state.mergeTarget {
+            Button { request = ActionRequest(target: target) } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: target.action.icon)
+                    Text(target.action.title)
+                }
+                .font(.body.weight(.semibold)).fixedSize()
+                .foregroundStyle(tint(target)).padding(.horizontal, 10).frame(height: 28)
+                .background(tint(target).opacity(0.12), in: Capsule())
+                .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .help("Review \(target.pull.repository) #\(target.pull.number) · \(target.action.title)")
+            .disabled(!state.canAct(on: target))
+        } else {
+            Button { state.refresh() } label: {
+                Label("Refresh status", systemImage: "arrow.clockwise").labelStyle(.titleAndIcon)
+            }.disabled(state.refreshing || state.applying)
+        }
+    }
+
+    @Environment(\.colorScheme) private var scheme
+    private func tint(_ target: MergeTarget) -> Color {
+        switch target.state {
+        case .ready: scheme == .dark ? .mint : SketchInk.after.accent
+        case .unstable, .conflicts: scheme == .dark ? .orange : SketchInk.before.accent
+        default: .primary
+        }
+    }
+}
+
+struct PullActionSheet: View {
+    let state: Workspace
+    let target: MergeTarget
+    @Environment(\.dismiss) private var dismiss
+    @State private var proposal: ConflictProposal?
+    @State private var index = 0
+    @State private var preparing: Task<Void, Never>?
+    @State private var error: String?
+
+    private var pull: PullRequest { target.pull }
+    private var targetsBase: Bool { target.state != .conflicts && target.state != .behind }
+    private var working: Bool { preparing != nil || state.applying }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 15) {
+            HStack(spacing: 10) {
+                Image(systemName: target.action.icon).imageScale(.large)
+                Text(proposal == nil ? target.action.title : "Review resolution").font(.title2.bold())
+                Spacer()
+                Text("@\(state.account)").foregroundStyle(.secondary).lineLimit(1)
+            }
+            VStack(alignment: .leading, spacing: 5) {
+                Text("\(pull.repository)  #\(pull.number)").font(.callout.weight(.medium)).foregroundStyle(.secondary)
+                Text(verbatim: pull.title).font(.headline).lineLimit(2).help(pull.title)
+            }
+            HStack(spacing: 12) {
+                if targetsBase {
+                    branch("PR branch", pull.head, pull.headSHA)
+                    Image(systemName: "arrow.right").foregroundStyle(.secondary)
+                    branch("Merge into", pull.base, target.baseSHA)
+                } else {
+                    branch("Incoming base", pull.base, target.baseSHA)
+                    Image(systemName: "arrow.right").foregroundStyle(.secondary)
+                    branch("PR branch", pull.head, pull.headSHA)
+                }
+            }
+            if let proposal {
+                ConflictReview(edits: proposal.edits, index: $index)
+                Text("Push a merge commit to the PR branch, including clean changes from the base. This PR stays open.")
+                    .font(.callout).foregroundStyle(.secondary).lineLimit(2)
+            } else {
+                if target.state == .unstable {
+                    Label("Some checks are pending or failing. Review the checks on GitHub before merging.",
+                          systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                }
+                Text(verbatim: target.explanation).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
+                if target.canResolve {
+                    Label("Uses a temporary Git repository. Your local checkout stays untouched.", systemImage: "sparkles")
+                        .font(.callout).foregroundStyle(.secondary)
+                }
+            }
+            if let error {
+                Label(error, systemImage: "exclamationmark.circle").foregroundStyle(.orange).lineLimit(3)
+            }
+            Divider()
+            HStack(spacing: 10) {
+                if let url = pull.url {
+                    Link("Open on GitHub", destination: url).font(.callout)
+                }
+                Spacer()
+                if working {
+                    ProgressView().controlSize(.small)
+                    Text(preparing == nil ? "Updating GitHub…" : "Preparing with Codex…")
+                        .font(.callout).foregroundStyle(.secondary)
+                }
+                Button(proposal == nil ? "Cancel" : "Discard") {
+                    preparing?.cancel()
+                    dismiss()
+                }
+                .keyboardShortcut(.cancelAction).disabled(state.applying)
+                if !working {
+                    primaryButton.buttonStyle(PrimaryActionStyle(accent: state.mode.accent(in: .light)))
+                }
+            }
+        }
+        .padding(22).frame(width: proposal == nil ? 540 : 760)
+        .interactiveDismissDisabled(state.applying)
+        .onDisappear { preparing?.cancel() }
+    }
+
+    private func branch(_ label: String, _ name: String, _ sha: String) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack {
+                Text(label).font(.caption.weight(.medium))
+                Spacer()
+                Text(String(sha.prefix(8))).font(.system(.caption, design: .monospaced))
+            }.foregroundStyle(.secondary)
+            Text(verbatim: name).font(.system(.body, design: .monospaced)).lineLimit(1)
+                .truncationMode(.middle).help(name).textSelection(.enabled)
+        }
+        .padding(10).background(.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 9))
+    }
+
+    @ViewBuilder private var primaryButton: some View {
+        if error != nil || !state.canAct(on: target) {
+            refresh
+        } else if let proposal {
+            if index + 1 < proposal.edits.count {
+                Button("Review next") { index += 1 }
+            } else {
+                Button("Push resolution") { apply(.publish(proposal)) }
+            }
+        } else if target.canResolve {
+            Button("Resolve with Codex", action: prepare)
+        } else if target.canUpdate {
+            Button("Update branch") { apply(.update) }
+        } else if target.canSquash {
+            Button("Confirm squash & merge") { apply(.squash) }
+        } else {
+            refresh
+        }
+    }
+
+    private var refresh: some View {
+        Button("Refresh") { dismiss(); state.refresh() }
+    }
+
+    private func prepare() {
+        guard !working, state.canAct(on: target), let source = state.source else { return }
+        preparing = Task {
+            defer { preparing = nil }
+            do {
+                let result = try await ConflictProposal(target: target, source: source, account: state.account,
+                                                        runner: state.runner)
+                try Task.checkCancellation()
+                guard state.canAct(on: target) else { throw Workspace.ActionError.stale }
+                proposal = result
+            } catch {
+                if !Task.isCancelled { self.error = error.localizedDescription }
+            }
+        }
+    }
+
+    private func apply(_ change: Workspace.Change) {
+        guard !working else { return }
+        Task {
+            do {
+                try await state.apply(change, to: target)
+                dismiss()
+            } catch {
+                proposal = nil
+                self.error = error.localizedDescription
+            }
+        }
+    }
+}

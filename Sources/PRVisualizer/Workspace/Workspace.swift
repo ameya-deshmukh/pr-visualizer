@@ -11,9 +11,9 @@ final class Workspace {
     private(set) var pulls: [PullRequest] = []
     private(set) var selected: PullRequest?
     private(set) var files: [ChangedFile] = []
-    private(set) var refreshing = false
-    private(set) var loadingFiles = false
-    private(set) var generating = false
+    var refreshing: Bool { inboxTask != nil }
+    var loadingFiles: Bool { filesTask != nil }
+    var generating: Bool { generationTask != nil }
     private(set) var inboxError: String?
     private(set) var filesError: String?
     private(set) var generationError: String?
@@ -38,11 +38,11 @@ final class Workspace {
 
     private var responses: [VisualMode: [Harness: Visualization]] = [:]
     private let defaults: UserDefaults
-    private let client: (GitHubSource) -> GitHubClient
+    let client: (GitHubSource) -> GitHubClient
     let runner: HarnessClient
-    @ObservationIgnored private var inboxTask: Task<Void, Never>?
-    @ObservationIgnored private var filesTask: Task<Void, Never>?
-    @ObservationIgnored private var generationTask: Task<Void, Never>?
+    private var inboxTask: Task<Void, Never>?
+    private var filesTask: Task<Void, Never>?
+    private var generationTask: Task<Void, Never>?
 
     init(defaults: UserDefaults = .standard, runner: HarnessClient = HarnessClient(),
          client: @escaping (GitHubSource) -> GitHubClient = GitHubClient.init(source:)) {
@@ -73,7 +73,7 @@ final class Workspace {
     func refresh() {
         inboxTask?.cancel()
         inboxError = nil
-        refreshing = false
+        inboxTask = nil
         guard let source else {
             pulls = Demo.pulls
             select(pulls.first)
@@ -81,10 +81,8 @@ final class Workspace {
         }
         guard !repositories.isEmpty else { return }
         let service = client(source)
-        refreshing = true
-        let previous = selected
         inboxTask = Task {
-            defer { if !Task.isCancelled { refreshing = false } }
+            defer { if !Task.isCancelled { inboxTask = nil } }
             do {
                 let login = try await service.login()
                 try Task.checkCancellation()
@@ -94,42 +92,34 @@ final class Workspace {
                     inboxError = "The GitHub account changed. Disconnect and choose the new account."
                     return
                 }
+                let result = try await service.openPulls(in: repositories)
+                try Task.checkCancellation()
+                inboxError = result.errors.isEmpty ? nil : result.errors.joined(separator: "\n")
+                pulls = result.pulls
+                let next = pulls.first { $0.id == selected?.id } ?? pulls.first
+                if next != selected || filesError != nil { select(next) }
             } catch {
                 if !Task.isCancelled { inboxError = error.localizedDescription }
-                return
             }
-            var updated: [PullRequest] = []
-            var errors: [String] = []
-            for repo in repositories {
-                if Task.isCancelled { return }
-                do { updated += try await service.openPulls(in: repo) }
-                catch { errors.append("\(repo) · \(error.localizedDescription)") }
-            }
-            guard !Task.isCancelled else { return }
-            inboxError = errors.isEmpty ? nil : errors.joined(separator: "\n")
-            pulls = updated.sorted { $0.updatedAt > $1.updatedAt }
-            let next = pulls.first { $0.id == selected?.id } ?? pulls.first
-            if next != selected || filesError != nil || previous == nil { select(next) }
         }
     }
 
     func select(_ pull: PullRequest?) {
         filesTask?.cancel()
+        filesTask = nil
         stopGeneration()
         responses = [:]
         selected = pull
         filesError = nil
         files = []
-        loadingFiles = false
         guard let pull else { return }
         guard let source else {
             files = Demo.files(for: pull)
             return
         }
         let service = client(source)
-        loadingFiles = true
         filesTask = Task {
-            defer { if !Task.isCancelled { loadingFiles = false } }
+            defer { if !Task.isCancelled { filesTask = nil } }
             do {
                 let snapshot = try await service.files(for: pull)
                 try Task.checkCancellation()
@@ -144,9 +134,8 @@ final class Workspace {
     func generate() {
         guard let pull = selected, !files.isEmpty, !generating else { return }
         generationError = nil
-        generating = true
         generationTask = Task { [mode, harness, files] in
-            defer { if !Task.isCancelled { generating = false } }
+            defer { if !Task.isCancelled { generationTask = nil } }
             do {
                 let output = try await runner.generate(pull: pull, files: files, mode: mode, harness: harness)
                 try Task.checkCancellation()
@@ -159,7 +148,7 @@ final class Workspace {
 
     func stopGeneration() {
         generationTask?.cancel()
-        generating = false
+        generationTask = nil
         generationError = nil
     }
 
@@ -167,7 +156,7 @@ final class Workspace {
         inboxTask?.cancel()
         filesTask?.cancel()
         stopGeneration()
-        refreshing = false
-        loadingFiles = false
+        inboxTask = nil
+        filesTask = nil
     }
 }

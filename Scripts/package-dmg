@@ -1,0 +1,12 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+CONFIGURATION=release Scripts/build-app
+stage="$(mktemp -d "$PWD/.build/installer.XXXXXX")"
+trap 'rm -rf "$stage"' EXIT
+ditto "dist/PR Visualizer.app" "$stage/PR Visualizer.app"
+ln -s /Applications "$stage/Applications"
+image="dist/PR-Visualizer-$(uname -m).dmg"
+hdiutil create -ov -quiet -format UDZO -volname "PR Visualizer" -srcfolder "$stage" "$image"
+hdiutil verify -quiet "$image"
+echo "$image"

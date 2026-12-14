@@ -1,3 +1,54 @@
 # PR Visualizer
 
-A native macOS app for exploring pull requests as a change map, an impact view or a guided walkthrough. Built with SwiftUI.
+Review open GitHub pull requests in a native SwiftUI app for macOS 14 and later. No repository checkout is needed.
+
+| View | How to use it |
+| --- | --- |
+| Change map | Follow dependencies from an entry point to downstream changes. Select a node to see its explanation and files. |
+| Impact | Start with the highest review priority. Each bar measures the number of files cited for that area. |
+| Walkthrough | Step through the review in reading order and inspect the suggested checks. |
+
+Select a file link to inspect its patch. The file list before generation compares lines added and removed, scaled to the largest change in that PR.
+
+## Install or build
+
+Open the disk image and drag **PR Visualizer** to Applications. The local v0 build targets Apple silicon and uses an ad-hoc signature. It has no Developer ID notarization. To build locally, install a recent Swift 6 toolchain with the macOS SDK and run these commands from the repository root.
+
+```sh
+Scripts/test
+Scripts/build-app
+open "dist/PR Visualizer.app"
+```
+
+Use `Scripts/package-dmg` to build and verify a disk image for the current architecture. The scripts use Apple's command-line tools and have no external package dependencies. `Scripts/test` locates Swift Testing with either Xcode or the standalone Command Line Tools.
+
+## First run
+
+1. Explore the three bundled sample PRs offline. **Run sample** sends the selected fictional change to the chosen CLI to test generation.
+2. Select **Connect GitHub**. Continue with your existing `gh auth login` session or use a fine-grained token. Choose repositories and click **Apply**. You can also type an exact `owner/repo` name and click **Add**.
+3. Pick an open PR, a view and a signed-in harness. Inspect the changes, then choose **Visualize**. Changing the view, harness or PR cancels pending generation. Results for each view and harness remain in memory while you stay on the same PR.
+4. Use the toolbar to hide the sidebar or move it to the right. Manage repositories from the account button. Disconnect to return to samples. Disconnecting removes the app's saved token, if any, and leaves the CLI account unchanged.
+
+### Access and data handling
+
+- The app uses read-only GitHub.com requests. The existing GitHub CLI keeps its original permissions. To enforce a narrower grant on GitHub, create a [fine-grained token](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens) for **Only select repositories** with **Pull requests** set to **Read-only** and default metadata access. Keep all other optional permissions off. The app stores the token in macOS Keychain. [GitHub lists the required permissions for these endpoints.](https://docs.github.com/en/rest/pulls/pulls)
+- Selecting a PR reads file changes from GitHub. Only **Visualize**, **Regenerate** or **Run sample** starts model generation. The CLI receives a prompt with the PR title, description, file names, counts and available patch excerpts over standard input. Apply your organization's code-sharing rules before using a model. Provider processing, retention and usage limits still apply.
+- The app limits patch text to 12 KiB per file and 96 KiB per PR. GitHub can omit patches and returns at most 3,000 files. The whole prompt is capped at 160 KiB. Large changes may have incomplete coverage. Verify model explanations and priorities against the actual code.
+- The app requests a structured answer in a temporary directory with model action tools disabled. It validates referenced files and step dependencies before drawing native views. No generated scripts or HTML run in the app.
+
+### Harness setup
+
+Sign into Codex with `codex login` or Claude Code with `claude auth login`. The app searches PATH, Homebrew, `~/.local/bin` and standard Mac app locations. CLI options were checked with Codex 0.177.4 and Claude Code 2.1.345. If a request fails, confirm the CLI is current and signed in. A stale Claude session can require a fresh login.
+
+| Shortcut | Action |
+| --- | --- |
+| ⌘ , | Manage GitHub |
+| ⌘ R | Refresh open PRs |
+| ⌘ F | Filter the visible inbox |
+| ⌃ ⌘ S | Toggle the sidebar |
+| ⌘ D | Inspect changed files |
+| ⌘ Return | Generate or regenerate the selected view |
+| ⌥ ← / → | Move between steps |
+| Escape | Cancel generation or close a sheet |
+
+See [AGENTS.md](AGENTS.md) for development and review guidelines.

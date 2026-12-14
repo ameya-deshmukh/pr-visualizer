@@ -63,6 +63,20 @@ public struct GitHubClient: Sendable {
         return pulls
     }
 
+    /// Read names from the default branch, without requesting any file contents.
+    public func repositoryMap(for repository: String) async throws -> RepositoryMap {
+        guard Self.isValidRepository(repository) else { throw GitHubFailure("Invalid repository.") }
+        struct Tree: Decodable {
+            struct Entry: Decodable { let path, type: String }
+            let truncated: Bool
+            let tree: [Entry]
+        }
+        let tree: Tree = try await decode("repos/\(repository)/git/trees/HEAD?recursive=1")
+        let paths = tree.tree.compactMap { $0.type == "blob" ? $0.path : nil }
+        try Task.checkCancellation()
+        return RepositoryMap.build(paths: paths, origin: tree.truncated ? .partialTree : .repository)
+    }
+
     /// Keep paging serial within a repository. Limit concurrent gh processes and preserve
     /// repository order for error messages and PRs with equal timestamps.
     package func openPulls(in repositories: [String]) async throws -> (pulls: [PullRequest], errors: [String]) {

@@ -34,7 +34,7 @@ struct PRVisualizerApp: App {
                 if !hidden && onRight { Divider(); sidebar }
             }
             .frame(minWidth: 960, minHeight: 620)
-            .tint(state.mode == .sketchbook ? SketchInk.after.accent : .indigo)
+            .tint(state.mode.illustrated ? SketchInk.after.accent : .indigo)
             .sheet(isPresented: $managing) { Connections(state: state).tint(.indigo) }
             .toolbar {
                 ToolbarItemGroup(placement: .navigation) {

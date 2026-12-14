@@ -60,11 +60,12 @@ public struct ChangedFile: Identifiable, Hashable, Sendable {
 }
 
 public enum VisualMode: String, CaseIterable, Codable, Sendable {
-    case sketchbook, flow, impact, walkthrough
+    case sketchbook, eagle, flow, impact, walkthrough
 }
 
 public enum VisualResult: Hashable, Sendable {
     case sketchbook(Sketchbook)
+    case eagle(RepositoryMap, EagleScenario)
     case steps(Visualization)
 }
 

@@ -32,8 +32,8 @@ struct EagleScenarioTests {
             --print) printf '%s' '{"is_error":false,"structured_output":\(data)}' ;;
             *) exit 1 ;;
         esac
-        """) { try await $0.scenario(on: map, pull: pull, files: files, harness: harness) }
-        #expect(result == story)
+        """) { try await $0.generate(pull: pull, files: files, mode: .eagle, harness: harness, map: map) }
+        #expect(result == .eagle(map, story))
     }
 
     @Test func rejectsInventedComponentsAndUngroundedStories() throws {

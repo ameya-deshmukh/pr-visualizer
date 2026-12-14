@@ -6,13 +6,16 @@ extension Harness {
 }
 
 extension VisualMode {
+    var illustrated: Bool { self == .sketchbook || self == .eagle }
+
     func accent(in scheme: ColorScheme) -> Color {
-        self == .sketchbook ? (scheme == .dark ? .mint : SketchInk.after.accent) : .indigo
+        illustrated ? (scheme == .dark ? .mint : SketchInk.after.accent) : .indigo
     }
 
     var label: (title: String, systemImage: String, help: String) {
         switch self {
         case .sketchbook: ("Sketchbook", "book.pages", "See what changes with a before-and-after example.")
+        case .eagle: ("Eagle’s Eye", "bird", "Play one scenario before and after this PR on a shared system map.")
         case .flow: ("Change map", "point.3.connected.trianglepath.dotted", "Trace how the changes fit together.")
         case .impact: ("Impact", "chart.bar.xaxis", "See which areas need the closest review.")
         case .walkthrough: ("Walkthrough", "list.number", "Review this PR one step at a time.")
@@ -27,6 +30,7 @@ struct Review: View {
     @State private var inspecting: ChangedFile?
     @State private var missingHarness: Harness?
     @State private var showingDetails = false
+    @State private var showingExample = false
 
     private var actionTitle: String {
         if state.generated != nil { return "Regenerate" }
@@ -35,7 +39,7 @@ struct Review: View {
 
     var body: some View {
         let visual = state.visual
-        let illustrated = state.mode == .sketchbook && visual != nil
+        let illustrated = state.mode.illustrated && visual != nil
         VStack(alignment: .leading, spacing: 0) {
             if !illustrated {
                 heading(showFiles: true).padding(.horizontal, 22).padding(.top, 19)
@@ -64,6 +68,7 @@ struct Review: View {
             }
         }
         .environment(state.questions)
+        .sheet(isPresented: $showingExample) { EagleExample() }
         .sheet(item: $inspecting) { file in
             PatchViewer(files: state.files, selected: file)
         }
@@ -81,15 +86,21 @@ struct Review: View {
         } else if state.generating {
             VStack(spacing: 14) {
                 ProgressView()
-                Text("Creating your \(state.mode.label.title.lowercased()) with \(state.harness.name)…")
+                Text(state.buildingMap ? "Building the map from repository filenames…" :
+                        "Creating your \(state.mode.label.title.lowercased()) with \(state.harness.name)…")
                     .font(.headline)
                 Text("Switching styles, harnesses or PRs cancels this request.").foregroundStyle(.secondary)
             }
         } else if let visual {
             switch visual {
+            case .eagle(let map, let story):
+                EagleWalkthrough(map: map, story: story, openFile: openFile) {
+                    sketchHeading("Simulation · \(map.origin.label)",
+                                  target: story.focus(story.title, map: map, action: "Overview"))
+                }.id(story)
             case .sketchbook(let story):
                 SketchbookPage(story: story, openFile: openFile) {
-                    sketchHeading(story)
+                    sketchHeading(story.topic, target: story.focus(story.topic, area: "Overview"))
                 }.id(story)
             case .steps(let steps):
                 VisualizationCanvas(mode: state.mode, visualization: steps, openFile: openFile)
@@ -106,7 +117,7 @@ struct Review: View {
         inspecting = state.files.first { $0.path == path }
     }
 
-    private func sketchHeading(_ story: Sketchbook) -> some View {
+    private func sketchHeading(_ topic: String, target: DiagramSelection) -> some View {
         HStack(spacing: 10) {
             Group {
                 if !state.isSample, let url = pull.url {
@@ -123,16 +134,16 @@ struct Review: View {
             .font(.custom("Figtree-Bold", size: 15))
             .foregroundStyle(SketchInk.after.accent).fixedSize()
             Circle().fill(SketchInk.pencil.opacity(0.4)).frame(width: 4, height: 4)
-            Text(verbatim: story.topic).font(.custom("Figtree-Medium", size: 15))
-                .foregroundStyle(SketchInk.pencil.opacity(0.78)).lineLimit(1).help(story.topic)
+            Text(verbatim: topic).font(.custom("Figtree-Medium", size: 15))
+                .foregroundStyle(SketchInk.pencil.opacity(0.78)).lineLimit(1).help(topic)
             Button("PR details", systemImage: "info.circle") { showingDetails = true }
                 .labelStyle(.iconOnly).buttonStyle(.plain).help(pull.title)
                 .popover(isPresented: $showingDetails) {
                     heading(showFiles: false).frame(width: 530).padding(20)
                 }
             Spacer(minLength: 0)
-            ExplainButton(target: story.focus(story.topic, area: "Overview"), overview: true)
-            if state.pulls.count > 1, let index = state.pulls.firstIndex(where: { $0.id == pull.id }) {
+            ExplainButton(target: target, overview: true)
+            if state.mode != .eagle, state.pulls.count > 1, let index = state.pulls.firstIndex(where: { $0.id == pull.id }) {
                 HStack(spacing: 8) {
                     Button("Previous pull request", systemImage: "chevron.left") {
                         state.moveSelection(by: -1)
@@ -212,6 +223,21 @@ struct Review: View {
             }
             .pickerStyle(.menu).fixedSize().tint(state.mode.accent(in: scheme))
             .help(state.mode.label.help)
+            if state.mode == .eagle {
+                Menu("Map") {
+                    if let map = state.repositoryMap {
+                        Text("\(map.origin.label) · \(map.components.count) components")
+                    }
+                    if !state.isSample {
+                        Button(state.repositoryMap == nil ? "Build repository map" : "Rebuild repository map",
+                               action: state.rebuildMap)
+                            .disabled(state.generating)
+                        Divider()
+                    }
+                    Button("Play sample run", systemImage: "play.rectangle") { showingExample = true }
+                }
+                .fixedSize().help("Manage this repository’s component map or try a sample run")
+            }
             if illustrated { changedFiles }
             Spacer(minLength: 0)
             Picker("Harness", selection: $state.harness) {
@@ -230,6 +256,7 @@ struct Review: View {
                 .keyboardShortcut(state.questions.selection == nil ? KeyboardShortcut(.return, modifiers: .command) : nil)
                 .fixedSize().disabled(state.files.isEmpty)
                 .help("Send the title, description and changed file excerpts to \(state.harness.name)" +
+                      (state.mode == .eagle ? " with the map’s component names" : "") +
                       (state.questions.selection == nil ? " (⌘Return)" : ""))
             }
         }
@@ -249,6 +276,9 @@ struct Review: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 Label(state.mode.label.help, systemImage: state.mode.label.systemImage).font(.title3.weight(.semibold))
+                if state.mode == .eagle {
+                    EaglePreview(state: state, showingExample: $showingExample)
+                }
                 Text("Visualize sends the PR title, description, file names and available patch excerpts to \(state.harness.name) through your local CLI. Your provider’s usage limits apply.")
                     .foregroundStyle(.secondary).lineSpacing(2)
                 if missingHarness == state.harness {

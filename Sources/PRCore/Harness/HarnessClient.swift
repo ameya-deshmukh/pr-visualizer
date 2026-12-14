@@ -43,7 +43,7 @@ public struct HarnessClient: Sendable {
         return try Explanation.decode(harness.structuredOutput(output), paths: evidence.paths)
     }
 
-    private func request(_ harness: Harness, input: Data, schema: String, images: [ChatImage] = []) async throws -> Data {
+    func request(_ harness: Harness, input: Data, schema: String, images: [ChatImage] = []) async throws -> Data {
         try Task.checkCancellation()
         guard let binary = executable(harness) else { throw HarnessError.missing(harness) }
         let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)

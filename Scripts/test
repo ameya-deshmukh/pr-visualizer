@@ -1,0 +1,11 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+# The standalone Command Line Tools ship Swift Testing outside the SDK search path.
+frameworks="$(xcode-select -p)/Library/Developer/Frameworks"
+if [[ -d "$frameworks/Testing.framework" ]]; then
+    exec swift test --disable-xctest -Xswiftc "-F$frameworks" -Xlinker -rpath -Xlinker "$frameworks" \
+        -Xlinker -rpath -Xlinker "$frameworks/../usr/lib" "$@"
+fi
+exec swift test "$@"

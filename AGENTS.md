@@ -7,7 +7,7 @@ PR Visualizer is a native macOS reader for GitHub pull requests. Keep the app us
 - Make one focused change per branch. Open small pull requests with the user-visible change, test evidence, and any limitations. Name the parent PR when stacking changes. Keep generated output out of Git.
 - Read nearby code before editing. Use Swift 6, SwiftUI and Apple frameworks. Prefer small, explicit types, structured concurrency, and dependencies that tests can replace. Keep navigation and presentation in PRVisualizer, services and data in PRCore.
 - Keep state updates on the main actor. Cancel obsolete requests and check identity before presenting results. Keep network, subprocess and disk work off the UI thread.
-- Run `swift build` and `swift test` before review. Add offline regressions for new behavior and failure paths. For UI changes, check the packaged app at minimum window size, light and dark appearance, keyboard navigation and long labels. Include screenshots when helpful.
+- Run `swift build` and `Scripts/test` before review. Add offline regressions for new behavior and failure paths. For UI changes, check the packaged app at minimum window size, light and dark appearance, keyboard navigation and long labels. Include screenshots when helpful.
 
 ## Trust boundaries
 

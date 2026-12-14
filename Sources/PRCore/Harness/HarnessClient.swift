@@ -33,6 +33,13 @@ public struct HarnessClient: Sendable {
         return try prompt.decode(output, for: harness)
     }
 
+    public func scenario(on map: RepositoryMap, pull: PullRequest, files: [ChangedFile],
+                         harness: Harness) async throws -> EagleScenario {
+        let prompt = try EaglePrompt(map: map, pull: pull, files: files)
+        let output = try await request(harness, input: prompt.evidence.data, schema: prompt.schema)
+        return try prompt.decode(harness.structuredOutput(output))
+    }
+
     public func explain(_ selection: DiagramSelection, question: String, history: [DiagramTurn] = [], images: [ChatImage] = [],
                         pull: PullRequest, files: [ChangedFile], harness: Harness) async throws -> Explanation {
         guard images.isEmpty || harness == .codex else { throw ChatImageError.unsupported }

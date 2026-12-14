@@ -3,14 +3,14 @@ import PRCore
 import Testing
 @testable import PRVisualizer
 
-@Test func eagleMapKeepsEveryComponentInsideItsPlane() {
+@Test(arguments: [true, false]) func eagleMapKeepsEveryComponentInsideItsPlane(compact: Bool) {
     for count in 1...4 {
         let planes = (0..<count).map { i in
             RepositoryMap.Plane("Layer \(i)", (0..<3).map { .init("Component \(i)-\($0)", .gear) })
         }
         let map = RepositoryMap(planes: planes, origin: .sample)
         for width in [620.0, 830.0, 1040.0] {
-            let board = EagleLayout(map: map, width: width)
+            let board = EagleLayout(map: map, width: width, compact: compact)
             #expect(board.boxes.count == map.components.count)
             for group in board.groups {
                 #expect(CGRect(x: 0, y: 0, width: width, height: board.height).contains(group.rect))

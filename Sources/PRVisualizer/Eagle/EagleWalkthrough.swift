@@ -35,7 +35,7 @@ struct EagleWalkthrough<Heading: View>: View {
                     EagleBoard(map: map, trail: player.trail(story), ink: ink,
                                progress: reduceMotion || (!player.running && player.fraction == 0)
                                    ? 1 : min(1, player.fraction * 4),
-                               select: inspect)
+                               compact: compact, select: inspect)
                     if let idleComponent {
                         Text("\(idleComponent) stays idle in both runs.").font(.callout)
                     }

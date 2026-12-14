@@ -250,9 +250,8 @@ struct Review: View {
             } else {
                 Button(action: state.generate) {
                     Label(actionTitle, systemImage: "sparkles")
-                        .padding(.horizontal, 4).padding(.vertical, 3)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(GenerateStyle(accent: state.mode.accent(in: .light)))
                 .keyboardShortcut(state.questions.selection == nil ? KeyboardShortcut(.return, modifiers: .command) : nil)
                 .fixedSize().disabled(state.files.isEmpty)
                 .help("Send the title, description and changed file excerpts to \(state.harness.name)" +
@@ -321,6 +320,20 @@ struct Review: View {
             guard !Task.isCancelled, state.harness == harness else { return }
             missingHarness = available ? nil : harness
         }
+    }
+}
+
+private struct GenerateStyle: ButtonStyle {
+    let accent: Color
+    @Environment(\.isEnabled) private var enabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .fontWeight(.semibold).foregroundStyle(.white)
+            .padding(.horizontal, 12).frame(height: 31)
+            .background(accent, in: .rect(cornerRadius: 8))
+            .opacity(!enabled ? 0.45 : configuration.isPressed ? 0.78 : 1)
+            .contentShape(Rectangle())
     }
 }
 

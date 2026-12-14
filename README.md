@@ -5,6 +5,7 @@ Review open GitHub pull requests in a native SwiftUI app for macOS 14 and later.
 | Style | How to use it |
 | --- | --- |
 | Sketchbook | Follow the same input through the old and new behavior. Pause or replay the illustrations, read a worked example and open the cited patches. |
+| Eagle’s Eye | Play one scenario twice on the same repository map. Trace a handoff, pause on a decision and compare the outcomes. |
 | Change map | Follow dependencies from an entry point to downstream changes. Select a node to see its explanation and files. |
 | Impact | Start with the highest review priority. Each bar measures the number of files cited for that area. |
 | Walkthrough | Step through the review in reading order and inspect the suggested checks. |
@@ -30,6 +31,15 @@ Use `Scripts/package-dmg` to build and verify a disk image for the current archi
 3. Pick an open PR, a style and a signed-in harness. Inspect the changes, then choose **Visualize**. Changing the style, harness or PR cancels pending generation. Results for each style and harness remain in memory while you stay on the same PR.
 4. Use the toolbar to hide the sidebar or move it to the right. Manage repositories from the account button. Disconnect to return to samples. Disconnecting removes the app's saved token, if any, and leaves the CLI account unchanged.
 
+### Trying Eagle’s Eye
+
+1. Choose **Style → Eagle’s Eye → Map → Play sample run**. Watch what happens when a PDF job arrives after its browser session closes. This fictional example works offline, including when you’re signed in.
+2. Pick a real PR. **Map → Build repository map** reads default-branch filenames and infers up to four groups with three components each. The app draws the assets locally. You can also go straight to **Visualize** to build the map and request a scenario in one step.
+3. Press **Play** to follow the same starting event before and after the patch. The moving dot marks each handoff and the numbered badges show the latest visit to each component. Jump to a timeline segment or choose **Compare** for the two outcomes. Click a component to pause and ask a question. The scenario is a simulation based on the supplied diff. Check the linked patches to verify the explanation.
+4. **Regenerate** asks the selected harness for a new scenario using the same map. **Map → Rebuild repository map** refreshes the assets without a model call. If the map changes, choose **Visualize** again to generate a matching scenario.
+
+The app saves the ordered group names, component labels and icons in local preferences for each account and repository. Removing a repository or disconnecting clears its map. GitHub may return a partial tree for a large repository. When the tree is unavailable, the app labels the map **PR files only** and keeps it in memory for that selection.
+
 ### Reading a sketch
 
 The question highlights one consequence of the change. Both rows start with the same event in blue. Follow the orange arrows to see the old outcome and the green arrows to see the new one. Use **Replay** to run the animation again without calling the harness. With Reduce Motion enabled, the complete sketch appears immediately. The info button shows the original PR details.
@@ -54,7 +64,8 @@ Images are available in Codex threads. Claude Code uses text only. The app accep
 
 ### Access and data handling
 
-- The app uses read-only GitHub.com requests. The existing GitHub CLI keeps its original permissions. To enforce a narrower grant on GitHub, create a [fine-grained token](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens) for **Only select repositories** with **Pull requests** set to **Read-only** and default metadata access. Keep all other optional permissions off. The app stores the token in macOS Keychain. [GitHub lists the required permissions for these endpoints.](https://docs.github.com/en/rest/pulls/pulls)
+- The app uses read-only GitHub.com requests. The existing GitHub CLI keeps its original permissions. To enforce a narrower grant on GitHub, create a [fine-grained token](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens) for **Only select repositories** with [Pull requests](https://docs.github.com/en/rest/pulls/pulls) set to **Read-only** and default metadata access. For full maps in private repositories, also set [Contents](https://docs.github.com/en/rest/git/trees#get-a-tree) to **Read-only**. The app stores the token in macOS Keychain.
+- Eagle’s Eye builds its map from the GitHub tree without fetching source bodies. Generating a scenario also sends the inferred group names, component labels and numeric IDs to the harness. The complete tree stays out of the prompt.
 - Selecting a PR reads file changes from GitHub. **Visualize**, **Regenerate** and **Run sample** send the PR title, description, file names, counts and available patch excerpts to the selected CLI over standard input.
 - Highlighting stays local. **Ask** sends your selection, question, surrounding diagram text, PR title and description, plus file details and available patch excerpts for files cited by that part of the diagram. Follow-ups include the most recent complete exchanges from that thread that fit within 24 KiB. Older turns remain visible in the app. Apply your organization's code-sharing rules before using a model. Provider processing, retention and usage limits still apply.
 - Pasting and previewing stay local. **Ask Codex** includes the active images, which can contain sensitive information. Review the thumbnails before sending. The app writes normalized copies with generic filenames in a private temporary folder for the request and removes the folder when it ends. It keeps sent images in memory with their thread.
@@ -75,8 +86,8 @@ Sign into Codex with `codex login` or Claude Code with `claude auth login`. The 
 | ⌥ ⌘ E | Open, resume or hide a diagram thread |
 | ⌘ V | Paste text or attach a screenshot in the Codex question field |
 | ⌘ Return | Send the question when a thread is open, otherwise generate the selected view |
-| ⌥ ← / → | Move between PRs on a sketch or between steps in other styles |
-| ⌥ ⌘ P | Pause, resume or replay the current sketch |
+| ⌥ ← / → | Move between PRs in Sketchbook or between events in Eagle’s Eye and steps in other styles |
+| ⌥ ⌘ P | Play, pause, resume or replay a sketch or Eagle’s Eye scenario |
 | Escape | Hide the thread, cancel generation or close a sheet |
 
 See [AGENTS.md](AGENTS.md) for development and review guidelines.

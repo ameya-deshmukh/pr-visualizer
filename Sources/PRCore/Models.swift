@@ -31,6 +31,17 @@ public struct PullRequest: Identifiable, Hashable, Sendable {
     }
 }
 
+package enum PatchLimits {
+    package static let perFile = 12 * 1024
+    package static let perPull = 96 * 1024
+}
+
+extension String {
+    func utf8Prefix(_ bytes: Int) -> String {
+        String(decoding: utf8.prefix(bytes), as: UTF8.self)
+    }
+}
+
 public struct ChangedFile: Identifiable, Hashable, Sendable {
     public let path: String
     public let status: String

@@ -143,17 +143,17 @@ struct Review: View {
                 }
             Spacer(minLength: 0)
             ExplainButton(target: target, overview: true)
-            if state.mode != .eagle, state.pulls.count > 1, let index = state.pulls.firstIndex(where: { $0.id == pull.id }) {
+            if state.isSample, state.mode != .eagle, state.visiblePulls.count > 1, let index = state.visiblePulls.firstIndex(where: { $0.id == pull.id }) {
                 HStack(spacing: 8) {
                     Button("Previous pull request", systemImage: "chevron.left") {
                         state.moveSelection(by: -1)
                     }
                     .disabled(index == 0).keyboardShortcut(.leftArrow, modifiers: .option)
-                    Text("\(index + 1) / \(state.pulls.count)").monospacedDigit()
+                    Text("\(index + 1) / \(state.visiblePulls.count)").monospacedDigit()
                     Button("Next pull request", systemImage: "chevron.right") {
                         state.moveSelection(by: 1)
                     }
-                    .disabled(index + 1 == state.pulls.count).keyboardShortcut(.rightArrow, modifiers: .option)
+                    .disabled(index + 1 == state.visiblePulls.count).keyboardShortcut(.rightArrow, modifiers: .option)
                 }
                 .labelStyle(.iconOnly).fixedSize()
             }

@@ -10,6 +10,7 @@ let package = Package(
     targets: [
         .target(name: "PRCore"),
         .executableTarget(name: "PRVisualizer", dependencies: ["PRCore"]),
-        .testTarget(name: "PRCoreTests", dependencies: ["PRCore"])
+        .testTarget(name: "PRCoreTests", dependencies: ["PRCore"]),
+        .testTarget(name: "PRVisualizerTests", dependencies: ["PRVisualizer", "PRCore"])
     ]
 )

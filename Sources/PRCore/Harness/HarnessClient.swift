@@ -1,15 +1,16 @@
-import Darwin
 import Foundation
 
 public struct HarnessClient: Sendable {
     private let executable: @Sendable (Harness) -> URL?
     private let timeout: Duration
+    private let prefixArguments: [String]
 
     public init() {
         self.init(resolve: Self.find)
     }
 
-    init(timeout: Duration = .seconds(180), resolve: @escaping @Sendable (Harness) -> URL?) {
+    init(timeout: Duration = .seconds(180), prefixArguments: [String] = [], resolve: @escaping @Sendable (Harness) -> URL?) {
+        self.prefixArguments = prefixArguments
         self.executable = resolve
         self.timeout = timeout
     }
@@ -53,7 +54,7 @@ public struct HarnessClient: Sendable {
         let process = Process()
         process.executableURL = binary
         process.currentDirectoryURL = folder
-        process.arguments = try arguments(harness, in: folder, schema: schema, images: images)
+        process.arguments = try prefixArguments + arguments(harness, in: folder, schema: schema, images: images)
         let env = ProcessInfo.processInfo.environment
         let keys = ["HOME", "TMPDIR", "LANG", "USER", "LOGNAME",
                     harness == .codex ? "CODEX_HOME" : "CLAUDE_CONFIG_DIR"]
@@ -62,10 +63,14 @@ public struct HarnessClient: Sendable {
             ":/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 
         do {
-            let (output, succeeded) = try await run(process, input: input)
+            let (output, status) = try await BoundedProcess.run(process, input: input, timeout: timeout, limit: 128 * 1024)
             try Task.checkCancellation()
-            guard succeeded else { throw HarnessError.exitFailure(for: harness, output: output) }
+            guard status == 0 else { throw HarnessError.exitFailure(for: harness, output: output) }
             return output
+        } catch BoundedProcess.Failure.timeout {
+            throw HarnessError.timeout
+        } catch BoundedProcess.Failure.limit {
+            throw HarnessError.invalid
         } catch let error as HarnessError {
             throw error
         } catch is CancellationError {
@@ -103,54 +108,6 @@ public struct HarnessClient: Sendable {
                     "--safe-mode", "--restricted", "--tools", "", "--strict-mcp-config",
                     "--disallowedTools", "mcp__*", "--permission-mode", "dontAsk",
                     "--permission-prompts", "none", "--disable-slash-commands", "--no-session-persistence"]
-        }
-    }
-
-    /// Pump both pipes without blocking a cooperative executor, even when a CLI stalls or exits early.
-    private func run(_ process: Process, input: Data) async throws -> (output: Data, succeeded: Bool) {
-        let stdin = Pipe(), stdout = Pipe()
-        process.standardInput = stdin
-        process.standardOutput = stdout
-        process.standardError = FileHandle.nullDevice
-        let writer = stdin.fileHandleForWriting, reader = stdout.fileHandleForReading
-        let writeFD = writer.fileDescriptor, readFD = reader.fileDescriptor
-        guard fcntl(writeFD, F_SETNOSIGPIPE, 1) == 0, fcntl(writeFD, F_SETFL, O_NONBLOCK) == 0,
-              fcntl(readFD, F_SETFL, O_NONBLOCK) == 0 else { throw POSIXError(.EIO) }
-        try process.run()
-        defer {
-            if process.isRunning {
-                let pid = process.processIdentifier
-                kill(getpgid(pid) == pid ? -pid : pid, SIGKILL)
-            }
-        }
-
-        let deadline = ContinuousClock.now + timeout
-        var sent = 0, output = Data(), buffer = [UInt8](repeating: 0, count: 16384)
-        while true {
-            try Task.checkCancellation()
-            guard ContinuousClock.now < deadline else { throw HarnessError.timeout }
-            if sent < input.count {
-                let count = input.withUnsafeBytes {
-                    Darwin.write(writeFD, $0.baseAddress!.advanced(by: sent), input.count - sent)
-                }
-                if count > 0 {
-                    sent += count
-                    if sent == input.count { try writer.close() }
-                } else if count < 0 && errno != EAGAIN && errno != EINTR {
-                    throw POSIXError(.EIO)
-                }
-            }
-            let count = Darwin.read(readFD, &buffer, buffer.count)
-            if count > 0 {
-                guard output.count + count <= 128 * 1024 else { throw HarnessError.invalid }
-                output.append(contentsOf: buffer.prefix(count))
-            } else if count < 0 && errno != EAGAIN && errno != EINTR {
-                throw POSIXError(.EIO)
-            } else if count == 0 && !process.isRunning {
-                return (output, sent == input.count && process.terminationStatus == 0)
-            } else {
-                try await Task.sleep(for: .milliseconds(20))
-            }
         }
     }
 }

@@ -48,9 +48,11 @@ func eagleGeneratesOnDemandAndReusesItsComponents(treeAccess: Bool) async throws
     #!/bin/sh
     case "$(cat)" in *'"component":"\(expected)"'*) printf '%s' '\(data)' ;; *) exit 1 ;; esac
     """.utf8).write(to: binary)
-    try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: binary.path)
     let tree = ExampleTree(available: treeAccess)
-    let state = Workspace(defaults: defaults, runner: HarnessClient(timeout: .seconds(15)) { _ in binary }) { _ in
+    let runner = HarnessClient(timeout: .seconds(15), prefixArguments: [binary.path]) { _ in
+        URL(fileURLWithPath: "/bin/sh")
+    }
+    let state = Workspace(defaults: defaults, runner: runner) { _ in
         GitHubClient { try await tree.get($0) }
     }
     state.select(Demo.pulls[0])

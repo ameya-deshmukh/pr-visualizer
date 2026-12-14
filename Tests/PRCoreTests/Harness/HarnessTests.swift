@@ -40,8 +40,9 @@ func withFakeCLI<Result>(_ script: String, timeout: Duration = .seconds(5),
     let binary = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
     try Data(("#!/bin/sh\nset -eu\n" + script).utf8).write(to: binary)
     defer { try? FileManager.default.removeItem(at: binary) }
-    try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: binary.path)
-    return try await run(HarnessClient(timeout: timeout) { _ in binary })
+    return try await run(HarnessClient(timeout: timeout, prefixArguments: [binary.path]) { _ in
+        URL(fileURLWithPath: "/bin/sh")
+    })
 }
 
 func fakeCLI(_ script: String, timeout: Duration = .seconds(5), count: Int = 1,

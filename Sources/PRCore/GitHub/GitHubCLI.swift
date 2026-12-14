@@ -1,14 +1,18 @@
 import Foundation
 
 enum GitHubCLI {
-    static func command(_ path: String, put: [String: String]? = nil) throws -> Process {
-        let env = ProcessInfo.processInfo.environment
+    static func executable() throws -> URL {
         let search = ExecutableSearch.homebrew + [ExecutableSearch.localBin] + ExecutableSearch.path
         guard let executable = ExecutableSearch.find("gh", in: search) else {
             throw GitHubFailure("Install GitHub CLI and run gh auth login, or use a fine-grained token.")
         }
+        return executable
+    }
+
+    static func command(_ path: String, put: [String: String]? = nil) throws -> Process {
+        let env = ProcessInfo.processInfo.environment
         let process = Process()
-        process.executableURL = executable
+        process.executableURL = try executable()
         var args = ["api", "--hostname", "github.com", "--method", put == nil ? "GET" : "PUT", path]
         if let put {
             for (key, value) in put { args += ["--raw-field", "\(key)=\(value)"] }

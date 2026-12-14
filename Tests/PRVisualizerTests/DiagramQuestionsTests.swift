@@ -25,8 +25,9 @@ struct DiagramQuestionsTests {
             *) printf '%s' '{"is_error":false,"structured_output":{"answer":"Tab B receives the saved draft.","files":["src/editor/receive.ts"]}}' ;;
         esac
         """.utf8).write(to: binary)
-        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: binary.path)
-        let runner = HarnessClient(timeout: .seconds(10)) { $0 == .claude ? binary : nil }
+        let runner = HarnessClient(timeout: .seconds(10), prefixArguments: [binary.path]) {
+            $0 == .claude ? URL(fileURLWithPath: "/bin/sh") : nil
+        }
         let state = Workspace(defaults: defaults, runner: runner)
         state.refresh()
         state.harness = .claude

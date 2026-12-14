@@ -38,29 +38,25 @@ struct VisualizationPrompt {
         Do not invent behavior or claim checks ran.
 
         """.utf8)
-        try append(["title": String(decoding: pull.title.utf8.prefix(512), as: UTF8.self),
-                    "body": String(decoding: pull.body.utf8.prefix(4096), as: UTF8.self),
-                    "fileCount": files.count])
+        input += try Self.jsonLine(["title": pull.title.utf8Prefix(512),
+                                   "body": pull.body.utf8Prefix(4096),
+                                   "fileCount": files.count])
         for file in files {
             var row: [String: Any] = ["path": file.path, "status": file.status,
                                       "additions": file.additions, "deletions": file.deletions]
-            if let patch = file.patch {
-                row["patch"] = String(decoding: patch.utf8.prefix(12 * 1024), as: UTF8.self)
-            }
-            let previous = input.count
-            try append(row)
-            if input.count > 160 * 1024 {
-                input.removeSubrange(previous...)
-                break
-            }
+            row["patch"] = file.patch?.utf8Prefix(PatchLimits.perFile)
+            let line = try Self.jsonLine(row)
+            guard input.count + line.count <= 160 * 1024 else { break }
+            input += line
             paths.insert(file.path)
         }
         guard !paths.isEmpty else { throw HarnessError.noEvidence }
     }
 
-    private mutating func append(_ row: [String: Any]) throws {
-        input += try JSONSerialization.data(withJSONObject: row, options: .withoutEscapingSlashes)
-        input.append(10)
+    private static func jsonLine(_ row: [String: Any]) throws -> Data {
+        var line = try JSONSerialization.data(withJSONObject: row, options: .withoutEscapingSlashes)
+        line.append(10)
+        return line
     }
 
     func decode(_ output: Data, for harness: Harness) throws -> Visualization {

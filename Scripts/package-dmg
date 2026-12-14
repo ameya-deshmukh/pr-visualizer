@@ -1,12 +1,21 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-CONFIGURATION=release Scripts/build-app
+mkdir -p .build dist
 stage="$(mktemp -d "$PWD/.build/installer.XXXXXX")"
 trap 'rm -rf "$stage"' EXIT
-ditto "dist/PR Visualizer.app" "$stage/PR Visualizer.app"
+# Only files from the current build belong in the release.
+PRV_OUTPUT_DIR="$stage" CONFIGURATION=release Scripts/build-app
 ln -s /Applications "$stage/Applications"
 image="dist/PR-Visualizer-$(uname -m).dmg"
-hdiutil create -ov -quiet -format UDZO -volname "PR Visualizer" -srcfolder "$stage" "$image"
-hdiutil verify -quiet "$image"
+# A busy disk can interrupt image creation on a hosted macOS runner.
+for attempt in 1 2 3; do
+    if hdiutil create -ov -fs HFS+ -format UDZO -volname "PR Visualizer" -srcfolder "$stage" "$image"; then
+        break
+    fi
+    if [[ "$attempt" == 3 ]]; then exit 1; fi
+    sleep "$((attempt * 3))"
+done
+hdiutil verify "$image"
+(cd dist && shasum -a 256 "${image##*/}" > SHA256SUMS && shasum -a 256 -c SHA256SUMS)
 echo "$image"

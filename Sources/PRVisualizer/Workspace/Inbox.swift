@@ -90,7 +90,8 @@ struct Inbox: View {
                         Image(systemName: "person.crop.circle.fill").font(.title).foregroundStyle(.indigo)
                         VStack(alignment: .leading, spacing: 2) {
                             Text("@\(state.account)").fontWeight(.medium).lineLimit(1)
-                            Text("\(state.repositories.count) repositories").font(.caption).foregroundStyle(.secondary)
+                            Text(state.repositories.count == 1 ? "1 repository" : "\(state.repositories.count) repositories")
+                                .font(.caption).foregroundStyle(.secondary)
                         }
                         Spacer()
                         Image(systemName: "gearshape").foregroundStyle(.secondary)

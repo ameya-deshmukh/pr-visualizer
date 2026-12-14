@@ -72,6 +72,31 @@ struct GitHubClientTests {
         #expect(pulls.first?.body == "")
     }
 
+    @Test func multiRepoRefreshLimitsConcurrencyAndKeepsStableOrdering() async throws {
+        actor Transport {
+            var active = 0
+            var peak = 0
+
+            func get(_ path: String) async throws -> Data {
+                active += 1
+                peak = max(active, peak)
+                defer { active -= 1 }
+                try await Task.sleep(for: .milliseconds(path.contains("slow") ? 50 : 5))
+                if path.contains("denied") { throw GitHubFailure("No access") }
+                return Data("""
+                    [{"number":1,"title":"Example","user":null,"base":{"ref":"main"},
+                      "head":{"ref":"test","sha":"abc"},"updated_at":"2026-01-01T00:00:00Z"}]
+                    """.utf8)
+            }
+        }
+        let transport = Transport()
+        let client = GitHubClient { try await transport.get($0) }
+        let result = try await client.openPulls(in: ["org/slow", "org/slow-denied", "org/b", "org/denied", "org/c"])
+        #expect(await transport.peak <= 3)
+        #expect(result.pulls.map(\.repository) == ["org/slow", "org/b", "org/c"])
+        #expect(result.errors == ["org/slow-denied · No access", "org/denied · No access"])
+    }
+
     @Test func readsAllFilePagesAndBoundsPatchBytes() async throws {
         let client = GitHubClient { path in
             let base = "repos/team/app/pulls/1"

@@ -34,7 +34,17 @@ struct GitHubClientTests {
             }
         }
         #expect(try await client.login() == "octo")
-        #expect(try await client.repositories(page: 2) == ["team/app", "org/project"])
+        let page = try await client.repositories(page: 2)
+        #expect(page.names == ["team/app", "org/project"])
+        #expect(page.nextPage == nil)
+    }
+
+    @Test func fullPageAdvancesBeforePickerDeduplication() async throws {
+        let client = GitHubClient { _ in
+            try JSONSerialization.data(withJSONObject: Array(repeating: ["full_name": "team/app"], count: 100))
+        }
+        let page = try await client.repositories(page: 1)
+        #expect(page.nextPage == 2)
     }
 
     @Test func allOpenPullsIncludingDraftsAndDeletedUsers() async throws {

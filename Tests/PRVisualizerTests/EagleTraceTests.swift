@@ -31,6 +31,7 @@ import Testing
 
     @Test func lateJobNeverReachesTheLauncherAfterShutdown() throws {
         let trace = EagleTrace(EagleExample.story)
+        #expect(trace.comparisonPart == 4)
         #expect(trace.members(of: 6) == [3, 4, 5])
         let before = trace.visits(to: 5, after: false).map(\.hop.operation)
         let after = trace.visits(to: 5, after: true).map(\.hop.operation)
@@ -39,5 +40,13 @@ import Testing
         let stop = try #require(trace.points.first { $0.hop.kind == .stop })
         #expect(trace.adjacent(to: stop, by: 1)?.hop.part == 3)
         #expect(trace.adjacent(to: stop, by: -1)?.hop.operation == "admit request")
+    }
+
+    @Test func partQuestionsIncludeTheActualSequenceAndCiteOnlyItsFile() {
+        let story = EagleExample.story
+        let focus = story.focus("Browser backend", map: EagleExample.map, action: "reject", part: 4)
+        #expect(focus.context.contains("Browser backend.reject → SessionClosed"))
+        #expect(focus.context.contains("Chromium.start process → new browser"))
+        #expect(focus.files == [story.parts[4].file])
     }
 }

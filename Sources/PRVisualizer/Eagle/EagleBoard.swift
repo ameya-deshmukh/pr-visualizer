@@ -74,6 +74,7 @@ struct EagleBoard: View {
     let ink: SketchInk
     let progress: CGFloat
     var compact = false
+    var expandable = Set<Int>()
     let select: (Int) -> Void
 
     private static let colors: [SketchInk] = [
@@ -138,6 +139,12 @@ struct EagleBoard: View {
             .background(active ? ink.wash.opacity(0.9) : SketchInk.paper, in: shape)
             .overlay(shape.strokeBorder(active ? ink.accent : tone.accent.opacity(0.33),
                                         lineWidth: active ? 2.3 : 1.05))
+            .overlay(alignment: .topLeading) {
+                if expandable.contains(id) {
+                    Image(systemName: "plus.magnifyingglass").font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(SketchInk.after.accent).padding(5)
+                }
+            }
             .overlay(alignment: .topTrailing) {
                 if let visited {
                     Text("\(visited + 1)").font(.system(size: 11, weight: .bold, design: .rounded))
@@ -151,14 +158,15 @@ struct EagleBoard: View {
             .contentShape(shape)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(asset.name)
+        .accessibilityLabel(expandable.contains(id) ? "Zoom into \(asset.name)" : asset.name)
         .accessibilityAddTraits(active ? .isSelected : [])
-        .help("Inspect \(asset.name)")
+        .help(expandable.contains(id) ? "Zoom into \(asset.name)" : "Inspect \(asset.name)")
     }
 
     private func trace(_ layout: EagleLayout) -> some View {
         Canvas { context, _ in
             for (i, target) in trail.enumerated().dropFirst() {
+                guard trail[i - 1] != target else { continue }
                 let link = layout.route(from: trail[i - 1], to: target)
                 let active = i == trail.count - 1
                 context.stroke(link.path, with: .color(ink.accent.opacity(active ? 0.45 : 0.28)),

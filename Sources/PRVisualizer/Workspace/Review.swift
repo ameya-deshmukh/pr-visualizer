@@ -94,7 +94,7 @@ struct Review: View {
         } else if let visual {
             switch visual {
             case .eagle(let map, let story):
-                EagleWalkthrough(map: map, story: story, openFile: openFile) {
+                EagleWalkthrough(map: map, story: story, files: state.files, openFile: openFile) {
                     sketchHeading("Simulation · \(map.origin.label)",
                                   target: story.focus(story.title, map: map, action: "Overview"))
                 }.id(story)

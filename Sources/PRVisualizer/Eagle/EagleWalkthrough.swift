@@ -4,12 +4,26 @@ import SwiftUI
 struct EagleWalkthrough<Heading: View>: View {
     let map: RepositoryMap
     let story: EagleScenario
+    let files: [ChangedFile]
+    let trace: EagleTrace
     let openFile: ((String) -> Void)?
     @ViewBuilder var heading: () -> Heading
-    @State var player = EaglePlayback()
-    @State private var idleComponent: String?
+    @State var player: EaglePlayback
+    @State var zoom: EagleZoom
     @Environment(DiagramQuestions.self) private var questions
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    init(map: RepositoryMap, story: EagleScenario, files: [ChangedFile] = [], openFile: ((String) -> Void)?,
+         @ViewBuilder heading: @escaping () -> Heading, player: EaglePlayback = .init(), zoom: EagleZoom = .follow) {
+        self.map = map
+        self.story = story
+        self.files = files
+        self.openFile = openFile
+        self.heading = heading
+        self.trace = EagleTrace(story)
+        _player = State(initialValue: player)
+        _zoom = State(initialValue: zoom)
+    }
 
     private var after: Bool { player.index >= story.before.count }
     private var finished: Bool { player.finished(story) }
@@ -20,7 +34,7 @@ struct EagleWalkthrough<Heading: View>: View {
         GeometryReader { area in
             let compact = area.size.height < 600
             ScrollView {
-                VStack(alignment: .leading, spacing: compact ? 8 : 12) {
+                VStack(alignment: .leading, spacing: compact ? 6 : 9) {
                     HStack(spacing: 10) { heading() }
                     VStack(alignment: .leading, spacing: 4) {
                         Text(verbatim: story.title)
@@ -32,13 +46,8 @@ struct EagleWalkthrough<Heading: View>: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     transport
-                    EagleBoard(map: map, trail: player.trail(story), ink: ink,
-                               progress: reduceMotion || (!player.running && player.fraction == 0)
-                                   ? 1 : min(1, player.fraction * 4),
-                               compact: compact, select: inspect)
-                    if let idleComponent {
-                        Text("\(idleComponent) stays idle in both runs.").font(.callout)
-                    }
+                    EagleStage(map: map, story: story, trace: trace, files: files, openFile: openFile,
+                               compact: compact, player: $player, zoom: $zoom)
                     if finished { comparison } else { narration }
                     HStack(alignment: .firstTextBaseline, spacing: 9) {
                         Text("Edge case").font(.custom("CaveatRoman-Bold", size: 21)).fixedSize()
@@ -62,6 +71,9 @@ struct EagleWalkthrough<Heading: View>: View {
         .background(SketchInk.paper)
         .foregroundStyle(SketchInk.pencil)
         .environment(\.colorScheme, .light)
+        .onChange(of: finished) {
+            if finished, zoom == .follow, let part = trace.comparisonPart { zoom = .part(part) }
+        }
         .onChange(of: questions.selection) { if questions.selection != nil { player.pause() } }
         .task(id: player.running) {
             guard player.running else { return }
@@ -80,7 +92,7 @@ struct EagleWalkthrough<Heading: View>: View {
     private var transport: some View {
         HStack(spacing: 12) {
             Button {
-                idleComponent = nil
+                if zoom.partID != nil || finished { zoom = .follow }
                 player.toggle(in: story)
             } label: {
                 Label(finished ? "Replay" : player.running ? "Pause" : player.index == 0 ? "Play" : "Resume",
@@ -92,12 +104,13 @@ struct EagleWalkthrough<Heading: View>: View {
             }
             .buttonStyle(.plain).keyboardShortcut("p", modifiers: [.option, .command])
             .help("Play both runs, pause or replay (⌥⌘P)")
-            Button("Previous event", systemImage: "chevron.left") { seek(player.index - 1) }
-                .disabled(player.index == 0).keyboardShortcut(.leftArrow, modifiers: .option)
+            Button("Previous operation", systemImage: "chevron.left") { move(-1) }
+                .disabled(player.index == 0 && (trace.current(for: player)?.offset ?? 0) == 0)
+                .keyboardShortcut(.leftArrow, modifiers: .option)
                 .labelStyle(.iconOnly).buttonStyle(.plain)
             timeline("Before", start: 0, steps: story.before, color: .before)
             timeline("After", start: story.before.count, steps: story.after, color: .after)
-            Button("Next event", systemImage: "chevron.right") { seek(player.index + 1) }
+            Button("Next operation", systemImage: "chevron.right") { move(1) }
                 .disabled(finished).keyboardShortcut(.rightArrow, modifiers: .option)
                 .labelStyle(.iconOnly).buttonStyle(.plain)
             Button("Compare") { seek(story.before.count + story.after.count) }
@@ -166,6 +179,19 @@ struct EagleWalkthrough<Heading: View>: View {
                 Text(verbatim: step.detail).font(.custom("Figtree-Medium", size: 15))
                     .fixedSize(horizontal: false, vertical: true)
             }
+            if let point = trace.current(for: player) {
+                HStack(spacing: 6) {
+                    Text("\(point.offset + 1)/\(step.route.count)").monospacedDigit()
+                    Image(systemName: point.hop.kind.glyph)
+                    Text(verbatim: trace.parts[point.hop.part].name)
+                    Image(systemName: "chevron.right").font(.system(size: 9))
+                    Text(verbatim: point.hop.operation)
+                    Spacer(minLength: 0)
+                    Text(verbatim: point.hop.value).font(.system(size: 12, weight: .medium, design: .monospaced))
+                }
+                .lineLimit(1).minimumScaleFactor(0.8)
+                .font(.custom("Figtree-SemiBold", size: 13.5)).foregroundStyle(ink.accent)
+            }
         }
         .padding(.horizontal, 14).padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -194,31 +220,24 @@ struct EagleWalkthrough<Heading: View>: View {
     }
 
     private func seek(_ index: Int) {
-        idleComponent = nil
+        if zoom.partID != nil || index >= story.before.count + story.after.count { zoom = .follow }
         player.seek(index, in: story)
     }
 
-    private func inspect(_ node: Int) {
-        player.pause()
-        let sequence = story.before + story.after
-        let hits = sequence.indices.filter { sequence[$0].node == node }
-        if let index = hits.first(where: { $0 >= player.index }) ?? hits.first {
-            seek(index)
-        } else if openFile == nil {
-            idleComponent = map.components[node].name
-        }
-        if openFile != nil {
-            questions.select(story.focus(map.components[node].name, map: map,
-                                         action: hits.isEmpty ? "Not visited in this scenario" : step.action))
-        }
+    private func move(_ delta: Int) {
+        if zoom.partID != nil { zoom = .inside }
+        player.move(delta, in: story, trace: trace)
     }
 }
 
 extension EagleScenario {
-    func focus(_ text: String, map: RepositoryMap, action: String) -> DiagramSelection {
+    func focus(_ text: String, map: RepositoryMap, action: String, part: Int? = nil) -> DiagramSelection {
         let components = map.components
         func describe(_ steps: [Step]) -> String {
-            steps.map { "\(components[$0.node].name): \($0.action) (\($0.signal)). \($0.detail)" }
+            steps.map { step in
+                let route = step.route.map { "\(parts[$0.part].name).\($0.operation) → \($0.value)" }.joined(separator: ", ")
+                return "\(components[step.node].name): \(step.action) (\(step.signal)). \(step.detail) \(route)"
+            }
                 .joined(separator: " → ")
         }
         return DiagramSelection(text: text, context: """
@@ -228,6 +247,6 @@ extension EagleScenario {
         After: \(describe(after))
         Edge case: \(edgeCase)
         \(change)
-        """, files: files)
+        """, files: part.map { [parts[$0].file] } ?? files)
     }
 }

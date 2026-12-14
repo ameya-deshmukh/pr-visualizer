@@ -38,6 +38,21 @@ struct EagleTrace {
         points.filter { $0.hop.part == part && $0.after == after }
     }
 
+    /// Prefer the part that makes the changed decision, even if the run ends at a different caller.
+    var comparisonPart: Int? {
+        let changed = parts.indices.filter { part in
+            let old = visits(to: part, after: false).map(\.hop)
+            let new = visits(to: part, after: true).map(\.hop)
+            return !old.isEmpty && !new.isEmpty && old != new
+        }
+        for kind in [EagleScenario.Hop.Kind.stop, .check] {
+            if let part = changed.first(where: { id in
+                visits(to: id, after: true).contains { $0.hop.kind == kind }
+            }) { return part }
+        }
+        return changed.first
+    }
+
     func members(of node: Int) -> [Int] {
         parts.indices.filter { part in points.contains { $0.node == node && $0.hop.part == part } }
     }

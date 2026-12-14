@@ -59,9 +59,10 @@ struct VisualizationCanvas: View {
     }
 
     private var summary: some View {
-        Text(visualization.summary)
-            .lineSpacing(2).fixedSize(horizontal: false, vertical: true)
-            .textSelection(.enabled)
+        DiagramText(visualization.summary, font: .systemFont(ofSize: 13)) { [visualization] text in
+            DiagramSelection(text: text, context: visualization.summary, files: visualization.steps.flatMap(\.files))
+        }
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private var header: some View {
@@ -96,17 +97,20 @@ struct VisualizationCanvas: View {
     private func detail(_ step: VisualStep) -> some View {
         VStack(alignment: .leading, spacing: 9) {
             HStack(spacing: 10) {
-                Text(step.title)
-                    .font(.system(size: mode == .walkthrough ? 23 : 16, weight: .semibold, design: .rounded))
-                    .fixedSize(horizontal: false, vertical: true)
+                DiagramText(step.title, font: .systemFont(ofSize: mode == .walkthrough ? 23 : 16,
+                                                          weight: .semibold)) { [visualization] text in
+                    visualization.focus(step, text: text)
+                }
+                .fixedSize(horizontal: false, vertical: true)
                 priority(step)
                 Spacer(minLength: 0)
                 ExplainButton(target: visualization.focus(step))
             }
-            Text(step.detail)
-                .font(.system(size: mode == .walkthrough ? 15 : 13))
-                .lineSpacing(3).fixedSize(horizontal: false, vertical: true)
-                .textSelection(.enabled)
+            DiagramText(step.detail, font: .systemFont(ofSize: mode == .walkthrough ? 15 : 13),
+                        spacing: 3) { [visualization] text in
+                visualization.focus(step, text: text)
+            }
+            .fixedSize(horizontal: false, vertical: true)
             FileLinks(paths: step.files, openFile: openFile)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

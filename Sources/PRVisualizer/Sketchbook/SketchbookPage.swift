@@ -18,10 +18,12 @@ struct SketchbookPage<Heading: View>: View {
                         heading()
                         if !reduceMotion { playbackButton }
                     }
-                    Text(verbatim: story.question)
-                        .font(.custom("Figtree-Bold", size: min(39, max(27, width * 0.039))))
-                        .tracking(-0.9).fixedSize(horizontal: false, vertical: true)
-                        .textSelection(.enabled).accessibilityAddTraits(.isHeader)
+                    let size = min(39, max(27, width * 0.039))
+                    DiagramText(story.question, font: NSFont(name: "Figtree-Bold", size: size) ?? .boldSystemFont(ofSize: size),
+                                color: NSColor(SketchInk.pencil), spacing: 0, tracking: -0.9) { [story] text in
+                        story.focus(text, area: "Question")
+                    }
+                    .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
                     sheet(height: height)
                     HStack(alignment: .top, spacing: 17) {
                         Text("Example").font(.custom("CaveatRoman-Bold", size: 26))
@@ -30,7 +32,7 @@ struct SketchbookPage<Heading: View>: View {
                                 Capsule().fill(SketchInk.start.accent.opacity(0.7)).frame(height: 2)
                             }
                             .rotationEffect(.degrees(-3))
-                        prose(story.example, size: height < 80 ? 14 : 16).padding(.top, 5)
+                        prose(story.example, area: "Example", size: height < 80 ? 14 : 16).padding(.top, 5)
                     }
                     FileLinks(paths: story.files, openFile: openFile)
                         .foregroundStyle(SketchInk.after.accent).padding(.top, 4)
@@ -109,7 +111,7 @@ struct SketchbookPage<Heading: View>: View {
                     .rotationEffect(.degrees(-3))
                     .frame(width: height * 1.08, alignment: .leading)
                     .accessibilityAddTraits(.isHeader)
-                prose(row.explanation, size: min(18, max(14, height * 0.17)))
+                prose(row.explanation, area: name, size: min(18, max(14, height * 0.17)))
             }
             TimelineView(.animation(minimumInterval: 1 / 30, paused: !playback.running || reduceMotion)) { tick in
                 let time = reduceMotion ? SketchPlayback.duration : playback.elapsed(at: tick.date)
@@ -119,25 +121,12 @@ struct SketchbookPage<Heading: View>: View {
         .padding(.vertical, height * 0.13)
     }
 
-    /// Support inline code without interpreting links, images or any other markup.
-    private func prose(_ text: String, size: CGFloat) -> some View {
-        let parts = text.components(separatedBy: "`")
-        var result = AttributedString()
-        for (i, part) in parts.enumerated() {
-            var segment = AttributedString(part)
-            if !i.isMultiple(of: 2) {
-                if i < parts.count - 1 {
-                    segment.font = .system(size: size * 0.88, design: .monospaced)
-                    segment.backgroundColor = SketchInk.start.wash.opacity(0.36)
-                } else {
-                    result += AttributedString("`")
-                }
-            }
-            result += segment
+    private func prose(_ text: String, area: String, size: CGFloat) -> some View {
+        DiagramText(text, font: NSFont(name: "Figtree-Medium", size: size) ?? .systemFont(ofSize: size),
+                    color: NSColor(SketchInk.pencil.opacity(0.91)), inlineCode: true) { [story] phrase in
+            story.focus(phrase, area: area)
         }
-        return Text(result).font(.custom("Figtree-Medium", size: size))
-            .lineSpacing(2).foregroundStyle(SketchInk.pencil.opacity(0.91)).textSelection(.enabled)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

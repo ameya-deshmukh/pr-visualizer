@@ -44,11 +44,20 @@ Leave the first question blank for a short explanation, or ask something specifi
 
 Scroll through the conversation or use **Expand thread** for more room. **Escape** hides the thread and cancels any pending question. Use **Resume** or reselect the same highlight to return. Each highlight has a separate thread in memory. Switching PRs, styles or harnesses, regenerating the diagram or closing the app clears these threads.
 
+### Add screenshots to a Codex question
+
+1. Select **Codex** and open a diagram thread. Press **Control-Shift-Command-4** and drag to copy a region of the screen. Paste it into the question field with **Command-V**. You can also use the paperclip or drop local images on the conversation.
+2. Click a thumbnail to inspect the image. Attach up to four images. Add a question or leave it blank to ask how the new images relate to the selected change.
+3. Choose **Ask Codex**. The thumbnails above the field show which images will accompany your next question. Remove one with **×** to stop sending it. Earlier messages and answers remain in the thread. Right-click a thumbnail to copy it again.
+
+Images are available in Codex threads. Claude Code uses text only. The app accepts PNG, JPEG, HEIC, HEIF, TIFF, WebP, GIF and BMP. It uses the first frame, scales the longest edge to at most 2,560 pixels and encodes the result as PNG. Crop large screenshots to make small text easier to read.
+
 ### Access and data handling
 
 - The app uses read-only GitHub.com requests. The existing GitHub CLI keeps its original permissions. To enforce a narrower grant on GitHub, create a [fine-grained token](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens) for **Only select repositories** with **Pull requests** set to **Read-only** and default metadata access. Keep all other optional permissions off. The app stores the token in macOS Keychain. [GitHub lists the required permissions for these endpoints.](https://docs.github.com/en/rest/pulls/pulls)
 - Selecting a PR reads file changes from GitHub. **Visualize**, **Regenerate** and **Run sample** send the PR title, description, file names, counts and available patch excerpts to the selected CLI over standard input.
 - Highlighting stays local. **Ask** sends your selection, question, surrounding diagram text, PR title and description, plus file details and available patch excerpts for files cited by that part of the diagram. Follow-ups include the most recent complete exchanges from that thread that fit within 24 KiB. Older turns remain visible in the app. Apply your organization's code-sharing rules before using a model. Provider processing, retention and usage limits still apply.
+- Pasting and previewing stay local. **Ask Codex** includes the active images, which can contain sensitive information. Review the thumbnails before sending. The app writes normalized copies with generic filenames in a private temporary folder for the request and removes the folder when it ends. It keeps sent images in memory with their thread.
 - The app limits patch text to 12 KiB per file and 96 KiB per PR. GitHub can omit patches and returns at most 3,000 files. The whole prompt is capped at 160 KiB. Large changes may have incomplete coverage. Verify model explanations and priorities against the actual code.
 - The app requests a structured answer in a temporary directory with model action tools disabled. It validates referenced files and step dependencies before drawing native views. No generated scripts or HTML run in the app.
 
@@ -64,6 +73,7 @@ Sign into Codex with `codex login` or Claude Code with `claude auth login`. The 
 | ⌃ ⌘ S | Toggle the sidebar |
 | ⌘ D | Inspect changed files |
 | ⌥ ⌘ E | Open, resume or hide a diagram thread |
+| ⌘ V | Paste text or attach a screenshot in the Codex question field |
 | ⌘ Return | Send the question when a thread is open, otherwise generate the selected view |
 | ⌥ ← / → | Move between PRs on a sketch or between steps in other styles |
 | ⌥ ⌘ P | Pause, resume or replay the current sketch |

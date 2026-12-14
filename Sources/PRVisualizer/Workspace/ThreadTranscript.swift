@@ -15,12 +15,15 @@ struct ThreadTranscript: View {
                     ForEach(turns.indices, id: \.self) { index in
                         let turn = turns[index]
                         VStack(alignment: .leading, spacing: 10) {
-                            message(turn.question)
+                            let previous = index == 0 ? [] : turns[index - 1].images
+                            message(turn.question, images: turn.images == previous ? [] : turn.images)
                             reply(turn.response)
                         }
                         .id(index)
                     }
-                    if questions.asking { message(questions.prompt).id(turns.count) }
+                    if questions.asking {
+                        message(questions.prompt, images: questions.attachments.images).id(turns.count)
+                    }
                 }
                 .textSelection(.enabled).padding(.horizontal, 20).padding(.vertical, 12)
             }
@@ -34,15 +37,18 @@ struct ThreadTranscript: View {
         .background(Color(nsColor: .textBackgroundColor).opacity(0.55))
     }
 
-    private func message(_ question: String) -> some View {
-        Text(verbatim: question)
-            .font(.system(size: 14)).lineSpacing(2)
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, 12).padding(.vertical, 7)
-            .background(accent.opacity(0.13), in: .rect(cornerRadius: 12))
-            .padding(.leading, 42)
-            .frame(maxWidth: .infinity, alignment: .trailing)
-            .accessibilityLabel("You asked \(question)")
+    private func message(_ question: String, images: [ChatImage]) -> some View {
+        VStack(alignment: .trailing, spacing: 6) {
+            if !images.isEmpty { ChatImages(images: images) }
+            Text(verbatim: question)
+                .font(.system(size: 14)).lineSpacing(2)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 12).padding(.vertical, 7)
+                .background(accent.opacity(0.13), in: .rect(cornerRadius: 12))
+                .accessibilityLabel("You asked \(question)")
+        }
+        .padding(.leading, 42)
+        .frame(maxWidth: .infinity, alignment: .trailing)
     }
 
     private func reply(_ answer: Explanation) -> some View {

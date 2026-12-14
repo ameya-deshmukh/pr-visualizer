@@ -28,7 +28,7 @@ extension Demo {
         ]
     }
 
-    static func moreVisualization(for pull: PullRequest, mode: VisualMode) -> Visualization {
+    static func moreVisualization(for pull: PullRequest) -> Visualization {
         let shortcut = pull.number == 479
         let files = moreFiles(for: pull)
         let steps = [

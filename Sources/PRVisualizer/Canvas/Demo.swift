@@ -60,7 +60,7 @@ enum Demo {
     }
 
     static func visualization(for pull: PullRequest, mode: VisualMode) -> Visualization {
-        guard pull.number == 482 else { return moreVisualization(for: pull, mode: mode) }
+        guard pull.number == 482 else { return moreVisualization(for: pull) }
         let summary = switch mode {
         case .flow: "Saved drafts now reach other tabs. Tabs with unsaved edits keep their local text."
         case .impact: "Start with the merge guard. A tab with unsaved edits drops incoming updates."

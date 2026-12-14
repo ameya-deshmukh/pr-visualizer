@@ -11,13 +11,14 @@ struct VisualizationCanvas: View {
     private var steps: [VisualStep] { visualization.steps }
     private var order: [Int] {
         guard mode == .impact else { return Array(steps.indices) }
-        return [ReviewPriority.high, .medium, .low].flatMap { priority in
+        return ReviewPriority.allCases.reversed().flatMap { priority in
             steps.indices.filter { steps[$0].priority == priority }
         }
     }
 
     var body: some View {
         if !steps.isEmpty {
+            let order = order
             let selected = order.indices.contains(position) ? order[position] : order[0]
             GeometryReader { area in
                 VStack(spacing: 0) {
@@ -29,7 +30,7 @@ struct VisualizationCanvas: View {
                         if mode == .flow {
                             FlowDiagram(steps: steps, selected: selected) { position = $0 }
                         } else {
-                            impact(selected, compact: area.size.height < 480)
+                            impact(selected, order: order, compact: area.size.height < 480)
                         }
                         Divider()
                         ViewThatFits(in: .vertical) {
@@ -126,7 +127,7 @@ struct VisualizationCanvas: View {
         .fixedSize()
     }
 
-    private func impact(_ selected: Int, compact: Bool) -> some View {
+    private func impact(_ selected: Int, order: [Int], compact: Bool) -> some View {
         let largest = max(steps.map(\.files.count).max() ?? 1, 1)
         return ScrollViewReader { proxy in
             ScrollView {

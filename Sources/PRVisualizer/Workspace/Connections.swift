@@ -80,13 +80,9 @@ struct Connections: View {
         Task {
             defer { working = false }
             do {
-                let login: String
-                if method == .cli {
-                    login = try await GitHubClient(source: .cli).login()
-                } else {
-                    let credential = token
-                    login = try await GitHubClient.validateToken(credential)
-                    try await Task.detached { try GitHubClient.saveToken(credential) }.value
+                let login = switch method {
+                case .cli: try await state.client(.cli).login()
+                case .token: try await GitHubClient.connect(token: token)
                 }
                 token = ""
                 state.configure(method, login: login)
@@ -100,7 +96,7 @@ struct Connections: View {
             defer { working = false }
             do {
                 if state.source == .token {
-                    try await Task.detached { try GitHubClient.deleteToken() }.value
+                    try await GitHubClient.deleteToken()
                 }
                 error = nil
                 state.configure(nil)
@@ -116,24 +112,21 @@ private struct RepositoryPicker: View {
     @State private var chosen: Set<String> = []
     @State private var names: [String] = []
     @State private var search = ""
-    @State private var page = 1
-    @State private var more = true
+    @State private var nextPage: Int? = 1
     @State private var fetching = false
     @State private var error: String?
 
-    private var query: String { search.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var visible: [String] {
-        names.filter { query.isEmpty || $0.localizedCaseInsensitiveContains(query) }
-    }
-
     var body: some View {
+        let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
+        let normalized = query.lowercased()
+        let visible = query.isEmpty ? names : names.filter { $0.localizedCaseInsensitiveContains(query) }
         VStack(alignment: .leading, spacing: 12) {
             Text("Only the repositories you select here will load pull requests.").foregroundStyle(.secondary)
             HStack {
                 TextField("Search or enter owner/repository", text: $search)
                     .textFieldStyle(.roundedBorder)
                 if GitHubClient.isValidRepository(query),
-                   !names.contains(where: { $0.lowercased() == query.lowercased() }) {
+                   !names.contains(where: { $0.lowercased() == normalized }) {
                     Button("Add") {
                         names.insert(query, at: 0)
                         chosen.insert(query)
@@ -160,7 +153,7 @@ private struct RepositoryPicker: View {
                     }
                     if fetching {
                         ProgressView().controlSize(.small).frame(maxWidth: .infinity).padding()
-                    } else if more {
+                    } else if nextPage != nil {
                         Button(error == nil ? "Load more repositories" : "Retry") { Task { await load() } }
                             .buttonStyle(.link).padding(10)
                     }
@@ -190,20 +183,19 @@ private struct RepositoryPicker: View {
     }
 
     private func load() async {
-        guard !fetching else { return }
+        guard !fetching, let page = nextPage else { return }
         fetching = true
         defer { fetching = false }
         do {
-            let client = GitHubClient(source: source)
+            let client = state.client(source)
             if page == 1, try await client.login() != state.account {
                 error = "The GitHub account changed. Disconnect and reconnect to continue."
                 return
             }
             let list = try await client.repositories(page: page)
             var known = Set(names.map { $0.lowercased() })
-            names += list.filter { known.insert($0.lowercased()).inserted }
-            more = list.count == 100
-            page += 1
+            names += list.names.filter { known.insert($0.lowercased()).inserted }
+            nextPage = list.nextPage
             error = nil
         } catch { self.error = error.localizedDescription }
     }

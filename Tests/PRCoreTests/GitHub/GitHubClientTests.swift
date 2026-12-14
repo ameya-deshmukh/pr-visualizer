@@ -34,7 +34,17 @@ struct GitHubClientTests {
             }
         }
         #expect(try await client.login() == "octo")
-        #expect(try await client.repositories(page: 2) == ["team/app", "org/project"])
+        let page = try await client.repositories(page: 2)
+        #expect(page.names == ["team/app", "org/project"])
+        #expect(page.nextPage == nil)
+    }
+
+    @Test func fullPageAdvancesBeforePickerDeduplication() async throws {
+        let client = GitHubClient { _ in
+            try JSONSerialization.data(withJSONObject: Array(repeating: ["full_name": "team/app"], count: 100))
+        }
+        let page = try await client.repositories(page: 1)
+        #expect(page.nextPage == 2)
     }
 
     @Test func allOpenPullsIncludingDraftsAndDeletedUsers() async throws {
@@ -60,6 +70,31 @@ struct GitHubClientTests {
         #expect(pulls.first?.isDraft == true)
         #expect(pulls.first?.author == "ghost")
         #expect(pulls.first?.body == "")
+    }
+
+    @Test func multiRepoRefreshLimitsConcurrencyAndKeepsStableOrdering() async throws {
+        actor Transport {
+            var active = 0
+            var peak = 0
+
+            func get(_ path: String) async throws -> Data {
+                active += 1
+                peak = max(active, peak)
+                defer { active -= 1 }
+                try await Task.sleep(for: .milliseconds(path.contains("slow") ? 50 : 5))
+                if path.contains("denied") { throw GitHubFailure("No access") }
+                return Data("""
+                    [{"number":1,"title":"Example","user":null,"base":{"ref":"main"},
+                      "head":{"ref":"test","sha":"abc"},"updated_at":"2026-01-01T00:00:00Z"}]
+                    """.utf8)
+            }
+        }
+        let transport = Transport()
+        let client = GitHubClient { try await transport.get($0) }
+        let result = try await client.openPulls(in: ["org/slow", "org/slow-denied", "org/b", "org/denied", "org/c"])
+        #expect(await transport.peak <= 3)
+        #expect(result.pulls.map(\.repository) == ["org/slow", "org/b", "org/c"])
+        #expect(result.errors == ["org/slow-denied · No access", "org/denied · No access"])
     }
 
     @Test func readsAllFilePagesAndBoundsPatchBytes() async throws {

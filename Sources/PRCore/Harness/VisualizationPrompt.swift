@@ -74,9 +74,9 @@ struct VisualizationPrompt {
               let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               object.count == 2, let rows = object["steps"] as? [[String: Any]],
               rows.allSatisfy({ $0.count == 5 }), (1...7).contains(visual.steps.count),
-              valid(visual.summary, limit: 600) else { throw HarnessError.invalid }
+              visual.summary.isVisualText(limit: 600) else { throw HarnessError.invalid }
         for (index, step) in visual.steps.enumerated() {
-            guard valid(step.title, limit: 52), valid(step.detail, limit: 600),
+            guard step.title.isVisualText(limit: 52), step.detail.isVisualText(limit: 600),
                   (1...8).contains(step.files.count), Set(step.files).count == step.files.count,
                   paths.isSuperset(of: step.files), Set(step.dependsOn).count == step.dependsOn.count,
                   step.dependsOn.allSatisfy({ (0..<index).contains($0) }),
@@ -86,9 +86,11 @@ struct VisualizationPrompt {
         }
         return visual
     }
+}
 
-    private func valid(_ text: String, limit: Int) -> Bool {
-        !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
-        text.count <= limit && text.rangeOfCharacter(from: .controlCharacters) == nil
+extension String {
+    func isVisualText(limit: Int) -> Bool {
+        !trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+        count <= limit && rangeOfCharacter(from: .controlCharacters) == nil
     }
 }

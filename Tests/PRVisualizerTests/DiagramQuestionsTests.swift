@@ -19,7 +19,8 @@ struct DiagramQuestionsTests {
         printf '%s' '{"is_error":false,"structured_output":{"answer":"Tab B receives the saved draft.","files":["src/editor/receive.ts"]}}'
         """.utf8).write(to: binary)
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: binary.path)
-        let state = Workspace(defaults: defaults, runner: HarnessClient { $0 == .claude ? binary : nil })
+        let runner = HarnessClient(timeout: .seconds(10)) { $0 == .claude ? binary : nil }
+        let state = Workspace(defaults: defaults, runner: runner)
         state.refresh()
         state.harness = .claude
         let original = state.visual
@@ -28,7 +29,8 @@ struct DiagramQuestionsTests {
         #expect(!questions.asking && questions.answer == nil)
         questions.question = "Which tab gets the update?"
         questions.ask(in: state)
-        for _ in 0..<200 where questions.asking { try await Task.sleep(for: .milliseconds(10)) }
+        while questions.asking { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(questions.error == nil)
         #expect(questions.answer?.files == ["src/editor/receive.ts"])
         #expect(state.visual == original && state.generated == nil)
         questions.select(nil)

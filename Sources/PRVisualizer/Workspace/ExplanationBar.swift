@@ -14,7 +14,7 @@ struct ExplainButton: View {
         }
         .fixedSize()
         .keyboardShortcut("e", modifiers: [.command, .option])
-        .help(questions.selection == nil ? "Ask about this diagram or select a specific item (⌥⌘E)" : "Close explanation (Esc)")
+        .help(questions.selection == nil ? "Ask about this diagram, highlight text or select an item (⌥⌘E)" : "Close explanation (Esc)")
     }
 }
 

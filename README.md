@@ -5,7 +5,7 @@ Review open GitHub pull requests in a native SwiftUI app for macOS 14 and later.
 | Style | How to use it |
 | --- | --- |
 | Sketchbook | Follow the same input through the old and new behavior. Pause or replay the illustrations, read a worked example and open the cited patches. |
-| Eagle’s Eye | Play one scenario twice on the same repository map. Trace a handoff, pause on a decision and compare the outcomes. |
+| Eagle’s Eye | Play one scenario twice on the same repository map. Zoom from the system into the actors, operations and state changes behind each outcome. |
 | Change map | Follow dependencies from an entry point to downstream changes. Select a node to see its explanation and files. |
 | Impact | Start with the highest review priority. Each bar measures the number of files cited for that area. |
 | Walkthrough | Step through the review in reading order and inspect the suggested checks. |
@@ -35,10 +35,19 @@ Use `Scripts/package-dmg` to build and verify a disk image for the current archi
 
 1. Choose **Style → Eagle’s Eye → Map → Play sample run**. Watch what happens when a PDF job arrives after its browser session closes. This fictional example works offline, including when you’re signed in.
 2. Pick a real PR. **Map → Build repository map** reads default-branch filenames and infers up to four groups with three components each. The app draws the assets locally. You can also go straight to **Visualize** to build the map and request a scenario in one step.
-3. Press **Play** to follow the same starting event before and after the patch. The moving dot marks each handoff and the numbered badges show the latest visit to each component. Jump to a timeline segment or choose **Compare** for the two outcomes. Click a component to pause and ask a question. The scenario is a simulation based on the supplied diff. Check the linked patches to verify the explanation.
+3. Press **Play**. **Follow** opens the inside view as the example runs. A moving dot traces each handoff. The path above the diagram shows where this event fits in the system. Click any stop to return to it.
 4. **Regenerate** asks the selected harness for a new scenario using the same map. **Map → Rebuild repository map** refreshes the assets without a model call. If the map changes, choose **Visualize** again to generate a matching scenario.
 
 The app saves the ordered group names, component labels and icons in local preferences for each account and repository. Removing a repository or disconnecting clears its map. GitHub may return a partial tree for a large repository. When the tree is unavailable, the app labels the map **PR files only** and keeps it in memory for that selection.
+
+### Reading a component
+
+- **System** returns to the full map at the same point in time. The magnifying glass marks components that this scenario visits. Click one to see the parts involved. If an entire run happens inside one component, the path shows events within it.
+- **Inside a component**, each column shows a part and the latest value it handled. Click an operation to seek to it. Faded, dashed operations occur only in the other run. The view shows up to three interacting parts and four operations per part at once.
+- **Parts** lists the full set. Select a part or click its column heading to see what it owns and compare its complete Before and After histories. Longer histories scroll horizontally. Click any operation to return to that point. **Compare** highlights a changed decision when possible.
+- **View context** opens nearby lines from the actual patch when the cited symbol matches. The file link opens the full available patch. **Ask** opens a thread with the selected part, operation, scenario and its cited file.
+
+These inner views simulate one example from the selected PR’s patch excerpts. They can include inferred stages, and the model can miss details. The app never runs the PR. Only the top-level repository map persists. The deeper parts and paths are rebuilt with each scenario.
 
 ### Reading a sketch
 
@@ -86,7 +95,8 @@ Sign into Codex with `codex login` or Claude Code with `claude auth login`. The 
 | ⌥ ⌘ E | Open, resume or hide a diagram thread |
 | ⌘ V | Paste text or attach a screenshot in the Codex question field |
 | ⌘ Return | Send the question when a thread is open, otherwise generate the selected view |
-| ⌥ ← / → | Move between PRs in Sketchbook or between events in Eagle’s Eye and steps in other styles |
+| ⌘ 0 / ⌘ 1 | In Eagle’s Eye, show the system or zoom into the active component |
+| ⌥ ← / → | Move between PRs in Sketchbook, operations in Eagle’s Eye or steps in other styles |
 | ⌥ ⌘ P | Play, pause, resume or replay a sketch or Eagle’s Eye scenario |
 | Escape | Hide the thread, cancel generation or close a sheet |
 

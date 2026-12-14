@@ -45,7 +45,7 @@ struct EaglePreview: View {
                     Text("The repository tree was unavailable. This map only covers this PR. Check GitHub Contents access and rebuild from Map.").foregroundStyle(.orange)
                 }
             }
-            Text("The app builds a reusable map locally from default-branch filenames. Visualize includes the group and component names in your request. Rebuild the map from the Map menu when the system changes.")
+            Text("Visualize sends the map’s group and component names with this PR. During playback, zoom into a marked component or choose Parts to compare its operations. The map is built locally from default-branch filenames and stays in place until you rebuild it.")
                 .foregroundStyle(.secondary).lineSpacing(2)
         }
     }

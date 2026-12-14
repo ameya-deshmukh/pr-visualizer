@@ -16,6 +16,6 @@ for attempt in 1 2 3; do
     if [[ "$attempt" == 3 ]]; then exit 1; fi
     sleep "$((attempt * 3))"
 done
-hdiutil verify "$image"
-(cd dist && shasum -a 256 "${image##*/}" > SHA256SUMS && shasum -a 256 -c SHA256SUMS)
+(cd dist && shasum -a 256 "${image##*/}" > SHA256SUMS)
+Scripts/verify-dmg
 echo "$image"

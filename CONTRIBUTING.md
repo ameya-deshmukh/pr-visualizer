@@ -34,10 +34,12 @@ Keep network requests, disk access and subprocesses outside the main actor. Keep
 
 1. Keep the PR focused on one behavior. Explain the user problem and give a reproducible example. For a stacked change, link the parent PR.
 2. Add a failure case alongside the happy path. Use synthetic PRs, stub transports, local shell fixtures and disposable bare Git remotes. Keep the test suite offline.
-3. Run `swift build` and `Scripts/test`. For packaging changes, run `Scripts/package-dmg` and `Scripts/verify-dmg` on a Mac.
+3. Run `swift build` and `Scripts/test`. For packaging changes, run `Scripts/package-dmg` on a Mac. It runs `Scripts/verify-dmg` automatically.
 4. Check UI changes at 960 × 620 points in both appearances. Try keyboard navigation, Reduce Motion and long titles. Include a screenshot using the bundled samples if it helps explain the change.
 5. Review the staged diff and your Git author email. Exclude credentials, private PRs, provider transcripts, build products and local paths. Use GitHub’s [email privacy settings](https://github.com/settings/emails) if needed.
 
 Bug reports are most useful with the selected style, steps and the output of **Help → Setup and Diagnostics → Copy diagnostics**. Check the text before sharing. For security issues, use [private reporting](SECURITY.md).
 
 Contributions to project code use the [MIT license](LICENSE). The bundled fonts keep their [own licenses](THIRD_PARTY_NOTICES.md). Please follow the [code of conduct](CODE_OF_CONDUCT.md).
+
+Maintainers can follow the [release checklist](docs/releasing.md) to prepare, package and verify a new version.

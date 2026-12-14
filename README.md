@@ -59,4 +59,4 @@ Scripts/build-app
 open "dist/PR Visualizer.app"
 ```
 
-[Contribute](CONTRIBUTING.md) · [Report a bug](https://github.com/ameya-deshmukh/pr-visualizer/issues/new/choose) · [Security](SECURITY.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [MIT license](LICENSE) · [Font licenses](THIRD_PARTY_NOTICES.md)
+[Changelog](CHANGELOG.md) · [Contribute](CONTRIBUTING.md) · [Report a bug](https://github.com/ameya-deshmukh/pr-visualizer/issues/new/choose) · [Security](SECURITY.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [MIT license](LICENSE) · [Font licenses](THIRD_PARTY_NOTICES.md)

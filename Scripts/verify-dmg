@@ -1,0 +1,36 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+arch="$(uname -m)"
+image="PR-Visualizer-$arch.dmg"
+# Check exactly the expected file, even if the manifest came from a download.
+(cd dist && shasum -a 256 "$image" | cmp - SHA256SUMS)
+hdiutil verify "dist/$image"
+
+mkdir -p .build
+mount="$(mktemp -d "$PWD/.build/verify.XXXXXX")"
+mounted=false
+cleanup() {
+    if [[ "$mounted" == true ]]; then
+        hdiutil detach "$mount"
+    fi
+    if [[ -d "$mount" ]]; then rmdir "$mount"; fi
+}
+trap cleanup EXIT
+hdiutil attach -readonly -nobrowse -noautoopen -mountpoint "$mount" "dist/$image"
+mounted=true
+
+app="$mount/PR Visualizer.app"
+resources="$app/Contents/Resources"
+codesign --verify --strict --verbose=2 "$app"
+lipo "$app/Contents/MacOS/PRVisualizer" -verify_arch "$arch"
+cmp Resources/Info.plist "$app/Contents/Info.plist"
+cmp LICENSE "$resources/LICENSE"
+for file in Resources/Sketchbook/*; do
+    cmp "$file" "$resources/Sketchbook/${file##*/}"
+done
+test -s "$resources/AppIcon.icns"
+test "$(readlink "$mount/Applications")" = /Applications
+version="$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")"
+echo "Verified PR Visualizer $version ($arch) in $image"

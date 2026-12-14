@@ -47,8 +47,9 @@ public struct HarnessClient: Sendable {
             ":/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 
         do {
-            let output = try await run(process, input: prompt.input, harness: harness)
+            let (output, succeeded) = try await run(process, input: prompt.input)
             try Task.checkCancellation()
+            guard succeeded else { throw HarnessError.exitFailure(for: harness, output: output) }
             return try prompt.decode(output, for: harness)
         } catch let error as HarnessError {
             throw error
@@ -82,7 +83,7 @@ public struct HarnessClient: Sendable {
     }
 
     /// Pump both pipes without blocking a cooperative executor, even when a CLI stalls or exits early.
-    private func run(_ process: Process, input: Data, harness: Harness) async throws -> Data {
+    private func run(_ process: Process, input: Data) async throws -> (output: Data, succeeded: Bool) {
         let stdin = Pipe(), stdout = Pipe()
         process.standardInput = stdin
         process.standardOutput = stdout
@@ -122,10 +123,7 @@ public struct HarnessClient: Sendable {
             } else if count < 0 && errno != EAGAIN && errno != EINTR {
                 throw POSIXError(.EIO)
             } else if count == 0 && !process.isRunning {
-                guard sent == input.count, process.terminationStatus == 0 else {
-                    throw HarnessError.exitFailure(for: harness, output: output)
-                }
-                return output
+                return (output, sent == input.count && process.terminationStatus == 0)
             } else {
                 try await Task.sleep(for: .milliseconds(20))
             }

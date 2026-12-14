@@ -11,6 +11,7 @@ struct GitHubFailure: LocalizedError {
 
 /// Read-only GitHub.com endpoints. Repository discovery never triggers a pull or file fetch.
 public struct GitHubClient: Sendable {
+    private static let pageSize = 100
     private let get: @Sendable (String) async throws -> Data
 
     public init(source: GitHubSource) {
@@ -36,10 +37,10 @@ public struct GitHubClient: Sendable {
         return user.login
     }
 
-    public func repositories(page: Int) async throws -> [String] {
+    public func repositories(page: Int) async throws -> (names: [String], nextPage: Int?) {
         guard page > 0 else { throw GitHubFailure("Invalid page number.") }
-        let repos: [Repository] = try await decode("user/repos?sort=pushed&per_page=100&page=\(page)")
-        return repos.map(\.fullName)
+        let repos: [Repository] = try await decodePage("user/repos?sort=pushed", page)
+        return (repos.map(\.fullName), repos.count == Self.pageSize ? page + 1 : nil)
     }
 
     public func openPulls(in repository: String) async throws -> [PullRequest] {
@@ -58,21 +59,45 @@ public struct GitHubClient: Sendable {
         return pulls
     }
 
+    /// Keep paging serial within a repository. Limit concurrent gh processes and preserve
+    /// repository order for error messages and PRs with equal timestamps.
+    package func openPulls(in repositories: [String]) async throws -> (pulls: [PullRequest], errors: [String]) {
+        typealias Batch = (index: Int, pulls: [PullRequest], error: String?)
+        return try await withThrowingTaskGroup(of: Batch.self) { group in
+            var batches: [Batch] = []
+            for (index, repository) in repositories.enumerated() {
+                if index >= 3, let batch = try await group.next() { batches.append(batch) }
+                try Task.checkCancellation()
+                group.addTask {
+                    do { return (index, try await openPulls(in: repository), nil) }
+                    catch {
+                        try Task.checkCancellation()
+                        return (index, [], "\(repository) · \(error.localizedDescription)")
+                    }
+                }
+            }
+            for try await batch in group { batches.append(batch) }
+            batches.sort { $0.index < $1.index }
+            let pulls = batches.flatMap(\.pulls).sorted { $0.updatedAt > $1.updatedAt }
+            return (pulls, batches.compactMap(\.error))
+        }
+    }
+
     public func files(for pull: PullRequest) async throws -> [ChangedFile] {
         guard Self.isValidRepository(pull.repository), pull.number > 0 else {
             throw GitHubFailure("Invalid pull request.")
         }
         let endpoint = "repos/\(pull.repository)/pulls/\(pull.number)"
         var files: [ChangedFile] = []
-        var budget = 96 * 1024
+        var budget = PatchLimits.perPull
         // GitHub exposes at most 3,000 files. Reduce patch data before fetching the next page.
-        try await each("\(endpoint)/files", maxPages: 30) { (file: FileChange) in
+        try await each("\(endpoint)/files", maxPages: 3_000 / Self.pageSize) { (file: FileChange) in
             var patch = file.patch
-            let limit = min(budget, 12 * 1024)
+            let limit = min(budget, PatchLimits.perFile)
             if limit < 32 {
                 patch = nil
             } else if let text = patch, text.utf8.count > limit {
-                patch = String(decoding: text.utf8.prefix(limit - 32), as: UTF8.self) + "\n[patch truncated]"
+                patch = text.utf8Prefix(limit - 32) + "\n[patch truncated]"
             }
             budget -= patch?.utf8.count ?? 0
             files.append(ChangedFile(
@@ -91,12 +116,16 @@ public struct GitHubClient: Sendable {
     private func each<Item: Decodable>(
         _ path: String, maxPages: Int = .max, consume: (Item) -> Void
     ) async throws {
-        let separator = path.contains("?") ? "&" : "?"
         for page in 1...maxPages {
-            let rows: [Item] = try await decode("\(path)\(separator)per_page=100&page=\(page)")
+            let rows: [Item] = try await decodePage(path, page)
             rows.forEach(consume)
-            if rows.count < 100 { break }
+            if rows.count < Self.pageSize { break }
         }
+    }
+
+    private func decodePage<Item: Decodable>(_ path: String, _ page: Int) async throws -> [Item] {
+        let separator = path.contains("?") ? "&" : "?"
+        return try await decode("\(path)\(separator)per_page=\(Self.pageSize)&page=\(page)")
     }
 
     private func decode<Value: Decodable>(_ path: String) async throws -> Value {

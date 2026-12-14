@@ -7,14 +7,19 @@ struct Inbox: View {
     @State private var query = ""
     @FocusState private var searching: Bool
 
-    private var visible: [PullRequest] {
-        state.pulls.filter { pull in
-            query.isEmpty || [pull.title, pull.id, pull.author, pull.head]
-                .contains { $0.localizedCaseInsensitiveContains(query) }
-        }
+    private var emptyMessage: String {
+        if !query.isEmpty { return "No matching PRs" }
+        if state.refreshing { return "Refreshing…" }
+        return state.repositories.isEmpty ? "No repositories selected" : "No open pull requests"
     }
 
     var body: some View {
+        let visible = query.isEmpty ? state.pulls : state.pulls.filter { pull in
+            pull.title.localizedCaseInsensitiveContains(query) ||
+            pull.id.localizedCaseInsensitiveContains(query) ||
+            pull.author.localizedCaseInsensitiveContains(query) ||
+            pull.head.localizedCaseInsensitiveContains(query)
+        }
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
                 Text("Pull requests").font(.title2.weight(.semibold))
@@ -61,8 +66,7 @@ struct Inbox: View {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 5) {
                         if visible.isEmpty {
-                            Text(!query.isEmpty ? "No matching PRs" : state.refreshing ? "Refreshing…" :
-                                    state.repositories.isEmpty ? "No repositories selected" : "No open pull requests")
+                            Text(emptyMessage)
                                 .foregroundStyle(.secondary).padding(.horizontal, 8)
                         }
                         ForEach(visible) { pull in

@@ -15,7 +15,7 @@ extension VisualMode {
     var label: (title: String, systemImage: String, help: String) {
         switch self {
         case .sketchbook: ("Sketchbook", "book.pages", "See what changes with a before-and-after example.")
-        case .eagle: ("Eagle’s Eye", "bird", "Play one scenario before and after this PR on a shared system map.")
+        case .eagle: ("Eagle’s Eye", "bird", "Follow a request through the system and zoom into the parts that change.")
         case .flow: ("Change map", "point.3.connected.trianglepath.dotted", "Trace how the changes fit together.")
         case .impact: ("Impact", "chart.bar.xaxis", "See which areas need the closest review.")
         case .walkthrough: ("Walkthrough", "list.number", "Review this PR one step at a time.")

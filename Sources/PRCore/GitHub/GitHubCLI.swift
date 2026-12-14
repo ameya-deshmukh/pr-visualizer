@@ -1,17 +1,14 @@
 import Foundation
 
 enum GitHubCLI {
-    /// Finder launches with a minimal PATH. Use installed gh directly and leave credentials in gh.
     static func command(_ path: String) throws -> Process {
         let env = ProcessInfo.processInfo.environment
-        let home = FileManager.default.homeDirectoryForCurrentUser.path
-        let search = ["/opt/homebrew/bin", "/usr/local/bin", "\(home)/.local/bin"]
-            + (env["PATH"] ?? "").components(separatedBy: ":").filter { $0.hasPrefix("/") }
-        guard let executable = search.map({ "\($0)/gh" }).first(where: FileManager.default.isExecutableFile) else {
+        let search = ExecutableSearch.homebrew + [ExecutableSearch.localBin] + ExecutableSearch.path
+        guard let executable = ExecutableSearch.find("gh", in: search) else {
             throw GitHubFailure("Install GitHub CLI and run gh auth login, or use a fine-grained token.")
         }
         let process = Process()
-        process.executableURL = URL(fileURLWithPath: executable)
+        process.executableURL = executable
         process.arguments = ["api", "--hostname", "github.com", "--method", "GET", path]
         var environment = env.filter { ["HOME", "USER", "GH_CONFIG_DIR", "XDG_CONFIG_HOME"].contains($0.key) }
         environment["GH_PROMPT_DISABLED"] = "1"

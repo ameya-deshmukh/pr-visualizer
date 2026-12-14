@@ -14,21 +14,16 @@ public struct HarnessClient: Sendable {
         self.timeout = timeout
     }
 
-    public func isAvailable(_ harness: Harness) -> Bool {
+    public func isAvailable(_ harness: Harness) async -> Bool {
         executable(harness) != nil
     }
 
     private static func find(_ harness: Harness) -> URL? {
-        let home = FileManager.default.homeDirectoryForCurrentUser.path
-        var directories = (ProcessInfo.processInfo.environment["PATH"] ?? "")
-            .split(separator: ":").map(String.init).filter { $0.hasPrefix("/") }
-        directories += [
-            "\(home)/.local/bin", "/opt/homebrew/bin", "/usr/local/bin",
+        let search = ExecutableSearch.path + [ExecutableSearch.localBin] + ExecutableSearch.homebrew
+        return ExecutableSearch.find(harness.rawValue, in: search + [
             "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS",
             "/Applications/Codex.app/Contents/Resources"
-        ]
-        return directories.lazy.map { URL(fileURLWithPath: "\($0)/\(harness.rawValue)") }
-            .first { FileManager.default.isExecutableFile(atPath: $0.path) }
+        ])
     }
 
     public func generate(pull: PullRequest, files: [ChangedFile], mode: VisualMode,

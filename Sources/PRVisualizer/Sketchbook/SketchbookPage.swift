@@ -113,7 +113,7 @@ struct SketchbookPage<Heading: View>: View {
             }
             TimelineView(.animation(minimumInterval: 1 / 30, paused: !playback.running || reduceMotion)) { tick in
                 let time = reduceMotion ? SketchPlayback.duration : playback.elapsed(at: tick.date)
-                SketchTrack(start: story.start, lane: row, ink: ink, height: height, time: time - delay)
+                SketchTrack(story: story, area: name, lane: row, ink: ink, height: height, time: time - delay)
             }
         }
         .padding(.vertical, height * 0.13)

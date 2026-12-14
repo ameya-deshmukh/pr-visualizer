@@ -7,6 +7,7 @@ struct VisualizationCanvas: View {
     let openFile: (String) -> Void
     @State private var position = 0
     @State private var showingSummary = false
+    @Environment(DiagramQuestions.self) private var questions
 
     private var steps: [VisualStep] { visualization.steps }
     private var order: [Int] {
@@ -28,7 +29,8 @@ struct VisualizationCanvas: View {
                         walkthrough(selected)
                     } else {
                         if mode == .flow {
-                            FlowDiagram(steps: steps, selected: selected) { position = $0 }
+                            FlowDiagram(steps: steps, selected: selected, select: { position = $0 },
+                                        explain: explain)
                         } else {
                             impact(selected, order: order, compact: area.size.height < 480)
                         }
@@ -45,7 +47,15 @@ struct VisualizationCanvas: View {
             }
             .onChange(of: visualization) { position = 0 }
             .onChange(of: mode) { position = 0 }
+            .onChange(of: selected) {
+                if questions.selection != nil { questions.select(visualization.focus(steps[selected])) }
+            }
         }
+    }
+
+    private func explain(_ row: Int) {
+        position = row
+        questions.select(visualization.focus(steps[order[row]]))
     }
 
     private var summary: some View {
@@ -90,6 +100,8 @@ struct VisualizationCanvas: View {
                     .font(.system(size: mode == .walkthrough ? 23 : 16, weight: .semibold, design: .rounded))
                     .fixedSize(horizontal: false, vertical: true)
                 priority(step)
+                Spacer(minLength: 0)
+                ExplainButton(target: visualization.focus(step))
             }
             Text(step.detail)
                 .font(.system(size: mode == .walkthrough ? 15 : 13))
@@ -139,6 +151,7 @@ struct VisualizationCanvas: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .contextMenu { Button("Explain this change…") { explain(row) } }
                         .accessibilityAddTraits(row == position ? .isSelected : [])
                         .id(row)
                     }
@@ -175,6 +188,7 @@ struct VisualizationCanvas: View {
                             .frame(maxWidth: .infinity).contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .contextMenu { Button("Explain this step…") { explain(index) } }
                         .accessibilityLabel("Step \(index + 1), \(steps[index].title)")
                         .help(steps[index].title)
                         .accessibilityAddTraits(index == selected ? .isSelected : [])

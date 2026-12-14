@@ -11,6 +11,7 @@ struct GitHubFailure: LocalizedError {
 
 /// Read-only GitHub.com endpoints. Repository discovery never triggers a pull or file fetch.
 public struct GitHubClient: Sendable {
+    private static let pageSize = 100
     private let get: @Sendable (String) async throws -> Data
 
     public init(source: GitHubSource) {
@@ -36,10 +37,10 @@ public struct GitHubClient: Sendable {
         return user.login
     }
 
-    public func repositories(page: Int) async throws -> [String] {
+    public func repositories(page: Int) async throws -> (names: [String], nextPage: Int?) {
         guard page > 0 else { throw GitHubFailure("Invalid page number.") }
-        let repos: [Repository] = try await decode("user/repos?sort=pushed&per_page=100&page=\(page)")
-        return repos.map(\.fullName)
+        let repos: [Repository] = try await decodePage("user/repos?sort=pushed", page)
+        return (repos.map(\.fullName), repos.count == Self.pageSize ? page + 1 : nil)
     }
 
     public func openPulls(in repository: String) async throws -> [PullRequest] {
@@ -64,15 +65,15 @@ public struct GitHubClient: Sendable {
         }
         let endpoint = "repos/\(pull.repository)/pulls/\(pull.number)"
         var files: [ChangedFile] = []
-        var budget = 96 * 1024
+        var budget = PatchLimits.perPull
         // GitHub exposes at most 3,000 files. Reduce patch data before fetching the next page.
-        try await each("\(endpoint)/files", maxPages: 30) { (file: FileChange) in
+        try await each("\(endpoint)/files", maxPages: 3_000 / Self.pageSize) { (file: FileChange) in
             var patch = file.patch
-            let limit = min(budget, 12 * 1024)
+            let limit = min(budget, PatchLimits.perFile)
             if limit < 32 {
                 patch = nil
             } else if let text = patch, text.utf8.count > limit {
-                patch = String(decoding: text.utf8.prefix(limit - 32), as: UTF8.self) + "\n[patch truncated]"
+                patch = text.utf8Prefix(limit - 32) + "\n[patch truncated]"
             }
             budget -= patch?.utf8.count ?? 0
             files.append(ChangedFile(
@@ -91,12 +92,16 @@ public struct GitHubClient: Sendable {
     private func each<Item: Decodable>(
         _ path: String, maxPages: Int = .max, consume: (Item) -> Void
     ) async throws {
-        let separator = path.contains("?") ? "&" : "?"
         for page in 1...maxPages {
-            let rows: [Item] = try await decode("\(path)\(separator)per_page=100&page=\(page)")
+            let rows: [Item] = try await decodePage(path, page)
             rows.forEach(consume)
-            if rows.count < 100 { break }
+            if rows.count < Self.pageSize { break }
         }
+    }
+
+    private func decodePage<Item: Decodable>(_ path: String, _ page: Int) async throws -> [Item] {
+        let separator = path.contains("?") ? "&" : "?"
+        return try await decode("\(path)\(separator)per_page=\(Self.pageSize)&page=\(page)")
     }
 
     private func decode<Value: Decodable>(_ path: String) async throws -> Value {

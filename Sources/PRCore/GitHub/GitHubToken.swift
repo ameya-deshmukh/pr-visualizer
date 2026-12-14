@@ -3,11 +3,9 @@ import Security
 
 extension GitHubClient {
     /// Verify a candidate before replacing a working credential.
-    public static func validateToken(_ token: String) async throws -> String {
-        try await GitHubClient { try await GitHubToken.get($0, token: token) }.login()
-    }
-
-    public static func saveToken(_ token: String) throws {
+    public static func connect(token: String) async throws -> String {
+        let login = try await GitHubClient { try await GitHubToken.get($0, token: token) }.login()
+        try Task.checkCancellation()
         let data = Data(try GitHubToken.checked(token).utf8)
         let query = GitHubToken.query
         let value = [kSecValueData: data] as CFDictionary
@@ -18,9 +16,10 @@ extension GitHubClient {
             status = SecItemAdd(item as CFDictionary, nil)
         }
         guard status == errSecSuccess else { throw GitHubFailure("Couldn’t save the token in Keychain.") }
+        return login
     }
 
-    public static func deleteToken() throws {
+    public static func deleteToken() async throws {
         let status = SecItemDelete(GitHubToken.query as CFDictionary)
         guard status == errSecSuccess || status == errSecItemNotFound else {
             throw GitHubFailure("Couldn’t remove the token from Keychain.")
@@ -29,6 +28,15 @@ extension GitHubClient {
 }
 
 enum GitHubToken {
+    // Reuse connections across pages without sharing credentials, cookies or cached PR content.
+    private static let session: URLSession = {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.urlCache = nil
+        configuration.httpCookieStorage = nil
+        configuration.urlCredentialStorage = nil
+        return URLSession(configuration: configuration, delegate: NoRedirects(), delegateQueue: nil)
+    }()
+
     static var query: [CFString: Any] {
         [kSecClass: kSecClassGenericPassword, kSecAttrService: "pr-visualizer.github.com",
          kSecAttrAccount: "fine-grained-token"]
@@ -61,9 +69,7 @@ enum GitHubToken {
         request.setValue("Bearer \(try checked(token))", forHTTPHeaderField: "Authorization")
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         request.setValue("PR-Visualizer", forHTTPHeaderField: "User-Agent")
-        let session = URLSession(configuration: .ephemeral)
-        defer { session.finishTasksAndInvalidate() }
-        let (data, response) = try await session.data(for: request, delegate: NoRedirects())
+        let (data, response) = try await session.data(for: request)
         switch (response as? HTTPURLResponse)?.statusCode {
         case 200: return data
         case 401: throw GitHubFailure("GitHub rejected the token. Check its value and expiration.")

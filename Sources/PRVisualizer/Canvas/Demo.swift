@@ -62,6 +62,7 @@ enum Demo {
     static func visualization(for pull: PullRequest, mode: VisualMode) -> VisualResult {
         let summary: String
         switch mode {
+        case .eagle: return .eagle(eagleMap(for: pull), eagleStory(for: pull))
         case .sketchbook: return .sketchbook(sketchbook(for: pull))
         case .flow: summary = "Saved drafts now reach other tabs. Tabs with unsaved edits keep their local text."
         case .impact: summary = "Start with the merge guard. A tab with unsaved edits drops incoming updates."

@@ -35,14 +35,20 @@ struct EagleExample: View {
             ], files: ["session.swift"])
     }()
 
+    private static let playing: EaglePlayback = {
+        var player = EaglePlayback()
+        player.toggle(in: story)
+        return player
+    }()
+
     var body: some View {
-        EagleWalkthrough(map: Self.map, story: Self.story, openFile: nil) {
+        EagleWalkthrough(map: Self.map, story: Self.story, openFile: nil, heading: {
             Label("Sample run", systemImage: "play.rectangle").font(.headline)
                 .foregroundStyle(SketchInk.after.accent)
             Text("PDF preview").foregroundStyle(.secondary)
             Spacer()
             Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
-        }
+        }, player: Self.playing)
         .environment(questions)
         .frame(width: 836, height: 620)
     }

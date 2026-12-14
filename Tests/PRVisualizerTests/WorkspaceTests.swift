@@ -17,6 +17,9 @@ struct WorkspaceTests {
                 #expect(!state.generating && state.generated == nil)
                 let paths = Set(state.files.map(\.path))
                 switch state.visual {
+                case .eagle(let map, let story):
+                    #expect(mode == .eagle && map == state.repositoryMap)
+                    #expect(story.valid(on: map, paths: paths))
                 case .sketchbook(let story):
                     #expect(mode == .sketchbook)
                     #expect(paths.isSuperset(of: story.files))

@@ -25,7 +25,7 @@ import Testing
                 return Data(#"{"truncated":false,"tree":[{"type":"blob","path":"secret/worker.swift"}]}"#.utf8)
             }
             if path.contains("/files?") { return Data("[]".utf8) }
-            return Data(#"{"head":{"sha":"f5dc842"}}"#.utf8)
+            return Data(#"{"head":{"ref":"feat/draft-sync","sha":"f5dc842"}}"#.utf8)
         }
         defaults.set(GitHubSource.cli.rawValue, forKey: "connection")
         defaults.set("alice", forKey: "login")

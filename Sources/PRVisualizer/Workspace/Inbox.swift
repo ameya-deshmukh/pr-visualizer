@@ -25,8 +25,8 @@ struct Inbox: View {
         }
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
-                if state.mode == .sketchbook {
-                    Image(systemName: "book.closed.fill").font(.title2).foregroundStyle(accent)
+                if state.mode.illustrated {
+                    Image(systemName: state.mode == .eagle ? "bird.fill" : "book.closed.fill").font(.title2).foregroundStyle(accent)
                         .accessibilityHidden(true)
                 }
                 Text("Pull requests").font(.title2.weight(.semibold))

@@ -14,22 +14,24 @@ struct VisualizationPrompt {
     """
 
     let mode: VisualMode
-    var schema: String { mode == .sketchbook ? Sketchbook.schema : Self.stepSchema }
+    private let eagle: EaglePrompt?
+    var schema: String { eagle?.schema ?? (mode == .sketchbook ? Sketchbook.schema : Self.stepSchema) }
     private let evidence: HarnessInput
     var input: Data { evidence.data }
     var paths: Set<String> { evidence.paths }
 
-    init(pull: PullRequest, files: [ChangedFile], mode: VisualMode) throws {
+    init(pull: PullRequest, files: [ChangedFile], mode: VisualMode, map: RepositoryMap? = nil) throws {
         self.mode = mode
-        evidence = try HarnessInput(pull: pull, files: files,
-                                    instructions: "Produce a pull request visualization. \(Self.instructions(for: mode))")
-    }
-
-    private static func instructions(for mode: VisualMode) -> String {
         let direction: String
         switch mode {
+        case .eagle:
+            let assets = map ?? RepositoryMap.build(paths: files.map(\.path), origin: .changes)
+            let prompt = try EaglePrompt(map: assets, pull: pull, files: files)
+            eagle = prompt
+            evidence = prompt.evidence
+            return
         case .sketchbook:
-            return Sketchbook.instructions
+            direction = Sketchbook.instructions
         case .flow:
             direction = "Map how data or behavior moves through the change. Start with an entry point. Connect every later step to at least one earlier step."
         case .impact:
@@ -37,16 +39,20 @@ struct VisualizationPrompt {
         case .walkthrough:
             direction = "Plan a code review in reading order. Each step should explain the change and one concrete check to perform."
         }
-        return """
+        eagle = nil
+        let instructions = mode == .sketchbook ? direction : """
         \(direction) Write a one-sentence summary and 1 to 7 steps.
         Give each step a short title (under 30 characters), a detail of one or two sentences and a review
         priority of low, medium or high. Cite 1 to 8 exact changed paths per step in files. Use dependsOn
         for zero-based indices of earlier prerequisite steps only, or [] if none.
         """
+        evidence = try HarnessInput(pull: pull, files: files,
+                                    instructions: "Produce a pull request visualization. \(instructions)")
     }
 
     func decode(_ output: Data, for harness: Harness) throws -> VisualResult {
         let data = try harness.structuredOutput(output)
+        if let eagle { return .eagle(eagle.map, try eagle.decode(data)) }
         if mode == .sketchbook { return .sketchbook(try Sketchbook.decode(data, paths: paths)) }
         guard let visual = try? JSONDecoder().decode(Visualization.self, from: data),
               let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],

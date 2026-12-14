@@ -168,11 +168,13 @@ final class Workspace {
     }
 
     private func loadMap(for pull: PullRequest, using source: GitHubSource) async throws {
+        try Task.checkCancellation()
         buildingMap = true
         defer { if !Task.isCancelled { buildingMap = false } }
         let map = try await client(source).repositoryMap(for: pull.repository)
         try Task.checkCancellation()
         guard pull == selected else { throw CancellationError() }
+        if map != repositoryMap { responses[.eagle] = nil }
         maps.save(map, for: pull.repository, account: account)
         repositoryMap = map
     }
@@ -185,8 +187,20 @@ final class Workspace {
         generationTask = Task { [mode, harness, files] in
             defer { if !Task.isCancelled { generationTask = nil } }
             do {
-                let output = try await runner.generate(pull: pull, files: files, mode: mode, harness: harness)
+                if mode == .eagle, repositoryMap == nil, let source {
+                    do {
+                        try await loadMap(for: pull, using: source)
+                    } catch {
+                        try Task.checkCancellation()
+                        // A token with only Pull requests read access cannot read the tree.
+                        // Keep this reduced map local to the current selection.
+                        repositoryMap = .build(paths: files.map(\.path), origin: .changes)
+                    }
+                }
+                let output = try await runner.generate(pull: pull, files: files, mode: mode,
+                                                       harness: harness, map: repositoryMap)
                 try Task.checkCancellation()
+                guard pull == selected else { return }
                 responses[mode, default: [:]][harness] = output
             } catch {
                 if !Task.isCancelled { generationError = error.localizedDescription }

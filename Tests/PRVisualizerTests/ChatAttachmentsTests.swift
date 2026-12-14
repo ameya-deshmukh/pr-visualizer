@@ -68,9 +68,10 @@ struct ChatAttachmentsTests {
         esac
         printf '%s' '{"answer":"Sample response.","files":[]}'
         """.utf8).write(to: binary)
-        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: binary.path)
-        let state = Workspace(defaults: UserDefaults(suiteName: UUID().uuidString)!,
-                              runner: HarnessClient(timeout: .seconds(10)) { _ in binary })
+        let runner = HarnessClient(timeout: .seconds(10), prefixArguments: [binary.path]) { _ in
+            URL(fileURLWithPath: "/bin/sh")
+        }
+        let state = Workspace(defaults: UserDefaults(suiteName: UUID().uuidString)!, runner: runner)
         state.refresh()
         let questions = state.questions
         let draft = questions.attachments

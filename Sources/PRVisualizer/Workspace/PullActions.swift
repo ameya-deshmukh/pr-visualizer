@@ -48,29 +48,35 @@ struct PullActionButton: View {
 
     var body: some View {
         if state.checkingStatus {
-            HStack(spacing: 7) {
-                ProgressView().controlSize(.small)
-                Text("Checking…").foregroundStyle(.secondary)
-            }.fixedSize()
+            pill("Checking…", icon: nil, tint: .secondary)
         } else if let target = state.mergeTarget {
             Button { request = ActionRequest(target: target) } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: target.action.icon)
-                    Text(target.action.title)
-                }
-                .font(.body.weight(.semibold)).fixedSize()
-                .foregroundStyle(tint(target)).padding(.horizontal, 10).frame(height: 28)
-                .background(tint(target).opacity(0.12), in: Capsule())
-                .contentShape(Capsule())
+                pill(target.action.title, icon: target.action.icon, tint: tint(target))
             }
             .buttonStyle(.plain)
             .help("Review \(target.pull.repository) #\(target.pull.number) · \(target.action.title)")
             .disabled(!state.canAct(on: target))
         } else {
             Button { state.refresh() } label: {
-                Label("Refresh status", systemImage: "arrow.clockwise").labelStyle(.titleAndIcon)
-            }.disabled(state.refreshing || state.applying)
+                pill("Refresh status", icon: "arrow.clockwise", tint: .primary)
+            }
+            .buttonStyle(.plain)
+            .disabled(state.refreshing || state.applying)
         }
+    }
+
+    private func pill(_ title: String, icon: String?, tint: Color) -> some View {
+        HStack(spacing: 6) {
+            if let icon { Image(systemName: icon) }
+            else { ProgressView().controlSize(.small) }
+            Text(title)
+        }
+        .font(.body.weight(.semibold)).fixedSize()
+        .foregroundStyle(tint).padding(.horizontal, 10)
+        // Keep the adjacent paging controls stationary while status changes.
+        .frame(minWidth: 154, minHeight: 28)
+        .background(tint.opacity(0.12), in: Capsule())
+        .contentShape(Capsule())
     }
 
     @Environment(\.colorScheme) private var scheme

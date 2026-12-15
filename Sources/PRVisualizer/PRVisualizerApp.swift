@@ -41,10 +41,10 @@ struct PRVisualizerApp: App {
                     HStack {
                         Label(notice, systemImage: "checkmark.circle.fill").lineLimit(2)
                         Spacer()
-                        Button("Dismiss", systemImage: "xmark") { state.actionNotice = nil }
-                            .labelStyle(.iconOnly).buttonStyle(.plain)
+                        IconButton(title: "Dismiss", systemImage: "xmark") { state.actionNotice = nil }
+                            .help("Dismiss")
                     }
-                    .font(.callout.weight(.medium)).padding(.vertical, 9).padding(.horizontal, 18)
+                    .font(.callout.weight(.medium)).padding(.vertical, 4).padding(.leading, 18).padding(.trailing, 10)
                     .background(.green.opacity(0.12))
                     .task(id: notice) {
                         try? await Task.sleep(for: .seconds(7))
@@ -68,15 +68,15 @@ struct PRVisualizerApp: App {
                         layout
                     }.help("Sidebar position")
                 }
-                ToolbarItem(placement: .primaryAction) {
-                    if !state.isSample, state.selected != nil {
-                        QueueNavigation(state: state)
+                if !state.isSample, state.selected != nil {
+                    ToolbarItem(placement: .primaryAction) {
+                        QueueControls(state: state, request: $action)
                     }
-                }
-                ToolbarItem(placement: .primaryAction) {
-                    if !state.isSample, state.selected != nil {
-                        PullActionButton(state: state, request: $action)
+                    #if compiler(>=6.2)
+                    if #available(macOS 26, *) {
+                        ToolbarSpacer(.fixed, placement: .primaryAction)
                     }
+                    #endif
                 }
                 ToolbarItem(placement: .primaryAction) {
                     Button("Setup and examples", systemImage: "questionmark.circle") { guide = .setup }
@@ -129,7 +129,7 @@ struct PRVisualizerApp: App {
 
     private var sidebar: some View {
         Inbox(state: state) { managing = true }
-            .padding(.top, 18).frame(width: 275).background(.regularMaterial)
+            .padding(.top, 14).frame(width: 275).background(.regularMaterial)
     }
 
     private var layout: some View {

@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 @testable import PRCore
 @testable import PRVisualizer
@@ -56,6 +57,44 @@ struct QueueTests {
             try await Task.sleep(for: .milliseconds(10))
         }
         try #require(!state.refreshing && !state.checkingStatus)
+    }
+
+    private func size(of view: some View) -> CGSize {
+        var result = CGSize.zero
+        ImageRenderer(content: view).render { size, _ in result = size }
+        return result
+    }
+
+    @Test func pagerReservesSpaceForTheLargestIndex() {
+        for count in [22, 100] {
+            let sizes = [0, 8, 9, count - 1].map { index in
+                size(of: ReviewPager(index: index, count: count, item: .pullRequest) { _ in })
+            }
+            #expect(sizes.allSatisfy { $0 == sizes[0] && $0.height >= 28 })
+            #expect(sizes[0].width >= size(of: PageCount(index: 0, count: count)).width + 56)
+        }
+    }
+
+    @Test func toolbarProtectsBothEdgesAndStaysStillDuringStatusChecks() async throws {
+        let state = try await connected(QueueFixture(reject: false))
+        let controls = QueueControls(state: state, request: .constant(nil))
+        let action = size(of: PullActionButton(state: state, request: .constant(nil)))
+        let pager = size(of: QueueNavigation(state: state))
+        let queue = size(of: controls)
+        #expect(queue.height == action.height && queue.height == pager.height)
+        #expect(queue.width >= pager.width + action.width + 12)
+
+        state.moveSelection(by: 2)
+        #expect(state.checkingStatus)
+        #expect(size(of: controls) == queue)
+        try await wait(state)
+        #expect(state.mergeTarget?.state == .behind)
+        #expect(size(of: controls) == queue)
+
+        state.filter = "Other"
+        state.select(state.visiblePulls.first)
+        try await wait(state)
+        #expect(size(of: controls).width == action.width + 8)
     }
 
     @Test func mergeAdvancesWithinFilterAndIgnoresDoubleSubmit() async throws {

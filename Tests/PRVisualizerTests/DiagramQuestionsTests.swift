@@ -71,6 +71,66 @@ struct DiagramQuestionsTests {
         #expect(questions.turns.isEmpty)
     }
 
+    @Test func pictureIsScopedToTheChatAndNeverReplacesTheReviewOrDraft() async throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let stub = """
+        input=$(cat)
+        case "$input" in
+          *"Draw one explanatory diagram"*)
+            case "$input" in *"UNSENT"*|*"unrelated"*|*"patch marker"*) exit 1 ;; esac
+            case "$input" in *"break refresh"*) printf '{}'; exit ;; esac
+            case "$input" in *"second question"*) replies=2 ;; *) replies=1 ;; esac
+            printf '%s' '{"title":"Tabs","takeaway":"Local edits survive.","nodes":[
+            {"kind":"subject","parent":0,"relation":"Start","title":"Save","detail":"Send Tuesday.","replies":[1]},
+            {"kind":"outcome","parent":1,"relation":"Dirty","title":"Keep edits","detail":"Skip apply.","replies":['"$replies"']}]}';;
+          *) printf '%s' '{"answer":"The edit stays local.","files":[]}' ;;
+        esac
+        """
+        let state = Workspace(defaults: defaults, runner: HarnessClient(timeout: .seconds(4), prefixArguments: ["-c", stub]) {
+            $0 == .codex ? URL(fileURLWithPath: "/bin/sh") : nil
+        })
+        state.refresh()
+        let original = state.visual
+        let chat = state.questions
+        func wait() async throws {
+            while chat.asking || chat.drawing { try await Task.sleep(for: .milliseconds(10)) }
+        }
+        chat.select(DiagramSelection(text: "Tabs", context: "unrelated", files: target.files))
+        chat.visualizeChat(in: state)
+        #expect(!chat.drawing)
+        chat.ask(in: state)
+        chat.visualizeChat(in: state)
+        #expect(!chat.drawing)
+        try await wait()
+        chat.question = "UNSENT"
+        chat.visualizeChat(in: state)
+        try await wait()
+        #expect(chat.picture?.replyCount == 1 && chat.question == "UNSENT")
+        #expect(chat.turns.count == 1 && original == state.visual && state.generated == nil)
+        chat.question = "second question"
+        chat.ask(in: state)
+        try await wait()
+        #expect(chat.turns.count == 2 && chat.picture?.replyCount == 1)
+        chat.visualizeChat(in: state)
+        try await wait()
+        #expect(chat.picture?.replyCount == 2)
+        chat.question = "break refresh"
+        chat.ask(in: state)
+        try await wait()
+        chat.visualizeChat(in: state)
+        try await wait()
+        #expect(chat.picture?.replyCount == 2 && chat.pictureError != nil && chat.error == nil)
+        chat.visualizeChat(in: state)
+        chat.select(target)
+        #expect(!chat.drawing && chat.picture == nil && chat.pictureError == nil)
+        chat.select(chat.recent)
+        #expect(chat.picture?.replyCount == 2)
+        state.harness = .claude
+        #expect(chat.picture == nil && chat.recent == nil)
+    }
+
     @Test func navigationCancelsPendingAnswers() async {
         let suite = UUID().uuidString
         let defaults = UserDefaults(suiteName: suite)!

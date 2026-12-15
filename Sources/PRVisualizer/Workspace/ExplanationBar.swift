@@ -123,12 +123,18 @@ struct ExplanationBar: View {
                 .help(clear ? "Remove the suggested question" : "Draft a question you can edit before sending")
             }
             if started {
+                if !questions.turns.isEmpty {
+                    VisualizeChatButton(workspace: workspace, accent: accent)
+                        .padding(.trailing, 6)
+                }
                 if questions.turns.count > 1 {
                     Text("\(questions.turns.count) replies").font(.callout).fixedSize().padding(.trailing, 6)
                 }
                 IconButton(title: "What gets sent", systemImage: "info.circle") { showingInfo.toggle() }
                     .help("What gets sent")
-                    .popover(isPresented: $showingInfo) { Text(disclosure).frame(width: 290).padding() }
+                    .popover(isPresented: $showingInfo) {
+                        Text(disclosure + "\n\n" + workspace.chatDisclosure).frame(width: 290).padding()
+                    }
                 IconButton(title: expanded ? "Show diagram" : "Expand thread",
                            systemImage: expanded ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right") {
                     expanded.toggle()

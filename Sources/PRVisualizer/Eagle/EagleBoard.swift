@@ -75,6 +75,7 @@ struct EagleBoard: View {
     let progress: CGFloat
     var compact = false
     var expandable = Set<Int>()
+    var inspected: Int?
     let select: (Int) -> Void
     @Environment(\.eagleInquiry) private var inquiry
 
@@ -121,7 +122,7 @@ struct EagleBoard: View {
     }
 
     private func component(_ asset: RepositoryMap.Component, id: Int, tone: SketchInk, box: CGRect) -> some View {
-        let active = trail.last == id
+        let active = inspected == id || trail.last == id
         let visited = trail.lastIndex(of: id)
         let shape = RoundedRectangle(cornerRadius: 9)
         let longLabel = CGFloat(asset.name.count) * 7 > box.width * 1.45

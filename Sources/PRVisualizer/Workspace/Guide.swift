@@ -145,6 +145,7 @@ private struct ShortcutsView: View {
             row("Visualize or send a question", "⌘ Return")
             row("Open or resume a diagram thread", "⌥ ⌘ E")
             row("Play or pause an illustrated review", "⌥ ⌘ P")
+            row("Point & ask in Eagle’s Eye", "⌥ ⌘ K")
             row("Eagle’s Eye overview or detail", "⌘ 0    ⌘ 1")
             row("Previous or next step", "⌥ ←    ⌥ →")
         }.padding(24)

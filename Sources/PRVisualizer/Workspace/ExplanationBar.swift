@@ -64,6 +64,8 @@ struct ExplanationBar: View {
             header.padding(.leading, 20).padding(.trailing, 12).padding(.vertical, 4)
             if started {
                 ThreadTranscript(harness: workspace.harness, accent: accent, openFile: openFile)
+            } else if let focus = questions.eagleFocus {
+                comparison(focus).padding(.horizontal, 20).padding(.bottom, 8)
             }
             if let error = attachments.error ?? questions.error {
                 HStack {
@@ -107,6 +109,19 @@ struct ExplanationBar: View {
                 .labelStyle(.titleAndIcon).font(.headline).foregroundStyle(accent)
                 .lineLimit(1).truncationMode(.middle).help(selection.text)
             Spacer(minLength: 8)
+            if workspace.mode == .eagle, !questions.asking,
+               questions.question.isEmpty || questions.question == questions.deepDive {
+                let clear = !questions.question.isEmpty
+                Button(action: questions.toggleDeepDive) {
+                    Label(clear ? "Clear suggestion" : "Go deeper", systemImage: clear ? "arrow.uturn.backward" : "sparkles")
+                        .font(.callout.weight(.semibold)).foregroundStyle(accent)
+                        .padding(.horizontal, 10).frame(height: 27)
+                        .background(accent.opacity(0.1), in: Capsule())
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain).fixedSize().padding(.trailing, 5)
+                .help(clear ? "Remove the suggested question" : "Draft a question you can edit before sending")
+            }
             if started {
                 if questions.turns.count > 1 {
                     Text("\(questions.turns.count) replies").font(.callout).fixedSize().padding(.trailing, 6)
@@ -124,6 +139,30 @@ struct ExplanationBar: View {
                 .keyboardShortcut(.cancelAction).help("Hide thread (Esc)")
         }
         .foregroundStyle(.secondary)
+    }
+
+    @ViewBuilder private func comparison(_ focus: EagleFocus) -> some View {
+        if focus.isIdle {
+            Label("Neither run visits this component. Scenario files provide background only.", systemImage: "info.circle")
+                .font(.callout).foregroundStyle(.secondary)
+        } else {
+            HStack(spacing: 9) {
+                summary("Before", focus.before, scheme == .dark ? .orange : SketchInk.before.accent)
+                Image(systemName: "arrow.right").foregroundStyle(.secondary)
+                summary("After", focus.after, accent)
+            }
+            .font(.callout)
+        }
+    }
+
+    private func summary(_ run: String, _ value: String, _ color: Color) -> some View {
+        HStack(spacing: 6) {
+            Text(run).fontWeight(.semibold).foregroundStyle(color).fixedSize()
+            Text(verbatim: value).lineLimit(1).truncationMode(.middle)
+        }
+        .padding(.horizontal, 9).frame(height: 23)
+        .background(color.opacity(0.09), in: .rect(cornerRadius: 6))
+        .help("\(run) · \(value)").accessibilityElement(children: .combine)
     }
 
     private var composer: some View {

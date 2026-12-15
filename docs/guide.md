@@ -67,9 +67,21 @@ The app saves the ordered group names, component labels and icons in local prefe
 - **System** returns to the full map at the same point in time. The magnifying glass marks components that this scenario visits. Click one to see the parts involved. If an entire run happens inside one component, the path shows events within it.
 - **Inside a component**, each column shows a part and the latest value it handled. Click an operation to seek to it. Faded, dashed operations occur only in the other run. The view shows up to three interacting parts and four operations per part at once.
 - **Parts** lists the full set. Select a part or click its column heading to see what it owns and compare its complete Before and After histories. Longer histories scroll horizontally. Click any operation to return to that point. **Compare** highlights a changed decision when possible.
-- **View context** opens nearby lines from the actual patch when the cited symbol matches. The file link opens the full available patch. **Ask** opens a thread with the selected part, operation, scenario and its cited file.
+- **View context** opens nearby lines from the actual patch when the cited symbol matches. The file link opens the full available patch.
 
 These inner views simulate one example from the selected PR’s patch excerpts. They can include inferred stages, and the model can miss details. The app never runs the PR. Only the top-level repository map persists. The deeper parts and paths are rebuilt with each scenario.
+
+### Asking about a specific component
+
+Before generating a scenario, you can click a component on the repository map and choose **Ask with patch…**. Select a changed file to use as context. The map is based on filenames, so this choice alone does not establish that the component owns the change.
+
+With a scenario open, the diagram supplies the relevant patches. Try it on a sample PR.
+
+1. In **Help → Explore Sample PRs**, open **Keep drafts in sync across tabs** in Eagle’s Eye. Leave playback on **Tab A**.
+2. Click **Point & ask** (⌥⌘K), then **Revision guard**. The blue outline marks your selection while the playhead stays on Tab A. Before skips this component. After checks for conflicts.
+3. Click **Go deeper** to draft a question, or type your own. Edit the draft, then press **Ask Codex** or **Ask Claude Code** to send it. In this example the only cited patch is `src/editor/receive.ts`.
+
+You can also right-click a card, part, operation or timeline step and choose **Ask about…**. To ask about a phrase, double-click a word or drag across the text. When neither run visits a component, the panel says so and uses the scenario’s files as background. The separate **Play sample run** PDF demo stays offline.
 
 ## Reading a sketch
 
@@ -121,6 +133,7 @@ Sign into Codex with `codex login` or Claude Code with `claude auth login`. The 
 | ⌃ ⌘ S | Toggle the sidebar |
 | ⌘ D | Inspect changed files |
 | ⌥ ⌘ E | Open, resume or hide a diagram thread |
+| ⌥ ⌘ K | In Eagle’s Eye, pick an item to ask about. Return chooses the current item and Escape cancels. |
 | ⌘ V | Paste text or attach a screenshot in the Codex question field |
 | ⌘ Return | Send the question when a thread is open, otherwise generate the selected view |
 | ⌘ 0 / ⌘ 1 | In Eagle’s Eye, show the system or zoom into the active component |

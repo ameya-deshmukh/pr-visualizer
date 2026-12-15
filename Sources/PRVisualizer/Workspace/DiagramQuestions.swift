@@ -7,7 +7,8 @@ import PRCore
 final class DiagramQuestions {
     private(set) var selection: DiagramSelection?
     private(set) var recent: DiagramSelection?
-    struct Picture {
+    struct Picture: Identifiable {
+        let id = UUID()
         let diagram: ChatDiagram
         let replyCount: Int
         let imageCount: Int

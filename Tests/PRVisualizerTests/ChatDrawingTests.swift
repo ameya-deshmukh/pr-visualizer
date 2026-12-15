@@ -28,6 +28,14 @@ import Testing
             let image = try #require(ChatDrawing(diagram: diagram, layout: layout).render(scheme))
             #expect(image.width == Int(layout.size.width * 2))
             #expect(image.height > Int(layout.size.height * 2))
+            if parents.count == 6 {
+                let board = NSPasteboard.withUniqueName()
+                defer { board.releaseGlobally() }
+                try #require(ChatPictureView.copy(image, to: board))
+                let data = try #require(board.data(forType: .png))
+                let png = try #require(NSBitmapImageRep(data: data))
+                #expect(png.pixelsWide == image.width && png.pixelsHigh == image.height)
+            }
         }
     }
 }

@@ -24,7 +24,7 @@ struct ChatLayout {
         }
         _ = place(0, depth: 0)
         boxes = frames
-        size = CGSize(width: frames.map(\.maxX).max()! + 27, height: CGFloat(row) * 180 + 2)
+        size = CGSize(width: frames.reduce(0) { max($0, $1.maxX) } + 27, height: CGFloat(row) * 180 + 2)
     }
 }
 
@@ -97,7 +97,7 @@ struct ChatDrawing: View {
         switch kind {
         case .subject: (dark ? .cyan : SketchInk.start.accent, "scope")
         case .action: (dark ? Color(red: 0.52, green: 0.74, blue: 1) : .indigo, "arrow.forward")
-        case .decision: (dark ? Color(red: 0.8, green: 0.68, blue: 1) : .purple, "arrow.triangle.branch")
+        case .decision: (dark ? Color(red: 0.8, green: 0.68, blue: 1) : Color(red: 0.46, green: 0.26, blue: 0.66), "arrow.triangle.branch")
         case .outcome: (dark ? .mint : SketchInk.after.accent, "flag.fill")
         case .caution: (dark ? .orange : SketchInk.before.accent, "exclamationmark.triangle.fill")
         }

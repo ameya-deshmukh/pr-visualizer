@@ -47,7 +47,7 @@ struct EagleWalkthrough<Heading: View>: View {
             }
         }
         .environment(\.eagleInquiry, openFile == nil ? nil : EagleInquiry(
-            picking: picking, selected: questions.eagleFocus?.target, ask: ask
+            picking: picking, selected: questions.eagleFocus?.target, ask: ask, highlight: highlight
         ))
         .background(SketchInk.paper)
         .foregroundStyle(SketchInk.pencil)
@@ -78,24 +78,19 @@ struct EagleWalkthrough<Heading: View>: View {
         VStack(alignment: .leading, spacing: compact ? 6 : 9) {
             HStack(spacing: 10) { heading() }
             VStack(alignment: .leading, spacing: 4) {
-                Text(verbatim: story.title)
-                    .font(.custom("Figtree-Bold", size: compact ? 23 : 27))
-                    .tracking(-0.6).fixedSize(horizontal: false, vertical: true)
+                EagleText(text: story.title, size: compact ? 23 : 27, weight: "Bold", tracking: -0.6)
                     .accessibilityAddTraits(.isHeader)
-                Text(verbatim: story.setup).font(.custom("Figtree-Medium", size: 15))
-                    .foregroundStyle(SketchInk.pencil.opacity(0.84))
-                    .fixedSize(horizontal: false, vertical: true)
+                EagleText(text: story.setup, size: 15, color: SketchInk.pencil.opacity(0.84))
             }
             transport
             EagleStage(map: map, story: story, trace: trace, files: files, openFile: openFile,
                        compact: compact, player: $player, zoom: $zoom, picking: $picking)
             if finished { comparison } else { narration }
-            HStack(alignment: .firstTextBaseline, spacing: 9) {
+            HStack(alignment: .top, spacing: 9) {
                 Text("Edge case").font(.custom("CaveatRoman-Bold", size: 21)).fixedSize()
                     .foregroundStyle(SketchInk.before.accent)
                     .background(SketchMarker().fill(SketchInk.before.marker.opacity(0.65)))
-                Text(verbatim: story.edgeCase).font(.custom("Figtree-Medium", size: 14))
-                    .fixedSize(horizontal: false, vertical: true)
+                EagleText(text: story.edgeCase, size: 14).padding(.top, 5)
             }
             if let openFile {
                 FileLinks(paths: story.files) { path in
@@ -180,25 +175,14 @@ struct EagleWalkthrough<Heading: View>: View {
                 Text("\(after ? "AFTER" : "BEFORE")  \(player.position(story) + 1)/\(player.steps(story).count)")
                     .font(.system(size: 11, weight: .bold, design: .rounded)).tracking(0.6)
                     .foregroundStyle(ink.accent).fixedSize()
-                Text(verbatim: step.action).font(.custom("Figtree-Bold", size: 17))
-                    .fixedSize(horizontal: false, vertical: true)
+                EagleText(text: step.action, size: 17, weight: "Bold", target: .step(player.index))
                 Spacer(minLength: 0)
                 Text(verbatim: step.signal).font(.system(size: 12, weight: .medium, design: .monospaced))
                     .foregroundStyle(ink.accent).padding(.horizontal, 8).padding(.vertical, 4)
                     .background(ink.wash.opacity(0.72), in: .rect(cornerRadius: 6))
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if openFile != nil {
-                let current = step
-                DiagramText(current.detail, font: NSFont(name: "Figtree-Medium", size: 15) ?? .systemFont(ofSize: 15),
-                            color: NSColor(SketchInk.pencil)) { [story, map] phrase in
-                    story.focus(phrase, map: map, action: current.action)
-                }
-                .fixedSize(horizontal: false, vertical: true)
-            } else {
-                Text(verbatim: step.detail).font(.custom("Figtree-Medium", size: 15))
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+            EagleText(text: step.detail, size: 15, target: .step(player.index))
             if let point = trace.current(for: player) {
                 HStack(spacing: 6) {
                     Text("\(point.offset + 1)/\(step.route.count)").monospacedDigit()
@@ -225,8 +209,7 @@ struct EagleWalkthrough<Heading: View>: View {
                 Image(systemName: "arrow.right").foregroundStyle(SketchInk.pencil.opacity(0.6))
                 outcome("After", story.after.last?.signal ?? "", .after)
             }
-            Text(verbatim: story.change).font(.custom("Figtree-SemiBold", size: 16))
-                .fixedSize(horizontal: false, vertical: true)
+            EagleText(text: story.change, size: 16, weight: "SemiBold")
         }
     }
 
@@ -237,6 +220,12 @@ struct EagleWalkthrough<Heading: View>: View {
         }
         .foregroundStyle(color.accent).frame(maxWidth: .infinity)
         .padding(.vertical, 5).background(color.wash.opacity(0.55), in: .rect(cornerRadius: 9))
+    }
+
+    private func highlight(_ phrase: String, in passage: String, target: EagleTarget?) -> DiagramSelection {
+        guard let target else { return story.focus(phrase, map: map, action: passage) }
+        let source = EagleFocus(target, story: story, map: map, trace: trace).selection
+        return DiagramSelection(text: phrase, context: source.context, files: source.files)
     }
 
     private func ask(_ target: EagleTarget) {

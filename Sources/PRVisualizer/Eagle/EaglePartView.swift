@@ -14,8 +14,7 @@ struct EaglePartView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(verbatim: owner.role).font(.custom("Figtree-SemiBold", size: 15))
-                .fixedSize(horizontal: false, vertical: true)
+            EagleText(text: owner.role, size: 15, weight: "SemiBold", target: .part(part))
             lane(after: false)
             lane(after: true)
             if let openFile {

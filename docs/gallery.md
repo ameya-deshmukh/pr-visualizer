@@ -20,6 +20,8 @@ The examples use fictional repositories, people and changes. Try the same draft 
 
 [Light](images/eagle-light.png) · [Dark](images/eagle-dark.png)
 
+Try **Point & ask** (⌥⌘K) while playback is on **Tab A**. Pick **Revision guard** to see which run checks for conflicts. **Go deeper** drafts a question you can edit before sending. [Try the example](guide.md#asking-about-a-specific-component).
+
 ## Change map
 
 **Which changes depend on each other?** Stamping each draft with a time makes two decisions possible. One tab can send the update, and the other can check whether it should accept it. The paths meet at a conflict test.

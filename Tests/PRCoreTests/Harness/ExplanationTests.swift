@@ -96,6 +96,24 @@ private func screenshot() throws -> ChatImage {
     return try ChatImage(data: bytes as Data)
 }
 
+@Test func chatDiagramOnlyResendsUniqueScreenshotsOnRequest() async throws {
+    let image = try screenshot()
+    let turn = DiagramTurn(question: "What changed?", response: Explanation(answer: "Tabs.", files: []), images: [image])
+    let request = ChatDiagramRequest(subject: "Compare", turns: [turn, turn])
+    #expect(request.images == [image])
+    for include in [false, true] {
+        let input = try request.input(images: include ? request.images : [])
+        let lines = input.split(separator: 10).filter { $0.first == 123 }.dropFirst()
+        for line in lines {
+            let fields = try #require(JSONSerialization.jsonObject(with: line) as? [String: Any])
+            #expect(fields["images"] as? [Int] == (include ? [1] : []))
+        }
+    }
+    await #expect(throws: ChatImageError.self) {
+        try await request.generate(using: HarnessClient { _ in nil }, harness: .claude, includeImages: true)
+    }
+}
+
 @Test func screenshotsAreScaledAndSanitizedBeforeSending() throws {
     let image = try screenshot()
     #expect(image.thumbnail.width == 200)

@@ -12,6 +12,7 @@ struct EagleFocus {
     let target: EagleTarget
     let selection: DiagramSelection
     let before, after: String
+    let isIdle: Bool
 
     init(_ target: EagleTarget, story: EagleScenario, map: RepositoryMap, trace: EagleTrace) {
         self.target = target
@@ -75,11 +76,40 @@ struct EagleFocus {
             case .operation(let point): return point.after == after ? point.hop.value : last.hop.value
             }
         }
+        isIdle = visits.isEmpty
         before = summary(after: false)
         after = summary(after: true)
         let context = "\(detail)\nBefore: \(before)\nAfter: \(after)"
         let focus = story.focus(title, map: map, action: context)
         selection = DiagramSelection(text: title, context: focus.context,
                                      files: paths.isEmpty ? story.files : story.files.filter(paths.contains))
+    }
+}
+
+extension DiagramQuestions {
+    /// Keep model-provided names in the selection, out of the reviewer's instructions.
+    var deepDive: String {
+        if !turns.isEmpty {
+            return "Show me an edge case that would change the outcome. What would I check in the patch to verify it?"
+        }
+        if eagleFocus?.isIdle == true {
+            return "Neither run visits this component. What can the patch tell us about its role, and what would we need to see to know more?"
+        }
+        switch eagleFocus?.target {
+        case .component, .part:
+            return "What is this responsible for? Walk one concrete input through Before and After and show me where the code changes the outcome."
+        case .operation:
+            return "Trace one value into and out of this operation. What does the next step depend on, and what changed in the patch?"
+        case .step:
+            return "What triggers this step and what happens next? Use one example to explain the difference between Before and After."
+        case nil:
+            return "Explain this in plain language. Use a concrete example from the patch and show how the outcome changes."
+        }
+    }
+
+    func toggleDeepDive() {
+        guard selection != nil, !asking else { return }
+        if question.isEmpty { question = deepDive }
+        else if question == deepDive { question = "" }
     }
 }

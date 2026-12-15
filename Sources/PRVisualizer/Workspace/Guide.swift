@@ -144,6 +144,7 @@ private struct ShortcutsView: View {
             row("Browse patches", "⌘ D")
             row("Visualize or send a question", "⌘ Return")
             row("Open or resume a diagram thread", "⌥ ⌘ E")
+            row("Visualize the current chat", "⌥ ⌘ G")
             row("Play or pause an illustrated review", "⌥ ⌘ P")
             row("Point & ask in Eagle’s Eye", "⌥ ⌘ K")
             row("Eagle’s Eye overview or detail", "⌘ 0    ⌘ 1")

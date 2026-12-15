@@ -97,6 +97,14 @@ Leave the first question blank for a short explanation, or ask something specifi
 
 Scroll through the conversation or use **Expand thread** for more room. **Escape** hides the thread and cancels any pending question. Use **Resume** or reselect the same highlight to return. Each highlight has a separate thread in memory. Switching PRs, styles or harnesses, regenerating the diagram or closing the app clears these threads.
 
+### Visualize a chat
+
+After the first reply, click **Visualize chat** (⌥⌘G). The selected CLI turns all completed exchanges in the current thread into a diagram. For example, ask what happens when a second tab has unsaved work. The diagram can branch from the revision check to **Apply Tuesday** or **Keep Friday**.
+
+- Select a card to read the questions and replies behind it, including any screenshots and file references. Use **Fit** to see the full diagram or **Copy image** for a full-resolution PNG.
+- Keep chatting in the main window. **Refresh diagram** includes new replies. Reopening **Chat diagram** reuses the last successful image. Closing the panel cancels an unfinished request and leaves your chat and review in place.
+- The request includes the thread title, every question, answer and cited path, with no extra patches or unsent drafts. For chats with screenshots, choose text only or explicitly resend the previously shared images to Codex (up to four distinct screenshots). A provider can reject a long conversation. The app never discards earlier messages to make the diagram fit.
+
 ### Add screenshots to a Codex question
 
 1. Select **Codex** and open a diagram thread. Press **Control-Shift-Command-4** and drag to copy a region of the screen. Paste it into the question field with **Command-V**. You can also use the paperclip or drop local images on the conversation.
@@ -112,7 +120,7 @@ Images are available in Codex threads. Claude Code uses text only. The app accep
 - Selecting a PR reads file changes from GitHub. **Visualize**, **Regenerate** and **Run sample** send the PR title, description, file names, counts and available patch excerpts to the selected CLI over standard input.
 - Highlighting stays local. **Ask** sends your selection, question, surrounding diagram text, PR title and description, plus file details and available patch excerpts for files cited by that part of the diagram. Follow-ups include the most recent complete exchanges from that thread that fit within 24 KiB. Older turns remain visible in the app. Apply your organization's code-sharing rules before using a model. Provider processing, retention and usage limits still apply.
 - Pasting and previewing stay local. **Ask Codex** includes the active images, which can contain sensitive information. Review the thumbnails before sending. The app writes normalized copies with generic filenames in a private temporary folder for the request and removes the folder when it ends. It keeps sent images in memory with their thread.
-- The app limits patch text to 12 KiB per file and 96 KiB per PR. GitHub can omit patches and returns at most 3,000 files. The whole prompt is capped at 160 KiB. Large changes may have incomplete coverage. Verify model explanations and priorities against the actual code.
+- The app limits patch text to 12 KiB per file and 96 KiB per PR. GitHub can omit patches and returns at most 3,000 files. Requests that include patches are capped at 160 KiB. Large changes may have incomplete coverage. Verify model explanations and priorities against the actual code.
 - The app requests a structured answer in a temporary directory with model action tools disabled. It validates referenced files and step dependencies before drawing native views. No generated scripts or HTML run in the app.
 
 ## Harness setup
@@ -133,6 +141,7 @@ Sign into Codex with `codex login` or Claude Code with `claude auth login`. The 
 | ⌃ ⌘ S | Toggle the sidebar |
 | ⌘ D | Inspect changed files |
 | ⌥ ⌘ E | Open, resume or hide a diagram thread |
+| ⌥ ⌘ G | Visualize the current chat or reopen its diagram |
 | ⌥ ⌘ K | In Eagle’s Eye, pick an item to ask about. Return chooses the current item and Escape cancels. |
 | ⌘ V | Paste text or attach a screenshot in the Codex question field |
 | ⌘ Return | Send the question when a thread is open, otherwise generate the selected view |

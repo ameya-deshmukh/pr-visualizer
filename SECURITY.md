@@ -14,6 +14,7 @@ Include the app and macOS versions, the affected feature, expected behavior, act
 | Build a map | GitHub supplies default-branch paths. The app derives component labels locally and saves the map in preferences for that account and repository. |
 | Visualize or run a sample | The selected CLI receives the PR title, description, changed file names, counts and bounded patch excerpts. Eagle’s Eye also includes inferred component names and IDs. |
 | Ask about a diagram | The CLI receives the question, selected content, diagram context, cited file excerpts and recent turns. For Codex, active images travel with the question. |
+| Visualize or refresh a chat | The CLI receives the thread title, every completed question and reply, and their cited paths. Messages may quote code. No additional patches are attached. Resending earlier Codex screenshots requires an explicit choice. Copy image writes the diagram to the system clipboard. |
 | Resolve with Codex | Git fetches objects into a private temporary bare repository. Codex receives the title, file paths, conflict blocks and nearby lines. Only the app assembles a commit after a separate push confirmation. |
 | Confirm a GitHub action | The app rechecks the account and reviewed revision. GitHub enforces repository permissions and branch protections. Confirming a squash, updating a branch and publishing a proposed fix are separate actions. |
 

@@ -1,3 +1,4 @@
+import PRCore
 import SwiftUI
 
 struct EagleInquiry: EnvironmentKey {
@@ -5,12 +6,38 @@ struct EagleInquiry: EnvironmentKey {
     let picking: Bool
     let selected: EagleTarget?
     let ask: @MainActor (EagleTarget) -> Void
+    let highlight: @MainActor (String, String, EagleTarget?) -> DiagramSelection
 }
 
 extension EnvironmentValues {
     var eagleInquiry: EagleInquiry? {
         get { self[EagleInquiry.self] }
         set { self[EagleInquiry.self] = newValue }
+    }
+}
+
+struct EagleText: View {
+    let text: String
+    let size: CGFloat
+    var weight = "Medium"
+    var color = SketchInk.pencil
+    var tracking: CGFloat = 0
+    var target: EagleTarget?
+    @Environment(\.eagleInquiry) private var inquiry
+
+    var body: some View {
+        let face = "Figtree-\(weight)"
+        Group {
+            if let inquiry {
+                DiagramText(text, font: NSFont(name: face, size: size) ?? .systemFont(ofSize: size),
+                            color: NSColor(color), spacing: 0, tracking: tracking) { phrase in
+                    inquiry.highlight(phrase, text, target)
+                }
+            } else {
+                Text(verbatim: text).font(.custom(face, size: size)).tracking(tracking).foregroundStyle(color)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
     }
 }
 

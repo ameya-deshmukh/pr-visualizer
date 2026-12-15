@@ -71,8 +71,8 @@ struct VisualizationCanvas: View {
                 summary
                 HStack {
                     Text(visualization.summary).lineLimit(2)
-                    Button("Read full summary", systemImage: "ellipsis.circle") { showingSummary = true }
-                        .labelStyle(.iconOnly).buttonStyle(.borderless)
+                    IconButton(title: "Read full summary", systemImage: "ellipsis.circle") { showingSummary = true }
+                        .help("Read full summary")
                         .popover(isPresented: $showingSummary) {
                             summary.frame(width: 380).padding()
                         }
@@ -80,18 +80,9 @@ struct VisualizationCanvas: View {
             }
             .frame(maxHeight: 54).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
-            HStack(spacing: 8) {
-                Button("Previous step", systemImage: "chevron.left") { position -= 1 }
-                    .disabled(position == 0)
-                    .keyboardShortcut(.leftArrow, modifiers: .option)
-                Text("\(position + 1) / \(steps.count)").monospacedDigit().foregroundStyle(.secondary)
-                Button("Next step", systemImage: "chevron.right") { position += 1 }
-                    .disabled(position >= steps.count - 1)
-                    .keyboardShortcut(.rightArrow, modifiers: .option)
-            }
-            .labelStyle(.iconOnly).controlSize(.small).fixedSize()
+            ReviewPager(index: position, count: steps.count, item: .step) { position += $0 }
         }
-        .padding(.horizontal, 22).padding(.vertical, 14)
+        .padding(.horizontal, 22).padding(.vertical, 10)
     }
 
     private func detail(_ step: VisualStep) -> some View {

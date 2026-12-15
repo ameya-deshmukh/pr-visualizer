@@ -10,8 +10,10 @@ final class DiagramQuestions {
     private struct Thread {
         var turns: [DiagramTurn] = []
         var attached: [ChatImage] = []
+        var eagle: EagleFocus?
     }
     private var threads: [DiagramSelection: Thread] = [:]
+    var eagleFocus: EagleFocus? { selection.flatMap { threads[$0]?.eagle } }
     let attachments = ChatAttachments()
     private(set) var error: String?
     private var task: Task<Void, Never>?
@@ -30,6 +32,11 @@ final class DiagramQuestions {
         let newImages = !attachments.images.isEmpty && attachments.images != turns.last?.images
         return selection != nil && !asking && !attachments.loading && attachments.error == nil && question.count <= Self.limit &&
             (turns.isEmpty || !trimmed.isEmpty || newImages)
+    }
+
+    func select(_ focus: EagleFocus) {
+        threads[focus.selection, default: Thread()].eagle = focus
+        select(focus.selection)
     }
 
     func select(_ target: DiagramSelection?) {

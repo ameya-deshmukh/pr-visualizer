@@ -4,6 +4,7 @@ import SwiftUI
 struct Inbox: View {
     @Bindable var state: Workspace
     let manage: () -> Void
+    @State private var scrollTarget: PullRequest.ID?
     @FocusState private var searching: Bool
     @Environment(\.colorScheme) private var scheme
 
@@ -29,27 +30,27 @@ struct Inbox: View {
                     .background(.secondary.opacity(0.12), in: Capsule())
                 Spacer()
                 if state.refreshing {
-                    ProgressView().controlSize(.small)
+                    ProgressView().controlSize(.small).frame(width: 28, height: 28)
                 } else if !state.isSample {
-                    Button("Refresh", systemImage: "arrow.clockwise") { state.refresh() }
-                        .labelStyle(.iconOnly).buttonStyle(.borderless).help("Refresh pull requests (⌘R)")
+                    IconButton(title: "Refresh", systemImage: "arrow.clockwise") { state.refresh() }
+                        .foregroundStyle(.secondary).help("Refresh pull requests (⌘R)")
                 }
-            }.padding(.horizontal, 16)
+            }.frame(minHeight: 28).padding(.horizontal, 16)
             HStack(spacing: 7) {
                 Image(systemName: "magnifyingglass")
                 TextField("Filter open PRs", text: $state.filter)
                     .textFieldStyle(.plain).focused($searching).foregroundStyle(.primary)
                 if !state.filter.isEmpty {
-                    Button("Clear", systemImage: "xmark.circle.fill") { state.filter = "" }
-                        .labelStyle(.iconOnly).buttonStyle(.plain)
+                    IconButton(title: "Clear", systemImage: "xmark.circle.fill", size: 24) { state.filter = "" }
+                        .help("Clear filter")
                 } else {
-                    Text("⌘F").font(.caption)
+                    Text("⌘F").font(.caption).frame(width: 24, height: 24)
                 }
             }
-            .foregroundStyle(.secondary).padding(8)
+            .foregroundStyle(.secondary).padding(4).padding(.leading, 5)
             .background(.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 8))
             .overlay(RoundedRectangle(cornerRadius: 8).stroke(.primary.opacity(0.06)))
-            .padding(.horizontal, 14).padding(.vertical, 14)
+            .padding(.horizontal, 14).padding(.vertical, 12)
             .background {
                 Button("Filter pull requests") { searching = true }
                     .keyboardShortcut("f").opacity(0).accessibilityHidden(true)
@@ -63,20 +64,21 @@ struct Inbox: View {
                 .background(.orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
                 .padding(.horizontal, 14).padding(.bottom, 12)
             }
-            ScrollViewReader { proxy in
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 5) {
-                        if visible.isEmpty {
-                            Text(emptyMessage)
-                                .foregroundStyle(.secondary).padding(.horizontal, 8)
-                        }
-                        ForEach(visible) { pull in
-                            row(pull).id(pull.id)
-                        }
-                    }.padding(.horizontal, 8)
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 5) {
+                    if visible.isEmpty {
+                        Text(emptyMessage)
+                            .foregroundStyle(.secondary).padding(.horizontal, 8)
+                    }
+                    ForEach(visible) { pull in
+                        row(pull).padding(.bottom, pull.id == visible.last?.id ? 8 : 0)
+                    }
                 }
-                .onChange(of: state.selected?.id) { _, id in if let id { proxy.scrollTo(id) } }
+                .scrollTargetLayout()
+                .padding(.horizontal, 8)
             }
+            .scrollPosition(id: $scrollTarget)
+            .onChange(of: state.selected?.id, initial: true) { _, id in scrollTarget = id }
             Divider()
             if state.isSample {
                 VStack(alignment: .leading, spacing: 8) {
@@ -107,6 +109,7 @@ struct Inbox: View {
                         }
                         Spacer()
                         Image(systemName: "gearshape").foregroundStyle(.secondary)
+                            .frame(width: 28, height: 28)
                     }.padding(16).contentShape(Rectangle())
                 }.buttonStyle(.plain).help("Manage repositories")
             }

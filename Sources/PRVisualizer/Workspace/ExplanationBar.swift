@@ -61,7 +61,7 @@ struct ExplanationBar: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Divider()
-            header.padding(.horizontal, 20).padding(.vertical, 9)
+            header.padding(.leading, 20).padding(.trailing, 12).padding(.vertical, 4)
             if started {
                 ThreadTranscript(harness: workspace.harness, accent: accent, openFile: openFile)
             }
@@ -102,28 +102,28 @@ struct ExplanationBar: View {
     }
 
     private var header: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 2) {
             Label(selection.text, systemImage: "highlighter")
                 .labelStyle(.titleAndIcon).font(.headline).foregroundStyle(accent)
                 .lineLimit(1).truncationMode(.middle).help(selection.text)
-            Spacer(minLength: 0)
+            Spacer(minLength: 8)
             if started {
                 if questions.turns.count > 1 {
-                    Text("\(questions.turns.count) replies").font(.callout).fixedSize()
+                    Text("\(questions.turns.count) replies").font(.callout).fixedSize().padding(.trailing, 6)
                 }
-                Button("What gets sent", systemImage: "info.circle") { showingInfo.toggle() }
+                IconButton(title: "What gets sent", systemImage: "info.circle") { showingInfo.toggle() }
                     .help("What gets sent")
                     .popover(isPresented: $showingInfo) { Text(disclosure).frame(width: 290).padding() }
-                Button(expanded ? "Show diagram" : "Expand thread",
-                       systemImage: expanded ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right") {
+                IconButton(title: expanded ? "Show diagram" : "Expand thread",
+                           systemImage: expanded ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right") {
                     expanded.toggle()
                 }
                 .help(expanded ? "Show diagram" : "Expand thread")
             }
-            Button("Hide thread", systemImage: "xmark") { questions.select(nil) }
+            IconButton(title: "Hide thread", systemImage: "xmark") { questions.select(nil) }
                 .keyboardShortcut(.cancelAction).help("Hide thread (Esc)")
         }
-        .labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(.secondary)
+        .foregroundStyle(.secondary)
     }
 
     private var composer: some View {

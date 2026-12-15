@@ -76,6 +76,7 @@ struct EagleBoard: View {
     var compact = false
     var expandable = Set<Int>()
     let select: (Int) -> Void
+    @Environment(\.eagleInquiry) private var inquiry
 
     private static let colors: [SketchInk] = [
         .start,
@@ -125,7 +126,8 @@ struct EagleBoard: View {
         let shape = RoundedRectangle(cornerRadius: 9)
         let longLabel = CGFloat(asset.name.count) * 7 > box.width * 1.45
         let iconHeight = box.height - (longLabel ? 42 : 36)
-        return Button { select(id) } label: {
+        let hint = expandable.contains(id) ? "Zoom into \(asset.name)" : "Inspect \(asset.name)"
+        return EagleButton(target: .component(id), name: asset.name, hint: hint) { select(id) } label: {
             VStack(spacing: 2) {
                 SketchPlate(scene: asset.icon.scene, ink: active ? ink : tone).equatable()
                     .frame(width: 56, height: iconHeight)
@@ -140,7 +142,10 @@ struct EagleBoard: View {
             .overlay(shape.strokeBorder(active ? ink.accent : tone.accent.opacity(0.33),
                                         lineWidth: active ? 2.3 : 1.05))
             .overlay(alignment: .topLeading) {
-                if expandable.contains(id) {
+                if inquiry?.picking == true || inquiry?.selected == .component(id) {
+                    Image(systemName: "bubble.left.fill").font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(SketchInk.start.accent).padding(6)
+                } else if expandable.contains(id) {
                     Image(systemName: "plus.magnifyingglass").font(.system(size: 11, weight: .bold))
                         .foregroundStyle(SketchInk.after.accent).padding(5)
                 }
@@ -157,10 +162,7 @@ struct EagleBoard: View {
                     radius: active ? 4 : 1, y: 2)
             .contentShape(shape)
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(expandable.contains(id) ? "Zoom into \(asset.name)" : asset.name)
         .accessibilityAddTraits(active ? .isSelected : [])
-        .help(expandable.contains(id) ? "Zoom into \(asset.name)" : "Inspect \(asset.name)")
     }
 
     private func trace(_ layout: EagleLayout) -> some View {

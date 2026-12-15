@@ -12,9 +12,11 @@ struct ConflictReview: View {
                 Text(verbatim: "\(edit.path) · line \(edit.line)").font(.system(.callout, design: .monospaced))
                     .lineLimit(1).truncationMode(.middle).help(edit.path)
                 Spacer()
-                Button("Previous conflict", systemImage: "chevron.left") { index -= 1 }
-                    .labelStyle(.iconOnly).disabled(index == 0)
-                Text("\(index + 1) / \(edits.count)").monospacedDigit().fixedSize()
+                HStack(spacing: 2) {
+                    IconButton(title: "Previous conflict", systemImage: "chevron.left") { index -= 1 }
+                        .disabled(index == 0).help("Previous conflict")
+                    PageCount(index: index, count: edits.count)
+                }
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {

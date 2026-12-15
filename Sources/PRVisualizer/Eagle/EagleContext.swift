@@ -38,7 +38,9 @@ struct EagleContext: View {
                     Image(systemName: "arrow.right").font(.system(size: 11, weight: .medium))
                         .foregroundStyle(visit.id > point.step ? SketchInk.pencil.opacity(0.4) : tone.accent)
                 }
-                Button { select(visit.id) } label: {
+                EagleButton(target: .step(visit.id), name: name, hint: "Jump to \(name) · \(steps[visit.id - start].action)") {
+                    select(visit.id)
+                } label: {
                     HStack(spacing: 4) {
                         if !allInside && (!compact || stops.count < 5) {
                             SketchPlate(scene: asset.icon.scene, ink: active ? tone : .start)
@@ -54,9 +56,7 @@ struct EagleContext: View {
                     .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(tone.accent.opacity(active ? 0.69 : 0)))
                     .contentShape(Rectangle())
                 }
-                .accessibilityLabel("Jump to \(name), \(steps[visit.id - start].action)")
                 .accessibilityAddTraits(active ? .isSelected : [])
-                .help(steps[visit.id - start].detail)
             }
         }
         .buttonStyle(.plain).padding(.top, 3)

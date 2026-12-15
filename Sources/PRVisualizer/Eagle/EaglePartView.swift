@@ -56,12 +56,14 @@ struct EaglePartView: View {
                                         Image(systemName: "arrow.right").foregroundStyle(tone.accent)
                                             .frame(width: 15)
                                     }
-                                    Button { seek(target) } label: {
+                                    let name = "\(target.hop.operation) · \(target.hop.value)"
+                                    EagleButton(target: .operation(target), name: name, hint: "Jump to \(name)") {
+                                        seek(target)
+                                    } label: {
                                         cell(for: target, width: width, tone: tone)
                                     }
-                                    .buttonStyle(.plain).id(target)
+                                    .id(target)
                                     .accessibilityAddTraits(point == target ? .isSelected : [])
-                                    .help("\(target.hop.operation) · \(target.hop.value)")
                                 }
                             }
                             .padding(.vertical, 2)

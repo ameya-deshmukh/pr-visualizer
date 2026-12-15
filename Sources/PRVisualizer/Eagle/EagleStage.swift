@@ -19,6 +19,8 @@ struct EagleStage: View {
     let compact: Bool
     @Binding var player: EaglePlayback
     @Binding var zoom: EagleZoom
+    @Binding var picking: Bool
+    @Environment(\.eagleInquiry) private var inquiry
     @Environment(DiagramQuestions.self) private var questions
     @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var idle: String?
@@ -33,7 +35,8 @@ struct EagleStage: View {
         let point = trace.current(for: player)
         VStack(alignment: .leading, spacing: 2) {
             if let point {
-                navigation(location(for: point))
+                if picking, let inquiry { pickHint(location(for: point), inquiry) }
+                else { navigation(location(for: point)) }
                 if !system && !player.finished(story) {
                     EagleContext(story: story, map: map, point: point, compact: compact) { step in
                         player.seek(step, in: story)
@@ -131,20 +134,19 @@ struct EagleStage: View {
                 Text("Parts")
             }
             .menuStyle(.borderlessButton).fixedSize().help("Compare a part across both runs")
-            if openFile != nil {
-                Button("Ask", systemImage: "bubble.left") {
+            if inquiry != nil {
+                Button {
                     player.pause()
-                    if system {
-                        questions.select(story.focus(name, map: map, action: point.hop.operation))
-                        return
-                    }
-                    let part = zoom.partID ?? point.hop.part
-                    let focus = trace.parts[part]
-                    let action = "\(focus.role) Selected operation: \(point.hop.operation) → \(point.hop.value)"
-                    questions.select(story.focus(focus.name, map: map, action: action, part: part))
+                    picking = true
+                } label: {
+                    Label("Point & ask", systemImage: "cursorarrow.click")
+                        .padding(.horizontal, 10).frame(height: 28)
+                        .foregroundStyle(SketchInk.start.accent)
+                        .background(SketchInk.start.wash.opacity(0.55), in: Capsule())
+                        .contentShape(Capsule())
                 }
-                .help("Ask about the selected component or part and its handoffs")
-                .fixedSize()
+                .fixedSize().keyboardShortcut("k", modifiers: [.option, .command])
+                .help("Pick a component, part or operation to ask about (⌥⌘K)")
             }
             Button {
                 idle = nil
@@ -152,7 +154,7 @@ struct EagleStage: View {
             } label: {
                 Label("Follow", systemImage: zoom == .follow ? "location.fill" : "location")
                     .foregroundStyle(zoom == .follow ? SketchInk.after.accent : SketchInk.pencil)
-                    .padding(.horizontal, 8).frame(height: 25)
+                    .padding(.horizontal, 10).frame(height: 28)
                     .background(SketchInk.after.wash.opacity(zoom == .follow ? 0.52 : 0), in: .capsule)
             }.fixedSize()
                 .accessibilityAddTraits(zoom == .follow ? .isSelected : [])
@@ -160,6 +162,24 @@ struct EagleStage: View {
         }
         .font(.custom("Figtree-SemiBold", size: 13.5)).buttonStyle(.plain)
         .lineLimit(1).truncationMode(.middle)
+    }
+
+    private func pickHint(_ point: EagleTrace.Point, _ inquiry: EagleInquiry) -> some View {
+        let current: EagleTarget = system ? .component(point.node) : zoom.partID.map(EagleTarget.part) ?? .operation(point)
+        let name = system ? map.components[point.node].name : zoom.partID.map { trace.parts[$0].name } ?? point.hop.operation
+        return HStack(spacing: 8) {
+            Image(systemName: "cursorarrow.click")
+            Text(system ? "Pick a component or step" : "Pick a part, operation or step").fixedSize()
+            Spacer(minLength: 0)
+            Button("Ask about \(name)") { inquiry.ask(current) }
+                .keyboardShortcut(questions.selection == nil ? .defaultAction : nil)
+                .lineLimit(1).truncationMode(.middle)
+            Button("Cancel") { picking = false }
+                .keyboardShortcut(questions.selection == nil ? .cancelAction : nil)
+                .fixedSize()
+        }
+        .font(.custom("Figtree-SemiBold", size: 14)).foregroundStyle(SketchInk.start.accent)
+        .frame(height: 28)
     }
 
     private var separator: some View {
@@ -192,8 +212,8 @@ struct EagleStage: View {
                 player.seek(target, in: story)
             }
             zoom = .inside
-        } else if openFile != nil {
-            questions.select(story.focus(map.components[node].name, map: map, action: "Not visited in this scenario"))
+        } else if let inquiry {
+            inquiry.ask(.component(node))
         } else {
             idle = map.components[node].name
         }

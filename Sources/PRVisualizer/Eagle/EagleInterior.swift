@@ -66,7 +66,9 @@ struct EagleInterior: View {
     private func heading(_ column: EagleWiring.Column, tone: SketchInk) -> some View {
         let part = trace.parts[column.id]
         let icon = illustration(column.id)
-        return Button { inspect(column.id) } label: {
+        return EagleButton(target: .part(column.id), name: part.name, hint: "Explore \(part.name) · \(part.role)") {
+            inspect(column.id)
+        } label: {
             HStack(spacing: 6) {
                 SketchPlate(scene: icon, ink: tone).equatable()
                     .frame(width: column.rect.width < 200 ? 32 : 45, height: 32)
@@ -78,8 +80,6 @@ struct EagleInterior: View {
             }
             .frame(height: 47).padding(.horizontal, 10).contentShape(Rectangle())
         }
-        .buttonStyle(.plain).help("Explore \(part.name) · \(part.role)")
-        .accessibilityLabel("Explore \(part.name)")
     }
 
     private func state(_ hop: EagleScenario.Hop?, active: Bool) -> some View {
@@ -103,7 +103,10 @@ struct EagleInterior: View {
         let otherRun = target.after != point.after
         let color = target.hop.kind == .stop ? Color(red: 0.76, green: 0.20, blue: 0.12) : ink.accent
         let card = RoundedRectangle(cornerRadius: 7)
-        return Button { seek(target) } label: {
+        let name = "\(target.after ? "After" : "Before") · \(target.hop.operation) · \(target.hop.value)"
+        return EagleButton(target: .operation(target), name: name, hint: "Jump to \(name)") {
+            seek(target)
+        } label: {
             HStack(spacing: 5) {
                 Image(systemName: target.hop.kind.glyph).font(.system(size: 11, weight: .bold))
                     .scaleEffect(active && !reduced ? 1 + 0.32 * sin(progress * .pi) : 1)
@@ -123,10 +126,7 @@ struct EagleInterior: View {
             .animation(reduced ? nil : .easeOut(duration: 0.22), value: active)
             .contentShape(card)
         }
-        .buttonStyle(.plain)
         .accessibilityAddTraits(active ? .isSelected : [])
-        .accessibilityLabel("\(target.after ? "After" : "Before"), \(target.hop.operation), \(target.hop.value)")
-        .help("Jump to \(target.after ? "After" : "Before") · \(target.hop.operation) · \(target.hop.value)")
     }
 
     private func illustration(_ part: Int) -> Sketchbook.Scene {

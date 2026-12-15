@@ -10,6 +10,7 @@ struct EagleWalkthrough<Heading: View>: View {
     @ViewBuilder var heading: () -> Heading
     @State var player: EaglePlayback
     @State var zoom: EagleZoom
+    @State private var picking = false
     @Environment(DiagramQuestions.self) private var questions
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -33,48 +34,32 @@ struct EagleWalkthrough<Heading: View>: View {
     var body: some View {
         GeometryReader { area in
             let compact = area.size.height < 600
-            ScrollView {
-                VStack(alignment: .leading, spacing: compact ? 6 : 9) {
-                    HStack(spacing: 10) { heading() }
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(verbatim: story.title)
-                            .font(.custom("Figtree-Bold", size: compact ? 23 : 27))
-                            .tracking(-0.6).fixedSize(horizontal: false, vertical: true)
-                            .accessibilityAddTraits(.isHeader)
-                        Text(verbatim: story.setup).font(.custom("Figtree-Medium", size: 15))
-                            .foregroundStyle(SketchInk.pencil.opacity(0.84))
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    transport
-                    EagleStage(map: map, story: story, trace: trace, files: files, openFile: openFile,
-                               compact: compact, player: $player, zoom: $zoom)
-                    if finished { comparison } else { narration }
-                    HStack(alignment: .firstTextBaseline, spacing: 9) {
-                        Text("Edge case").font(.custom("CaveatRoman-Bold", size: 21)).fixedSize()
-                            .foregroundStyle(SketchInk.before.accent)
-                            .background(SketchMarker().fill(SketchInk.before.marker.opacity(0.65)))
-                        Text(verbatim: story.edgeCase).font(.custom("Figtree-Medium", size: 14))
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    if let openFile {
-                        FileLinks(paths: story.files) { path in
-                            player.pause()
-                            openFile(path)
-                        }
-                        .foregroundStyle(SketchInk.after.accent)
-                    }
+            ScrollViewReader { proxy in
+                ScrollView {
+                    page(compact: compact, width: area.size.width)
                 }
-                .frame(width: min(1010, max(320, area.size.width - 44)), alignment: .leading)
-                .frame(maxWidth: .infinity).padding(.top, compact ? 9 : 13).padding(.bottom, 20)
+                .onChange(of: questions.eagleFocus?.target) { _, target in
+                    if let target { proxy.scrollTo(target) }
+                }
+                .onChange(of: area.size.height) { old, new in
+                    if new < old, let target = questions.eagleFocus?.target { proxy.scrollTo(target) }
+                }
             }
         }
+        .environment(\.eagleInquiry, openFile == nil ? nil : EagleInquiry(
+            picking: picking, selected: questions.eagleFocus?.target, ask: ask
+        ))
         .background(SketchInk.paper)
         .foregroundStyle(SketchInk.pencil)
         .environment(\.colorScheme, .light)
         .onChange(of: finished) {
             if finished, zoom == .follow, let part = trace.comparisonPart { zoom = .part(part) }
         }
-        .onChange(of: questions.selection) { if questions.selection != nil { player.pause() } }
+        .onChange(of: questions.selection) {
+            picking = false
+            if questions.selection != nil { player.pause() }
+        }
+        .onChange(of: player.running) { if player.running { picking = false } }
         .task(id: player.running) {
             guard player.running else { return }
             let clock = ContinuousClock()
@@ -87,6 +72,41 @@ struct EagleWalkthrough<Heading: View>: View {
                 last = now
             }
         }
+    }
+
+    private func page(compact: Bool, width: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: compact ? 6 : 9) {
+            HStack(spacing: 10) { heading() }
+            VStack(alignment: .leading, spacing: 4) {
+                Text(verbatim: story.title)
+                    .font(.custom("Figtree-Bold", size: compact ? 23 : 27))
+                    .tracking(-0.6).fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                Text(verbatim: story.setup).font(.custom("Figtree-Medium", size: 15))
+                    .foregroundStyle(SketchInk.pencil.opacity(0.84))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            transport
+            EagleStage(map: map, story: story, trace: trace, files: files, openFile: openFile,
+                       compact: compact, player: $player, zoom: $zoom, picking: $picking)
+            if finished { comparison } else { narration }
+            HStack(alignment: .firstTextBaseline, spacing: 9) {
+                Text("Edge case").font(.custom("CaveatRoman-Bold", size: 21)).fixedSize()
+                    .foregroundStyle(SketchInk.before.accent)
+                    .background(SketchMarker().fill(SketchInk.before.marker.opacity(0.65)))
+                Text(verbatim: story.edgeCase).font(.custom("Figtree-Medium", size: 14))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if let openFile {
+                FileLinks(paths: story.files) { path in
+                    player.pause()
+                    openFile(path)
+                }
+                .foregroundStyle(SketchInk.after.accent)
+            }
+        }
+        .frame(width: min(1010, max(320, width - 44)), alignment: .leading)
+        .frame(maxWidth: .infinity).padding(.top, compact ? 9 : 13).padding(.bottom, 20)
     }
 
     private var transport: some View {
@@ -135,7 +155,8 @@ struct EagleWalkthrough<Heading: View>: View {
             ForEach(steps.indices, id: \.self) { offset in
                 let index = start + offset
                 let active = player.index == index
-                Button {
+                let name = "\(title) \(offset + 1) · \(steps[offset].action)"
+                EagleButton(target: .step(index), name: name, hint: "Jump to \(name)") {
                     seek(index)
                 } label: {
                     GeometryReader { region in
@@ -147,9 +168,7 @@ struct EagleWalkthrough<Heading: View>: View {
                     }
                     .frame(height: active ? 9 : 5).frame(height: 27).contentShape(Rectangle())
                 }
-                .accessibilityLabel("\(title) \(offset + 1), \(steps[offset].action)")
                 .accessibilityAddTraits(active ? .isSelected : [])
-                .help(steps[offset].action)
             }
         }
         .buttonStyle(.plain)
@@ -218,6 +237,12 @@ struct EagleWalkthrough<Heading: View>: View {
         }
         .foregroundStyle(color.accent).frame(maxWidth: .infinity)
         .padding(.vertical, 5).background(color.wash.opacity(0.55), in: .rect(cornerRadius: 9))
+    }
+
+    private func ask(_ target: EagleTarget) {
+        player.pause()
+        picking = false
+        questions.select(EagleFocus(target, story: story, map: map, trace: trace))
     }
 
     private func seek(_ index: Int) {

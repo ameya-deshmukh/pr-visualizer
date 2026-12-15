@@ -73,6 +73,10 @@ These inner views simulate one example from the selected PR’s patch excerpts. 
 
 ### Asking about a specific component
 
+Before generating a scenario, you can click a component on the repository map and choose **Ask with patch…**. Select a changed file to use as context. The map is based on filenames, so this choice alone does not establish that the component owns the change.
+
+With a scenario open, the diagram supplies the relevant patches. Try it on a sample PR.
+
 1. In **Help → Explore Sample PRs**, open **Keep drafts in sync across tabs** in Eagle’s Eye. Leave playback on **Tab A**.
 2. Click **Point & ask** (⌥⌘K), then **Revision guard**. The blue outline marks your selection while the playhead stays on Tab A. Before skips this component. After checks for conflicts.
 3. Click **Go deeper** to draft a question, or type your own. Edit the draft, then press **Ask Codex** or **Ask Claude Code** to send it. In this example the only cited patch is `src/editor/receive.ts`.

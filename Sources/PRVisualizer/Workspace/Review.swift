@@ -108,7 +108,7 @@ struct Review: View {
         } else if state.files.isEmpty {
             ContentUnavailableView("No files changed", systemImage: "doc")
         } else {
-            preview
+            ScrollViewReader { scroll in preview(scroll) }
         }
     }
 
@@ -261,12 +261,12 @@ struct Review: View {
         .clipShape(Capsule()).accessibilityHidden(true)
     }
 
-    private var preview: some View {
+    private func preview(_ scroll: ScrollViewProxy) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 Label(state.mode.label.help, systemImage: state.mode.label.systemImage).font(.title3.weight(.semibold))
                 if state.mode == .eagle {
-                    EaglePreview(state: state, showingExample: $showingExample)
+                    EaglePreview(state: state, scroll: scroll, showingExample: $showingExample)
                 }
                 Text("Visualize sends the PR title, description, file names and available patch excerpts to \(state.harness.name) through your local CLI. Your provider’s usage limits apply.")
                     .foregroundStyle(.secondary).lineSpacing(2)

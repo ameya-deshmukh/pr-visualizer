@@ -90,7 +90,7 @@ struct EagleWalkthrough<Heading: View>: View {
     }
 
     private var transport: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 6) {
             Button {
                 if zoom.partID != nil || finished { zoom = .follow }
                 player.toggle(in: story)
@@ -104,18 +104,19 @@ struct EagleWalkthrough<Heading: View>: View {
             }
             .buttonStyle(.plain).keyboardShortcut("p", modifiers: [.option, .command])
             .help("Play both runs, pause or replay (⌥⌘P)")
-            Button("Previous operation", systemImage: "chevron.left") { move(-1) }
+            IconButton(title: "Previous operation", systemImage: "chevron.left") { move(-1) }
                 .disabled(player.index == 0 && (trace.current(for: player)?.offset ?? 0) == 0)
                 .keyboardShortcut(.leftArrow, modifiers: .option)
-                .labelStyle(.iconOnly).buttonStyle(.plain)
+                .help("Previous operation (⌥←)")
             timeline("Before", start: 0, steps: story.before, color: .before)
+                .padding(.trailing, 6)
             timeline("After", start: story.before.count, steps: story.after, color: .after)
-            Button("Next operation", systemImage: "chevron.right") { move(1) }
+            IconButton(title: "Next operation", systemImage: "chevron.right") { move(1) }
                 .disabled(finished).keyboardShortcut(.rightArrow, modifiers: .option)
-                .labelStyle(.iconOnly).buttonStyle(.plain)
+                .help("Next operation (⌥→)")
             Button("Compare") { seek(story.before.count + story.after.count) }
                 .font(.custom("Figtree-SemiBold", size: 14)).fixedSize().buttonStyle(.plain)
-                .disabled(finished).help("Jump to both outcomes")
+                .disabled(finished).help("Jump to both outcomes").padding(.trailing, 6)
             Picker("Speed", selection: $player.speed) {
                 ForEach([0.5, 1, 1.5, 2], id: \.self) { speed in
                     Text("\(speed.formatted())×").tag(speed)

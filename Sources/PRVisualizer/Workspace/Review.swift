@@ -136,26 +136,15 @@ struct Review: View {
             Circle().fill(SketchInk.pencil.opacity(0.4)).frame(width: 4, height: 4)
             Text(verbatim: topic).font(.custom("Figtree-Medium", size: 15))
                 .foregroundStyle(SketchInk.pencil.opacity(0.78)).lineLimit(1).help(topic)
-            Button("PR details", systemImage: "info.circle") { showingDetails = true }
-                .labelStyle(.iconOnly).buttonStyle(.plain).help(pull.title)
+            IconButton(title: "PR details", systemImage: "info.circle") { showingDetails = true }
+                .help(pull.title)
                 .popover(isPresented: $showingDetails) {
                     heading(showFiles: false).frame(width: 530).padding(20)
                 }
             Spacer(minLength: 0)
             ExplainButton(target: target, overview: true)
-            if state.isSample, state.mode != .eagle, state.visiblePulls.count > 1, let index = state.visiblePulls.firstIndex(where: { $0.id == pull.id }) {
-                HStack(spacing: 8) {
-                    Button("Previous pull request", systemImage: "chevron.left") {
-                        state.moveSelection(by: -1)
-                    }
-                    .disabled(index == 0).keyboardShortcut(.leftArrow, modifiers: .option)
-                    Text("\(index + 1) / \(state.visiblePulls.count)").monospacedDigit()
-                    Button("Next pull request", systemImage: "chevron.right") {
-                        state.moveSelection(by: 1)
-                    }
-                    .disabled(index + 1 == state.visiblePulls.count).keyboardShortcut(.rightArrow, modifiers: .option)
-                }
-                .labelStyle(.iconOnly).fixedSize()
+            if state.isSample, state.mode == .sketchbook {
+                QueueNavigation(state: state)
             }
         }
     }
@@ -205,6 +194,7 @@ struct Review: View {
                         Changes(files: state.files)
                     }.fixedSize()
                     Image(systemName: "doc.on.doc")
+                        .frame(width: 28, height: 28).contentShape(Rectangle())
                 }
             }
             .accessibilityLabel("Browse \(state.files.count) changed files")

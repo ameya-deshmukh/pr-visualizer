@@ -7,16 +7,30 @@ import PRCore
 final class DiagramQuestions {
     private(set) var selection: DiagramSelection?
     private(set) var recent: DiagramSelection?
+    struct Picture {
+        let diagram: ChatDiagram
+        let replyCount: Int
+        let imageCount: Int
+    }
     private struct Thread {
         var turns: [DiagramTurn] = []
         var attached: [ChatImage] = []
         var eagle: EagleFocus?
+        var picture: Picture?
     }
     private var threads: [DiagramSelection: Thread] = [:]
     var eagleFocus: EagleFocus? { selection.flatMap { threads[$0]?.eagle } }
     let attachments = ChatAttachments()
     private(set) var error: String?
     private var task: Task<Void, Never>?
+    private var pictureTask: Task<Void, Never>?
+    private(set) var pictureError: String?
+    var drawing: Bool { pictureTask != nil }
+    var picture: Picture? { selection.flatMap { threads[$0]?.picture } }
+    var chatRequest: ChatDiagramRequest? {
+        guard let selection, !turns.isEmpty else { return nil }
+        return ChatDiagramRequest(subject: selection.text, turns: turns)
+    }
     static let limit = 500
     var question = "" {
         didSet { if oldValue != question { error = nil } }
@@ -42,6 +56,7 @@ final class DiagramQuestions {
     func select(_ target: DiagramSelection?) {
         guard target != selection else { return }
         cancel()
+        cancelPicture()
         if let selection, let sent = turns.last?.images {
             // Never restore a removed image or carry an unsent draft into a resumed conversation.
             threads[selection]?.attached = attachments.images.filter(sent.contains)
@@ -84,6 +99,30 @@ final class DiagramQuestions {
     func cancel() {
         task?.cancel()
         task = nil
+    }
+
+    func visualizeChat(in workspace: Workspace, includeImages: Bool = false) {
+        guard self === workspace.questions, !workspace.generating, !asking, !drawing,
+              let selection, let request = chatRequest else { return }
+        pictureError = nil
+        let count = turns.count
+        pictureTask = Task { [runner = workspace.runner, harness = workspace.harness] in
+            defer { if !Task.isCancelled { pictureTask = nil } }
+            do {
+                let diagram = try await request.generate(using: runner, harness: harness, includeImages: includeImages)
+                guard !Task.isCancelled, self.selection == selection else { return }
+                threads[selection]?.picture = Picture(diagram: diagram, replyCount: count,
+                                                       imageCount: includeImages ? request.images.count : 0)
+            } catch {
+                if !Task.isCancelled, self.selection == selection { pictureError = error.localizedDescription }
+            }
+        }
+    }
+
+    func cancelPicture() {
+        pictureTask?.cancel()
+        pictureTask = nil
+        pictureError = nil
     }
 }
 

@@ -12,6 +12,21 @@ struct EagleFocusTests {
         EagleFocus(target, story: story, map: map, trace: EagleTrace(story))
     }
 
+    @Test func mapPreviewQuestionsOnlyIncludeThePatchChosenByTheReviewer() throws {
+        let component = map.components[6]
+        let selection = map.focus(component, with: "src/editor/receive.ts")
+        #expect(selection.context.contains("Sync / Revision guard"))
+        #expect(selection.context.contains("No scenario"))
+        #expect(selection != map.focus(component, with: "src/drafts/draft.ts"))
+        let evidence = try selection.evidence(question: "How are these related?", pull: Demo.pulls[0],
+                                              files: Demo.files(for: Demo.pulls[0]))
+        #expect(evidence.paths == ["src/editor/receive.ts"])
+        #expect(throws: HarnessError.self) {
+            try map.focus(component, with: "missing.ts").evidence(question: "Why?", pull: Demo.pulls[0],
+                                                                  files: Demo.files(for: Demo.pulls[0]))
+        }
+    }
+
     @Test func componentQuestionsUseOnlyParticipatingFiles() throws {
         let guardNode = focus(.component(6))
         #expect(guardNode.before == "Not visited")

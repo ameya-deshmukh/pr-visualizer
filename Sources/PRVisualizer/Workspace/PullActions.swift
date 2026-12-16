@@ -125,7 +125,16 @@ struct PullActionSheet: View {
                     branch("PR branch", pull.head, pull.headSHA)
                 }
             }
-            if let proposal {
+            if let error {
+                Label {
+                    Text(verbatim: error).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+                } icon: {
+                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                }
+            } else if let phase = state.writePhase {
+                Text(verbatim: phase.help)
+                    .lineSpacing(3).fixedSize(horizontal: false, vertical: true)
+            } else if let proposal {
                 ConflictReview(edits: proposal.edits, index: $index)
                 Text("Push a merge commit to the PR branch, including clean changes from the base. This PR stays open.")
                     .font(.callout).foregroundStyle(.secondary).lineLimit(2)
@@ -140,9 +149,6 @@ struct PullActionSheet: View {
                         .font(.callout).foregroundStyle(.secondary)
                 }
             }
-            if let error {
-                Label(error, systemImage: "exclamationmark.circle").foregroundStyle(.orange).lineLimit(3)
-            }
             Divider()
             HStack(spacing: 10) {
                 if let url = pull.url {
@@ -151,22 +157,31 @@ struct PullActionSheet: View {
                 Spacer()
                 if working {
                     ProgressView().controlSize(.small)
-                    Text(preparing == nil ? "Updating GitHub…" : "Preparing with Codex…")
+                    Text(state.writePhase?.label ?? "Preparing with Codex…")
                         .font(.callout).foregroundStyle(.secondary)
                 }
-                Button(proposal == nil ? "Cancel" : "Discard") {
+                Button(closeTitle) {
                     preparing?.cancel()
+                    state.stopWaiting()
                     dismiss()
                 }
-                .keyboardShortcut(.cancelAction).disabled(state.applying)
+                .keyboardShortcut(.cancelAction)
                 if !working {
                     primaryButton.buttonStyle(PrimaryActionStyle(accent: state.mode.accent(in: .light)))
                 }
             }
         }
         .padding(22).frame(width: proposal == nil ? 540 : 760)
-        .interactiveDismissDisabled(state.applying)
-        .onDisappear { preparing?.cancel() }
+        .onDisappear {
+            preparing?.cancel()
+            if state.mergeTarget == target { state.stopWaiting() }
+        }
+    }
+
+    private var closeTitle: String {
+        if let phase = state.writePhase { return phase == .verifying ? "Cancel" : "Stop waiting" }
+        if error != nil { return "Close" }
+        return proposal == nil ? "Cancel" : "Discard"
     }
 
     private func branch(_ label: String, _ name: String, _ sha: String) -> some View {
@@ -224,14 +239,31 @@ struct PullActionSheet: View {
 
     private func apply(_ change: Workspace.Change) {
         guard !working else { return }
-        Task {
-            do {
-                try await state.apply(change, to: target)
-                dismiss()
-            } catch {
+        state.apply(change, to: target) { result in
+            switch result {
+            case .success: dismiss()
+            case .failure(let error):
                 proposal = nil
                 self.error = error.localizedDescription
             }
+        }
+    }
+}
+
+private extension WritePhase {
+    var label: String {
+        switch self {
+        case .verifying: "Checking PR…"
+        case .submitting: "Updating GitHub…"
+        case .confirming: "Checking result…"
+        }
+    }
+
+    var help: String {
+        switch self {
+        case .verifying: "Checking your account, branches and revisions. You can still cancel before sending the change."
+        case .submitting: "If you stop waiting, GitHub may still complete this change. Refresh the PR before trying again."
+        case .confirming: "GitHub didn’t confirm the merge. Checking this revision without submitting it again."
         }
     }
 }

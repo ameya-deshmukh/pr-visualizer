@@ -25,9 +25,10 @@ package struct ConflictProposal: Sendable {
         self.edits = edits
     }
 
-    package func publish() async throws -> String {
+    package func publish(progress: WriteProgress = { _ in }) async throws -> String {
         let commit = try await repository.commit(files: files, edits: edits, target: target, account: account)
         try await github.verify(target, account: account)
+        try await progress(.submitting)
         try await repository.push(commit, for: target)
         return commit
     }

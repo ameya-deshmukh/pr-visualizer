@@ -211,7 +211,11 @@ private struct InboxRow: View {
                 Text(verbatim: item.pull.repository).truncationMode(.middle)
                 Text("#\(item.pull.number)").fixedSize().monospacedDigit()
                 Spacer(minLength: 0)
+                if status != item.agent, item.brief != nil {
+                    Text(verbatim: item.agent).lineLimit(1).frame(maxWidth: 60, alignment: .trailing)
+                }
                 Text(verbatim: status).foregroundStyle(selected ? accent : .secondary)
+                    .layoutPriority(1)
             }
             .font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary).lineLimit(1)
             Text(verbatim: item.pull.title).font(.system(size: 13, weight: .semibold))

@@ -31,7 +31,7 @@ struct AgentInboxView: View {
     private var current: InboxItem? { session.current }
     private var evidenceID: String {
         guard let current else { return "" }
-        return current.evidenceKey + current.ci + String(current.stale)
+        return current.evidenceKey + current.ci + String(current.stale) + String(session.retryEvidence)
     }
 
     var body: some View {
@@ -67,7 +67,7 @@ struct AgentInboxView: View {
             if enabled(command) { perform(command) }
             return true
         })
-        .sheet(item: $panel, content: sheet)
+        .sheet(item: $panel) { sheet($0).tint(VisualMode.sketchbook.accent(in: scheme)) }
         .task(id: phase) {
             guard session.source != nil else { return }
             if phase == .active || session.updated == nil { session.refresh() }
@@ -78,6 +78,15 @@ struct AgentInboxView: View {
             }
         }
         .task(id: evidenceID) { await session.loadEvidence() }
+        .task(id: session.queue.snoozes.values.min()) {
+            guard let earliest = session.queue.snoozes.values.min() else { return }
+            while earliest > .now {
+                do { try await Task.sleep(for: .seconds(min(3600, max(0, earliest.timeIntervalSinceNow)))) }
+                catch { return }
+            }
+            guard !Task.isCancelled else { return }
+            session.queue.expireSnoozes(at: .now)
+        }
         .onDisappear { session.cancelAnalysis() }
     }
 
@@ -108,7 +117,8 @@ struct AgentInboxView: View {
             } else {
                 Button(session.queue.marks[item.revision] == .uncertain ? "Check unconfirmed review" :
                        session.queue.marks[item.revision] == .sending ? "Sending · Activity" : "Refresh to review") {
-                    if session.queue.marks[item.revision] != nil { panel = .activity } else { session.refresh() }
+                    let mark = session.queue.marks[item.revision]
+                    if mark == .sending || mark == .uncertain { panel = .activity } else { session.refresh() }
                 }
             }
             Spacer(minLength: 0)

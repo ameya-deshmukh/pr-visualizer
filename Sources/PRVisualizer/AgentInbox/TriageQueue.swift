@@ -114,6 +114,9 @@ struct TriageQueue {
             case .uncertain, .rejected: return .review
             }
         }
+        if returned.contains(item.id), item.parent == nil, !item.pull.isDraft, item.ci != "Running" {
+            return .review
+        }
         return item.waiting == nil ? .review : .waiting
     }
 
@@ -150,7 +153,9 @@ struct TriageQueue {
         risks = risks.filter { live.contains($0.key) }
         if items.isEmpty { arrivals.removeAll() }
         if selected == nil {
-            if visible.isEmpty && !rows(in: .all).isEmpty { split = .all }
+            if previous.isEmpty, split == .review, !filtered, visible.isEmpty, !rows(in: .waiting).isEmpty {
+                split = .waiting
+            }
             selectFirst()
         }
     }
@@ -179,6 +184,15 @@ struct TriageQueue {
         let rows = visible
         guard let index = rows.firstIndex(where: { $0.id == selectedID }) else { selectFirst(); return }
         if rows.indices.contains(index + offset) { select(rows[index + offset]) }
+    }
+
+    mutating func expireSnoozes(at date: Date) {
+        let before = snoozes.count
+        snoozes = snoozes.filter { $0.value > date }
+        guard before != snoozes.count else { return }
+        if let selected {
+            if split == .snoozed && section(selected) != .snoozed { selectFirst() }
+        } else { selectFirst() }
     }
 
     mutating func advance(_ mark: ReviewMark? = nil, snooze: Date? = nil) {

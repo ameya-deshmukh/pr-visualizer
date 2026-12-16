@@ -4,6 +4,33 @@ import Testing
 @testable import PRVisualizer
 
 struct TriageQueueTests {
+    @Test func pollingDoesNotReopenASnoozedOrReviewedCardInAnEmptyQueue() throws {
+        var queue = TriageQueue()
+        let snapshot = InboxSnapshot(pulls: [pull(1)])
+        queue.replace(snapshot)
+        let wake = Date(timeIntervalSince1970: 100)
+        queue.advance(snooze: wake)
+        queue.replace(snapshot)
+        #expect(queue.split == .review && queue.selected == nil)
+        queue.expireSnoozes(at: wake)
+        #expect(queue.selected?.id == pull(1).id)
+        queue.advance(.sent(.approve))
+        queue.replace(snapshot)
+        #expect(queue.split == .review && queue.selected == nil)
+        queue.choose(.all)
+        #expect(queue.selected?.id == pull(1).id)
+    }
+
+    @Test func updatedHeadReturnsForReviewEvenWithPreviousChangesRequested() {
+        let item = pull(1, sha: "b")
+        var queue = TriageQueue()
+        queue.returned.insert(item.id)
+        queue.replace(InboxSnapshot(pulls: [item], facts: [
+            item.id: InboxFacts(baseSHA: "a", decision: "CHANGES_REQUESTED")
+        ]))
+        #expect(queue.visible.first?.id == item.id && queue.split == .review)
+    }
+
     func pull(_ n: Int, sha: String = "a", base: String = "main") -> PullRequest {
         PullRequest(repository: "org/app", number: n, title: "Change \(n)", author: "me", base: base,
                     head: "task-\(n)", headSHA: String(repeating: sha, count: 40),

@@ -37,6 +37,7 @@ extension AgentSession {
         let key = item.revision
         let wasSnoozed = queue.snoozes[key] != nil
         queue.advance(.sending)
+        notice = "Sending \(preview.event == "COMMENT" ? "comment" : "review") on #\(item.pull.number)…"
         ledgerGeneration += 1
         submissions[key] = Task {
             defer { submissions[key] = nil }

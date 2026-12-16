@@ -36,16 +36,16 @@ struct InboxSidebar: View {
     var search: FocusState<Bool>.Binding
     let commands: () -> Void
     let activity: () -> Void
-    @Environment(\.colorScheme) private var scheme
-    private var accent: Color { VisualMode.sketchbook.accent(in: scheme) }
+    @Environment(\.studio) private var studio
+    private var accent: Color { studio.accent }
     private var queue: TriageQueue { session.queue }
 
     var body: some View {
         VStack(spacing: 0) {
-            VStack(spacing: 12) {
+            VStack(spacing: studio.compact ? 8 : 12) {
                 HStack(spacing: 8) {
-                    Image(systemName: "tray.full.fill").foregroundStyle(accent)
-                    Text("Agent Inbox").font(.title3.bold())
+                    Image(systemName: "tray.full.fill").font(.title3).foregroundStyle(accent)
+                    Text("Agent Inbox").font(.system(size: studio.compact ? 17 : 20, weight: .semibold))
                     if session.source == nil { Text("Sample").font(.caption).foregroundStyle(.secondary) }
                     Spacer(minLength: 0)
                     if !queue.arrivals.isEmpty {
@@ -54,28 +54,6 @@ struct InboxSidebar: View {
                     }
                     IconButton(title: "Refresh", systemImage: "arrow.clockwise") { session.refresh() }
                         .help("Refresh (⌘R)").disabled(session.refreshing || session.source == nil)
-                }
-                HStack(spacing: 4) {
-                    ForEach(InboxSplit.allCases, id: \.self) { group in
-                        let selected = queue.split == group
-                        let count = queue.rows(in: group).count
-                        Button {
-                            search.wrappedValue = false
-                            session.queue.choose(group)
-                        } label: {
-                            HStack(spacing: 4) {
-                                Text(verbatim: group.rawValue).fontWeight(.medium)
-                                Text("\(count)").monospacedDigit().opacity(0.82)
-                            }
-                            .font(.system(size: 11)).lineLimit(1).minimumScaleFactor(0.88)
-                            .padding(.horizontal, 5).frame(minHeight: 27)
-                            .background(selected ? accent.opacity(0.13) : .clear, in: RoundedRectangle(cornerRadius: 7))
-                            .foregroundStyle(selected ? accent : Color.secondary)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
-                        if group != .all { Spacer(minLength: 0) }
-                    }
                 }
                 HStack(spacing: 8) {
                     HStack(spacing: 7) {
@@ -92,28 +70,34 @@ struct InboxSidebar: View {
                                 session.queue.resetFilters()
                             }
                         } else {
-                            Text("⌘F").font(.caption)
+                            InboxShortcut(key: "⌘F")
                         }
                     }
-                    .padding(.horizontal, 9).frame(height: 30).foregroundStyle(.secondary)
-                    .background(.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 7))
+                    .foregroundStyle(.secondary)
+                    Divider().frame(height: 15)
                     Menu {
                         filters
                     } label: {
-                        Image(systemName: queue.filtered ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
-                            .foregroundStyle(queue.filtered ? accent : .secondary)
+                        Image(systemName: queue.filtered ? "line.3.horizontal.decrease.circle.fill" : "slider.horizontal.3")
+                            .foregroundStyle(queue.filtered ? accent : Color.secondary)
                     }
                     .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().help("Filter by repository, agent, CI or risk")
                     .accessibilityLabel("Filters")
                 }
+                .padding(.horizontal, 12).frame(height: studio.compact ? 30 : 35)
+                .background(.primary.opacity(0.05), in: .rect(cornerRadius: 11))
+                .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(search.wrappedValue ? accent : Color.primary.opacity(0.07)))
                 let labels = [queue.repository, queue.agent, queue.ci, queue.risk?.rawValue].compactMap { $0 }
                 if !labels.isEmpty {
                     Text(verbatim: labels.joined(separator: "  ·  ")).font(.caption).foregroundStyle(accent)
                         .lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
                 }
+                InboxTabs(selected: queue.split, counts: InboxSplit.allCases.map { queue.rows(in: $0).count }) { split in
+                    search.wrappedValue = false
+                    session.queue.choose(split)
+                }
             }
-            .padding(.horizontal, 16).padding(.vertical, 14)
-            Divider()
+            .padding(.horizontal, 14).padding(.top, studio.compact ? 10 : 16).padding(.bottom, 4)
             rows
             Divider()
             HStack(spacing: 10) {
@@ -125,11 +109,11 @@ struct InboxSidebar: View {
                 Spacer()
                 if session.refreshing { Text("Updating…") }
                 else if let updated = session.updated { Text(updated, style: .time) }
-                Button("⌘K", action: commands).fontWeight(.medium).help("Find actions and shortcuts")
+                Button(action: commands) { InboxShortcut(key: "⌘K") }.help("Find actions and shortcuts")
+                    .accessibilityLabel("Find commands")
             }
             .font(.callout).foregroundStyle(.secondary).buttonStyle(.plain).padding(.horizontal, 16).frame(height: 44)
         }
-        .background(Color(nsColor: .windowBackgroundColor))
     }
 
     @ViewBuilder private var filters: some View {
@@ -195,6 +179,48 @@ struct InboxSidebar: View {
                 }
             }
         }
+    }
+}
+
+struct InboxShortcut: View {
+    let key: String
+
+    var body: some View {
+        Text(verbatim: key).font(.system(size: 11, weight: .medium, design: .rounded))
+            .padding(.horizontal, 4).frame(minWidth: 18, minHeight: 18)
+            .background(.primary.opacity(0.055), in: .rect(cornerRadius: 5))
+            .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(.primary.opacity(0.1)))
+            .fixedSize()
+    }
+}
+
+struct InboxTabs: View {
+    let selected: InboxSplit
+    let counts: [Int]
+    let choose: (InboxSplit) -> Void
+    @Environment(\.studio) private var studio
+
+    var body: some View {
+        HStack(spacing: 1) {
+            ForEach(Array(zip(InboxSplit.allCases, counts)), id: \.0) { group, count in
+                let active = group == selected
+                Button { choose(group) } label: {
+                    HStack(spacing: 3) {
+                        Text(verbatim: group.rawValue).fontWeight(active ? .semibold : .medium)
+                        Text("\(count)").monospacedDigit().opacity(active ? 0.95 : 0.7)
+                    }
+                    .font(.system(size: 11.5)).lineLimit(1).minimumScaleFactor(0.85)
+                    .padding(.horizontal, counts.contains { $0 >= 100 } ? 4 : 8)
+                    .frame(minHeight: studio.compact ? 25 : 29)
+                    .foregroundStyle(active ? studio.onAccent : Color(white: studio.dark ? 0.94 : 0.15))
+                    .background(active ? studio.accent : .clear, in: Capsule())
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain).accessibilityAddTraits(active ? .isSelected : [])
+                if group != .all { Spacer(minLength: 0) }
+            }
+        }
+        .padding(4).studioGlass(cornerRadius: 19)
     }
 }
 

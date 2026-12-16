@@ -4,8 +4,11 @@ extension GitHubFailure {
     static let changed = GitHubFailure("The PR or its base changed. Refresh and review the latest revision.")
 }
 
-struct UnconfirmedWrite: LocalizedError {
-    var errorDescription: String? {
+package enum WritePhase: Sendable { case verifying, submitting, confirming }
+package typealias WriteProgress = @Sendable (WritePhase) async throws -> Void
+
+package struct UnconfirmedWrite: LocalizedError {
+    package var errorDescription: String? {
         "GitHub may still complete the change. Check the PR on GitHub and refresh before trying again."
     }
 }
@@ -102,11 +105,15 @@ extension GitHubClient {
         try Task.checkCancellation()
     }
 
-    package func squash(_ target: MergeTarget, account: String) async throws -> String {
+    package func squash(_ target: MergeTarget, account: String, progress: WriteProgress = { _ in }) async throws -> String {
         guard target.canSquash else { throw GitHubFailure.changed }
         try await verify(target, account: account)
+        try await progress(.submitting)
         do { return try await submitSquash(target) }
-        catch is UnconfirmedWrite { return try await confirmMerge(target, account: account) }
+        catch is UnconfirmedWrite {
+            try await progress(.confirming)
+            return try await confirmMerge(target, account: account)
+        }
     }
 
     private func confirmMerge(_ target: MergeTarget, account: String) async throws -> String {
@@ -137,9 +144,10 @@ extension GitHubClient {
         return sha
     }
 
-    package func updateBranch(_ target: MergeTarget, account: String) async throws {
+    package func updateBranch(_ target: MergeTarget, account: String, progress: WriteProgress = { _ in }) async throws {
         guard target.canUpdate else { throw GitHubFailure.changed }
         try await verify(target, account: account)
+        try await progress(.submitting)
         _ = try await submit(target.pull.endpoint + "/update-branch", ["expected_head_sha": target.pull.headSHA])
     }
 }

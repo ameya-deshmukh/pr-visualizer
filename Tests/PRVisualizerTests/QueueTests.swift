@@ -7,7 +7,7 @@ import Testing
 private actor QueueFixture {
     private(set) var writes: [String] = []
     private var changed = false
-    enum Pause { case verify, submit }
+    enum Pause { case verify, submit, confirm }
     private var pause: Pause?
     private var gate: CheckedContinuation<Void, Never>?
     var waiting: Bool { gate != nil }
@@ -29,7 +29,7 @@ private actor QueueFixture {
     init(reject: Bool) { self.reject = reject }
 
     func get(_ path: String) async throws -> Data {
-        await pauseIfNeeded(.verify)
+        await pauseIfNeeded(writes.isEmpty ? .verify : .confirm)
         if path == "user" { return Data(#"{"login":"me"}"#.utf8) }
         if path.contains("/files?") { return Data("[]".utf8) }
         func row(_ number: Int) -> String {
@@ -51,6 +51,7 @@ private actor QueueFixture {
     func put(_ endpoint: String) async throws -> Data {
         writes.append(endpoint)
         if reject { throw GitHubFailure("Denied") }
+        if pause == .confirm { throw URLError(.networkConnectionLost) }
         try await Task.sleep(for: .milliseconds(25))
         await pauseIfNeeded(.submit)
         if endpoint.hasSuffix("update-branch") { changed = true }
@@ -183,20 +184,45 @@ struct QueueTests {
         #expect(await api.writes == ["repos/org/app/pulls/3/update-branch"])
     }
 
-    @Test func stoppingDuringVerificationDoesNotSendTheWrite() async throws {
+    @Test(arguments: [false, true])
+    func stoppingDuringVerificationDoesNotSendTheWrite(expire: Bool) async throws {
         let api = QueueFixture(reject: false)
         let state = try await connected(api)
         let target = try #require(state.mergeTarget)
         await api.hold(.verify)
-        state.apply(.squash, to: target) { _ in Issue.record("Stopped request changed the sheet") }
+        var outcome: Result<Void, Error>?
+        state.apply(.squash, to: target, timeout: expire ? .seconds(1) : .seconds(60)) { outcome = $0 }
         try await waitForStall(api)
-        state.stopWaiting()
-        #expect(!state.applying && state.mergeTarget == nil && state.selected == target.pull)
+        #expect(state.writePhase == .verifying)
+        if expire {
+            try await wait(state)
+            #expect(throws: Workspace.ActionError.verificationTimedOut) { try outcome?.get() }
+        } else {
+            state.stopWaiting()
+        }
+        #expect(!state.applying && state.unconfirmedPull == nil && state.selected == target.pull)
         await api.release()
         state.refresh()
         try await wait(state)
         #expect(await api.writes.isEmpty)
-        #expect(state.stoppedPull == nil && state.canAct(on: target))
+        if !expire { #expect(outcome == nil) }
+        #expect(state.unconfirmedPull == nil && state.canAct(on: target))
+    }
+
+    @Test func missingReplyShowsReadOnlyCheckThenKeepsUnconfirmedPR() async throws {
+        let api = QueueFixture(reject: false)
+        let state = try await connected(api)
+        let target = try #require(state.mergeTarget)
+        await api.hold(.confirm)
+        var outcome: Result<Void, Error>?
+        state.apply(.squash, to: target) { outcome = $0 }
+        try await waitForStall(api)
+        #expect(state.writePhase == .confirming && !state.canAct(on: target))
+        await api.release()
+        try await wait(state)
+        #expect(throws: UnconfirmedWrite.self) { try outcome?.get() }
+        #expect(state.unconfirmedPull == target.pull && state.actionNotice == nil && state.mergeTarget == nil)
+        #expect(await api.writes == ["repos/org/app/pulls/1/merge"])
     }
 
     @Test func timeoutReleasesTheSheetBeforeALateSuccessAndRequiresRefresh() async throws {
@@ -205,10 +231,11 @@ struct QueueTests {
         let target = try #require(state.mergeTarget)
         await api.hold(.submit)
         var outcomes: [Result<Void, Error>] = []
-        state.apply(.squash, to: target, timeout: .milliseconds(300)) { outcomes.append($0) }
+        state.apply(.squash, to: target, timeout: .seconds(1)) { outcomes.append($0) }
         try await waitForStall(api)
+        #expect(state.writePhase == .submitting)
         try await wait(state)
-        #expect(state.stoppedPull == target.pull && state.selected == target.pull)
+        #expect(state.unconfirmedPull == target.pull && state.selected == target.pull)
         #expect(state.mergeTarget == nil && !state.canAct(on: target))
         #expect(throws: Workspace.ActionError.timedOut) { try outcomes.first?.get() }
         #expect(state.canMove(by: 1))
@@ -234,10 +261,11 @@ struct QueueTests {
         await api.hold(.submit)
         state.apply(.update, to: target) { _ in Issue.record("Obsolete callback") }
         try await waitForStall(api)
+        #expect(state.writePhase == .submitting)
         state.configure(nil)
         await api.release()
         try await wait(state)
-        #expect(state.isSample && state.stoppedPull == nil && state.actionNotice == nil)
+        #expect(state.isSample && state.unconfirmedPull == nil && state.actionNotice == nil)
         #expect(state.selected == Demo.pulls.first)
         #expect(await api.writes == ["repos/org/app/pulls/3/update-branch"])
     }

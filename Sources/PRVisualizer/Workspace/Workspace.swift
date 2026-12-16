@@ -13,9 +13,10 @@ final class Workspace {
     private(set) var selected: PullRequest?
     private(set) var files: [ChangedFile] = []
     private(set) var mergeTarget: MergeTarget?
-    private var pending: (request: Task<Void, Never>, deadline: Task<Void, Never>)?
+    private var pending: (request: Task<Void, Never>, deadline: Task<Void, Never>, phase: WritePhase)?
+    var writePhase: WritePhase? { pending?.phase }
     var applying: Bool { pending != nil }
-    var stoppedPull: PullRequest?
+    var unconfirmedPull: PullRequest?
     var filter = "" {
         didSet { if selected == nil, let first = visiblePulls.first { select(first) } }
     }
@@ -92,7 +93,7 @@ final class Workspace {
             maps.remove(repository, account: account)
         }
         actionNotice = nil
-        stoppedPull = nil
+        unconfirmedPull = nil
         source = connection
         account = login
         repositories = names.sorted()
@@ -125,6 +126,8 @@ final class Workspace {
                 let profile = try await service.profile()
                 try Task.checkCancellation()
                 guard profile.login == account else {
+                    unconfirmedPull = nil
+                    actionNotice = nil
                     avatarURL = nil
                     pulls = []
                     select(nil)
@@ -143,7 +146,7 @@ final class Workspace {
                 let result = try await service.openPulls(in: repositories)
                 try Task.checkCancellation()
                 inboxError = result.errors.isEmpty ? nil : result.errors.joined(separator: "\n")
-                if result.errors.isEmpty { stoppedPull = nil }
+                if result.errors.isEmpty { unconfirmedPull = nil }
                 pulls = result.pulls
                 let preferred = selected?.id ?? updated?.id
                 let next = pulls.first { $0.id == preferred } ?? visiblePulls.first
@@ -313,10 +316,11 @@ extension Workspace {
 
     enum Change { case squash, update, publish(ConflictProposal) }
     enum ActionError: LocalizedError {
-        case stale, timedOut
+        case stale, verificationTimedOut, timedOut
         var errorDescription: String? {
             switch self {
             case .stale: "This review changed. Refresh the PR before continuing."
+            case .verificationTimedOut: "The review check timed out. No change was sent to GitHub. Refresh to check the PR again."
             case .timedOut: "The request timed out. GitHub may still finish the change. Check the PR on GitHub and refresh."
             }
         }
@@ -327,7 +331,7 @@ extension Workspace {
         pending.request.cancel()
         pending.deadline.cancel()
         self.pending = nil
-        stoppedPull = selected
+        if pending.phase != .verifying { unconfirmedPull = selected }
         mergeTarget = nil
     }
 
@@ -341,13 +345,14 @@ extension Workspace {
         let pull = target.pull
         let login = account
         actionNotice = nil
-        stoppedPull = nil
+        unconfirmedPull = nil
         // End the wait even if a transport ignores task cancellation.
         let deadline = Task {
             do { try await Task.sleep(for: timeout) } catch { return }
             guard !Task.isCancelled else { return }
+            let error: ActionError = writePhase == .verifying ? .verificationTimedOut : .timedOut
             stopWaiting()
-            completion(.failure(ActionError.timedOut))
+            completion(.failure(error))
         }
         let request = Task {
             do {
@@ -365,12 +370,19 @@ extension Workspace {
             } catch {
                 guard !Task.isCancelled else { return }
                 deadline.cancel()
+                if error is UnconfirmedWrite { unconfirmedPull = pull }
+                if case .publish = change, writePhase == .submitting { unconfirmedPull = pull }
                 pending = nil
                 mergeTarget = nil
                 completion(.failure(error))
             }
         }
-        pending = (request, deadline)
+        pending = (request, deadline, .verifying)
+    }
+
+    private func report(_ phase: WritePhase) throws {
+        try Task.checkCancellation()
+        pending?.phase = phase
     }
 
     private func perform(_ change: Change, on target: MergeTarget, using service: GitHubClient,
@@ -378,14 +390,14 @@ extension Workspace {
         let pull = target.pull
         switch change {
         case .squash:
-            let commit = try await service.squash(target, account: login)
+            let commit = try await service.squash(target, account: login, progress: report)
             return "Merged #\(pull.number) into \(pull.base) · \(commit.prefix(7))"
         case .update:
-            try await service.updateBranch(target, account: login)
+            try await service.updateBranch(target, account: login, progress: report)
             return "GitHub accepted the update for #\(pull.number). Checks may restart."
         case .publish(let proposal):
             guard proposal.target == target else { throw ActionError.stale }
-            let commit = try await proposal.publish()
+            let commit = try await proposal.publish(progress: report)
             return "Pushed the resolution to \(pull.head) · \(commit.prefix(7)). Review the updated PR before merging."
         }
     }

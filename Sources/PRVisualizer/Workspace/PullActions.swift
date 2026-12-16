@@ -131,8 +131,8 @@ struct PullActionSheet: View {
                 } icon: {
                     Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
                 }
-            } else if state.applying {
-                Text("If you stop waiting, GitHub may still complete this change. Refresh the PR before trying again.")
+            } else if let phase = state.writePhase {
+                Text(verbatim: phase.help)
                     .lineSpacing(3).fixedSize(horizontal: false, vertical: true)
             } else if let proposal {
                 ConflictReview(edits: proposal.edits, index: $index)
@@ -157,7 +157,7 @@ struct PullActionSheet: View {
                 Spacer()
                 if working {
                     ProgressView().controlSize(.small)
-                    Text(preparing == nil ? "Updating GitHub…" : "Preparing with Codex…")
+                    Text(state.writePhase?.label ?? "Preparing with Codex…")
                         .font(.callout).foregroundStyle(.secondary)
                 }
                 Button(closeTitle) {
@@ -179,7 +179,7 @@ struct PullActionSheet: View {
     }
 
     private var closeTitle: String {
-        if state.applying { return "Stop waiting" }
+        if let phase = state.writePhase { return phase == .verifying ? "Cancel" : "Stop waiting" }
         if error != nil { return "Close" }
         return proposal == nil ? "Cancel" : "Discard"
     }
@@ -246,6 +246,24 @@ struct PullActionSheet: View {
                 proposal = nil
                 self.error = error.localizedDescription
             }
+        }
+    }
+}
+
+private extension WritePhase {
+    var label: String {
+        switch self {
+        case .verifying: "Checking PR…"
+        case .submitting: "Updating GitHub…"
+        case .confirming: "Checking result…"
+        }
+    }
+
+    var help: String {
+        switch self {
+        case .verifying: "Checking your account, branches and revisions. You can still cancel before sending the change."
+        case .submitting: "If you stop waiting, GitHub may still complete this change. Refresh the PR before trying again."
+        case .confirming: "GitHub didn’t confirm the merge. Checking this revision without submitting it again."
         }
     }
 }

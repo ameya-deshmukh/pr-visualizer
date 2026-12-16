@@ -37,14 +37,14 @@ struct PRVisualizerApp: App {
                 if !hidden && onRight { Divider(); sidebar }
             }
             .safeAreaInset(edge: .top, spacing: 0) {
-                if let pull = state.stoppedPull {
+                if let pull = state.unconfirmedPull {
                     HStack {
-                        Label("Stopped waiting for #\(pull.number). GitHub may still finish the change.",
+                        Label("Change unconfirmed for #\(pull.number). GitHub may still finish it.",
                               systemImage: "exclamationmark.triangle.fill")
                         Spacer()
                         if let url = pull.url { Link("Open on GitHub", destination: url) }
                         Button("Refresh") { state.refresh() }.disabled(state.refreshing)
-                        IconButton(title: "Dismiss", systemImage: "xmark") { state.stoppedPull = nil }
+                        IconButton(title: "Dismiss", systemImage: "xmark") { state.unconfirmedPull = nil }
                     }
                     .font(.callout.weight(.medium)).padding(.vertical, 4).padding(.leading, 18).padding(.trailing, 10)
                     .background(.orange.opacity(0.12))

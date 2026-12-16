@@ -34,6 +34,13 @@ enum InboxCommand: String, CaseIterable {
         }
     }
 
+    static func matches(_ query: String) -> [InboxCommand] {
+        let items = allCases.filter { $0 != .commands }
+        guard !query.isEmpty else { return items }
+        let exact = items.filter { $0.key == query.uppercased() }
+        return exact + items.filter { !exact.contains($0) && $0.rawValue.localizedCaseInsensitiveContains(query) }
+    }
+
     static func shortcut(_ event: NSEvent, typing: Bool) -> InboxCommand? {
         let mods = event.modifierFlags.intersection([.shift, .control, .command, .option])
         let key = event.charactersIgnoringModifiers?.uppercased() ?? ""
@@ -94,9 +101,7 @@ struct InboxPalette: View {
     @FocusState private var searching: Bool
 
     private var matches: [InboxCommand] {
-        InboxCommand.allCases.filter {
-            $0 != .commands && (query.isEmpty || $0.rawValue.localizedCaseInsensitiveContains(query))
-        }
+        InboxCommand.matches(query)
     }
 
     var body: some View {
@@ -145,6 +150,7 @@ struct SnoozeOptions: View {
     let title: String
     let choose: (Date) -> Void
     @State private var custom = Date.now.addingTimeInterval(7200)
+    @State private var picking = false
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -153,22 +159,27 @@ struct SnoozeOptions: View {
             Text(verbatim: title).lineLimit(2).foregroundStyle(.secondary)
             HStack {
                 Button("1   In an hour") { choose(Date.now.addingTimeInterval(3600)) }
-                    .keyboardShortcut("1", modifiers: [])
+                    .keyboardShortcut(picking ? nil : KeyboardShortcut("1", modifiers: []))
                 Button("2   Tomorrow at 9 AM") {
                     let day = Calendar.current.startOfDay(for: .now)
                     if let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: day),
                        let morning = Calendar.current.date(bySettingHour: 9, minute: 0, second: 0, of: tomorrow) {
                         choose(morning)
                     }
-                }.keyboardShortcut("2", modifiers: [])
+                }.keyboardShortcut(picking ? nil : KeyboardShortcut("2", modifiers: []))
+                if !picking {
+                    Button("3   Custom…") { picking = true }.keyboardShortcut("3", modifiers: [])
+                }
             }
-            DatePicker("Custom", selection: $custom, in: Date.now...)
+            if picking { DatePicker("Custom", selection: $custom, in: Date.now...) }
             Divider()
             HStack {
                 Text("A new commit wakes it early.").font(.callout).foregroundStyle(.secondary)
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Snooze") { choose(custom) }.keyboardShortcut(.defaultAction).disabled(custom <= .now)
+                if picking {
+                    Button("Snooze") { choose(custom) }.keyboardShortcut(.defaultAction).disabled(custom <= .now)
+                }
             }
         }.padding(22).frame(width: 440)
     }

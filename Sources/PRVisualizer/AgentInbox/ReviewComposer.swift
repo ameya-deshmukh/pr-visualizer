@@ -27,7 +27,9 @@ struct ReviewComposer: View {
             if draft.verdict == .changes { reasons }
             VStack(alignment: .leading, spacing: 6) {
                 Text(draft.verdict == .approve ? "Note (optional)" : "Review note").font(.headline)
-                TextField("Write a note for the author…", text: $editor.note, axis: .vertical)
+                TextField(editor.needsReason ? "Choose a reason above to start your note…" : "Write a note for the author…",
+                          text: $editor.note, axis: .vertical)
+                    .disabled(editor.needsReason)
                     .textFieldStyle(.plain).lineLimit(3, reservesSpace: true).focused($editingNote)
                     .padding(10).background(.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 8))
                     .overlay(RoundedRectangle(cornerRadius: 8).stroke(editingNote ? accent : .secondary.opacity(0.32)))
@@ -56,7 +58,7 @@ struct ReviewComposer: View {
             }
         }
         .padding(22).frame(width: 552)
-        .onAppear { editingNote = draft.verdict != .changes || editor.reason != nil }
+        .onAppear { editingNote = !editor.needsReason }
         .onExitCommand { dismiss() }
     }
 
@@ -98,7 +100,7 @@ struct ReviewComposer: View {
                     let chosen = editor.reason == reason
                     Button {
                         editor.reason = reason
-                        editingNote = true
+                        Task { @MainActor in editingNote = true }
                     } label: {
                         HStack(spacing: 4) {
                             Text("\(index + 1)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
@@ -141,6 +143,7 @@ struct ReviewEditor {
     var reason: ReviewReason?
     var note: String
     private(set) var submitted = false
+    var needsReason: Bool { initial.verdict == .changes && reason == nil }
 
     init(_ draft: ReviewDraft) {
         initial = draft

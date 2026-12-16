@@ -4,6 +4,12 @@ import Testing
 
 @MainActor
 struct InboxCommandTests {
+    @Test func palettePrioritizesExactShortcutsOverPartialNameMatches() {
+        #expect(InboxCommand.matches("d").first == .diff)
+        #expect(InboxCommand.matches("visualization") == [.visualize])
+        #expect(InboxCommand.matches("no match").isEmpty)
+    }
+
     func shortcut(_ text: String, keyCode: UInt16 = 0, mods: NSEvent.ModifierFlags = [],
                   typing: Bool = false, repeatKey: Bool = false) -> InboxCommand? {
         let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: mods,

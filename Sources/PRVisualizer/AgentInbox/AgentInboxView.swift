@@ -1,0 +1,204 @@
+import PRCore
+import SwiftUI
+
+struct AgentInboxView: View {
+    let session: AgentSession
+    let workspace: Workspace
+    let back: () -> Void
+    let open: (PullRequest, VisualMode?) -> Void
+    @FocusState private var searching: Bool
+    @State private var panel: Panel?
+    @State private var focusEvidence = 0
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.colorScheme) private var scheme
+
+    private enum Panel: Identifiable {
+        case commands, activity, snooze(InboxItem), styles(InboxItem), compose(ReviewDraft)
+        case patch([ChangedFile], ChangedFile, PatchReference?)
+
+        var id: String {
+            switch self {
+            case .commands: "commands"
+            case .activity: "activity"
+            case .snooze: "snooze"
+            case .styles: "styles"
+            case .compose: "compose"
+            case .patch: "patch"
+            }
+        }
+    }
+
+    private var current: InboxItem? { session.current }
+    private var evidenceID: String {
+        guard let current else { return "" }
+        return current.evidenceKey + current.ci + String(current.stale)
+    }
+
+    var body: some View {
+        GeometryReader { proxy in
+            HStack(spacing: 0) {
+                InboxSidebar(session: session, search: $searching,
+                             commands: { panel = .commands }, activity: { panel = .activity })
+                    .frame(width: min(530, proxy.size.width * 0.35))
+                Divider()
+                VStack(spacing: 0) {
+                    if let warning = session.warning { banner(warning, caution: true) }
+                    if let notice = session.notice { banner(notice, caution: false) }
+                    if let item = current {
+                        InboxDetail(session: session, item: item, workspace: workspace, focusEvidence: focusEvidence,
+                                    inspect: inspect, visualize: { perform(.visualize) }, open: { perform(.open) })
+                            .id(item.evidenceKey)
+                        Divider()
+                        footer(item)
+                    } else {
+                        ContentUnavailableView {
+                            Label(session.refreshing ? "Checking GitHub…" : "No PR selected", systemImage: "tray")
+                        } description: {
+                            Text(session.source != nil && session.repositories.isEmpty
+                                ? "Choose repositories using the toolbar." : "Choose another queue or press ⌘K to find commands.")
+                        }
+                    }
+                }.frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .tint(VisualMode.sketchbook.accent(in: scheme))
+        .background(InboxKeys { event, editing in
+            guard panel == nil, let command = InboxCommand.shortcut(event, typing: editing || searching) else { return false }
+            if enabled(command) { perform(command) }
+            return true
+        })
+        .sheet(item: $panel, content: sheet)
+        .task(id: phase) {
+            guard session.source != nil else { return }
+            if phase == .active || session.updated == nil { session.refresh() }
+            while !Task.isCancelled {
+                do { try await Task.sleep(for: .seconds(phase == .active ? 30 : 120)) }
+                catch { return }
+                session.refresh()
+            }
+        }
+        .task(id: evidenceID) { await session.loadEvidence() }
+        .onDisappear { session.cancelAnalysis() }
+    }
+
+    private func banner(_ message: String, caution: Bool) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: caution ? "exclamationmark.triangle" : "info.circle")
+            Text(verbatim: message).lineLimit(2).help(message)
+            Spacer(minLength: 0)
+            if let retry = session.retryAfter, retry > .now { Text(retry, style: .time) }
+            else if caution { Button("Refresh") { session.refresh() }.disabled(session.refreshing) }
+            else {
+                Button("Activity") { panel = .activity }
+                IconButton(title: "Dismiss", systemImage: "xmark") { session.notice = nil }
+            }
+        }
+        .padding(.horizontal, 16).frame(minHeight: 36).font(.callout)
+        .background((caution ? Color.orange : .secondary).opacity(0.1))
+    }
+
+    private func footer(_ item: InboxItem) -> some View {
+        HStack(spacing: 8) {
+            if session.source == nil {
+                Label("Sample · Reviews disabled", systemImage: "lock").foregroundStyle(.secondary)
+            } else if session.draft(.comment) != nil {
+                action(.approve)
+                action(.changes)
+                action(.comment)
+            } else {
+                Button(session.queue.marks[item.revision] == .uncertain ? "Check unconfirmed review" :
+                       session.queue.marks[item.revision] == .sending ? "Sending · Activity" : "Refresh to review") {
+                    if session.queue.marks[item.revision] != nil { panel = .activity } else { session.refresh() }
+                }
+            }
+            Spacer(minLength: 0)
+            action(.diff, "Diff")
+            action(.snooze, session.queue.snoozes[item.revision] != nil ? "Wake" : "Snooze")
+        }
+        .padding(.horizontal, 16).frame(height: 52).background(Color(nsColor: .windowBackgroundColor))
+    }
+
+    private func action(_ command: InboxCommand, _ title: String? = nil) -> some View {
+        Button { perform(command) } label: {
+            HStack(spacing: 6) {
+                Text(verbatim: title ?? command.rawValue)
+                Text(verbatim: command.key).font(.caption.monospaced()).foregroundStyle(.secondary)
+            }.lineLimit(1)
+        }.controlSize(.regular).disabled(!enabled(command))
+    }
+
+    private func inspect(_ file: ChangedFile, _ line: Int?) {
+        guard let files = session.files, files.contains(file) else { return }
+        panel = .patch(files, file, line.map { PatchReference(path: file.path, line: $0) })
+    }
+
+    private func enabled(_ action: InboxCommand) -> Bool {
+        switch action {
+        case .approve, .changes, .comment: session.draft(.comment) != nil
+        case .snooze: current.map { session.queue.marks[$0.revision]?.needsAttention != true &&
+            session.queue.marks[$0.revision] != .sending } ?? false
+        case .next, .previous: !session.queue.visible.isEmpty
+        case .evidence, .diff: session.files?.isEmpty == false
+        case .open, .visualize: current != nil && !workspace.applying
+        case .refresh: session.source != nil && !session.refreshing && (session.retryAfter ?? .distantPast) <= .now
+        case .new: !session.queue.arrivals.isEmpty
+        default: true
+        }
+    }
+
+    private func perform(_ action: InboxCommand) {
+        guard enabled(action) else { return }
+        searching = action == .filter
+        panel = nil
+        switch action {
+        case .review: session.queue.choose(.review)
+        case .waiting: session.queue.choose(.waiting)
+        case .snoozed: session.queue.choose(.snoozed)
+        case .all: session.queue.choose(.all)
+        case .new: session.queue.revealArrivals()
+        case .filter: break
+        case .next: session.queue.move(1)
+        case .previous: session.queue.move(-1)
+        case .commands: panel = .commands
+        case .activity: panel = .activity
+        case .refresh: session.refresh()
+        case .evidence: focusEvidence += 1
+        case .back: back()
+        case .diff: if let file = session.files?.first { inspect(file, nil) }
+        case .open: if let current { open(current.pull, nil) }
+        case .visualize: if let current { panel = .styles(current) }
+        case .snooze:
+            guard let current else { return }
+            if session.queue.snoozes[current.revision] != nil { session.snooze(until: nil) }
+            else { panel = .snooze(current) }
+        case .approve, .changes, .comment:
+            let verdict: ReviewVerdict = action == .approve ? .approve : action == .changes ? .changes : .comment
+            if let draft = session.draft(verdict) { panel = .compose(draft) }
+        }
+    }
+
+    @ViewBuilder private func sheet(_ panel: Panel) -> some View {
+        switch panel {
+        case .commands: InboxPalette(enabled: enabled, perform: perform)
+        case .activity: ReviewActivity(session: session)
+        case .patch(let files, let file, let link): PatchViewer(files: files, selected: file, citation: link)
+        case .compose(let draft):
+            ReviewComposer(draft: draft, stillCurrent: session.isCurrent(draft)) { reviewed in
+                self.panel = nil
+                session.confirm(reviewed)
+            }
+        case .snooze(let item):
+            SnoozeOptions(title: item.pull.title) { date in
+                self.panel = nil
+                if current?.revision == item.revision, date > .now { session.snooze(until: date) }
+                else { session.notice = "This revision or time changed. Choose a new snooze." }
+            }
+        case .styles(let item):
+            VisualOptions { style in
+                self.panel = nil
+                if current?.evidenceKey == item.evidenceKey { open(item.pull, style) }
+                else { session.notice = "The PR changed. Reopen the latest revision." }
+            }
+        }
+    }
+}

@@ -321,7 +321,7 @@ extension Workspace {
         switch change {
         case .squash:
             let commit = try await service.squash(target, account: login)
-            message = "Squash merged #\(pull.number) into \(pull.base) · \(commit.prefix(7))"
+            message = "Merged #\(pull.number) into \(pull.base) · \(commit.prefix(7))"
         case .update:
             try await service.updateBranch(target, account: login)
             message = "GitHub accepted the update for #\(pull.number). Checks may restart."

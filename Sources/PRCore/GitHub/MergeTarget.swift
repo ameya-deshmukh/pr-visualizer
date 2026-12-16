@@ -2,7 +2,12 @@ import Foundation
 
 extension GitHubFailure {
     static let changed = GitHubFailure("The PR or its base changed. Refresh and review the latest revision.")
-    static let writeFailed = GitHubFailure("GitHub didn’t confirm the change. Refresh before retrying. Check write access, required reviews, checks and repository merge settings.")
+}
+
+struct UnconfirmedWrite: LocalizedError {
+    var errorDescription: String? {
+        "GitHub may still complete the change. Check the PR on GitHub and refresh before trying again."
+    }
 }
 
 /// The exact PR and base the reviewer saw. Never infer readiness from the open PR list.
@@ -32,6 +37,8 @@ struct PullRevision: Decodable {
     let number: Int?
     let state, mergeableState: String?
     let draft, mergeable: Bool?
+    let merged: Bool?
+    let mergeCommitSha: String?
 
     func target(for pull: PullRequest) -> MergeTarget? {
         guard let base, let state, let draft, number == pull.number,
@@ -58,6 +65,28 @@ struct PullRevision: Decodable {
 }
 
 extension GitHubClient {
+    static func checkWriteStatus(_ status: Int?) throws {
+        switch status {
+        case 200, 202: return
+        case 401: throw GitHubFailure("GitHub rejected your credentials. Reconnect your account.")
+        case 403, 404: throw GitHubFailure("Check repository access, write permissions and GitHub rate limits.")
+        case 405: throw GitHubFailure("GitHub blocked the merge. Check required reviews, checks and squash settings.")
+        case 409, 422: throw GitHubFailure.changed
+        case 429: throw GitHubFailure("GitHub’s rate limit was reached. Wait before refreshing.")
+        default: throw UnconfirmedWrite()
+        }
+    }
+
+    private func submit(_ path: String, _ fields: [String: String]) async throws -> Data {
+        try Task.checkCancellation()
+        do { return try await put(path, fields) }
+        catch let rejection as GitHubFailure { throw rejection }
+        catch {
+            try Task.checkCancellation()
+            throw UnconfirmedWrite()
+        }
+    }
+
     package func mergeTarget(for pull: PullRequest) async throws -> MergeTarget {
         guard Self.isValidRepository(pull.repository), pull.number > 0 else { throw GitHubFailure.changed }
         let live: PullRevision = try await decode(pull.endpoint)
@@ -76,18 +105,42 @@ extension GitHubClient {
     package func squash(_ target: MergeTarget, account: String) async throws -> String {
         guard target.canSquash else { throw GitHubFailure.changed }
         try await verify(target, account: account)
-        let data = try await put(target.pull.endpoint + "/merge",
-                                 ["merge_method": "squash", "sha": target.pull.headSHA])
-        struct Result: Decodable { let merged: Bool; let sha: String }
-        guard let result = try? JSONDecoder().decode(Result.self, from: data), result.merged,
-              result.sha.wholeMatch(of: /[0-9a-f]{40}/) != nil else { throw GitHubFailure.writeFailed }
-        return result.sha
+        do { return try await submitSquash(target) }
+        catch is UnconfirmedWrite { return try await confirmMerge(target, account: account) }
+    }
+
+    private func confirmMerge(_ target: MergeTarget, account: String) async throws -> String {
+        let live: PullRevision
+        do {
+            guard try await login() == account else { throw UnconfirmedWrite() }
+            live = try await decode(target.pull.endpoint)
+        } catch {
+            try Task.checkCancellation()
+            throw UnconfirmedWrite()
+        }
+        // A merge advances the base. Check the destination branch and the exact reviewed head.
+        guard live.target(for: target.pull)?.sameRepository == target.sameRepository,
+              live.state == "closed", live.merged == true,
+              let sha = live.mergeCommitSha, sha.wholeMatch(of: /[0-9a-f]{40}/) != nil else {
+            throw UnconfirmedWrite()
+        }
+        return sha
+    }
+
+    private func submitSquash(_ target: MergeTarget) async throws -> String {
+        let data = try await submit(target.pull.endpoint + "/merge",
+                                    ["merge_method": "squash", "sha": target.pull.headSHA])
+        struct Result: Decodable { let merged: Bool; let sha: String? }
+        guard let result = try? JSONDecoder().decode(Result.self, from: data) else { throw UnconfirmedWrite() }
+        guard result.merged else { throw GitHubFailure("GitHub declined the merge. Check the PR and refresh.") }
+        guard let sha = result.sha, sha.wholeMatch(of: /[0-9a-f]{40}/) != nil else { throw UnconfirmedWrite() }
+        return sha
     }
 
     package func updateBranch(_ target: MergeTarget, account: String) async throws {
         guard target.canUpdate else { throw GitHubFailure.changed }
         try await verify(target, account: account)
-        _ = try await put(target.pull.endpoint + "/update-branch", ["expected_head_sha": target.pull.headSHA])
+        _ = try await submit(target.pull.endpoint + "/update-branch", ["expected_head_sha": target.pull.headSHA])
     }
 }
 

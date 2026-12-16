@@ -31,6 +31,7 @@ enum GitHubToken {
     // Reuse connections across pages without sharing credentials, cookies or cached PR content.
     private static let session: URLSession = {
         let configuration = URLSessionConfiguration.ephemeral
+        configuration.timeoutIntervalForResource = 45
         configuration.urlCache = nil
         configuration.httpCookieStorage = nil
         configuration.urlCredentialStorage = nil
@@ -74,13 +75,15 @@ enum GitHubToken {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.httpBody = try JSONEncoder().encode(put)
         }
+        try Task.checkCancellation()
         let (data, response) = try await session.data(for: request)
-        switch (response as? HTTPURLResponse)?.statusCode {
+        let status = (response as? HTTPURLResponse)?.statusCode
+        if put != nil {
+            try GitHubClient.checkWriteStatus(status)
+            return data
+        }
+        switch status {
         case 200: return data
-        case 202 where put != nil: return data
-        case 409, 422: throw GitHubFailure.changed
-        case 405: throw GitHubFailure("GitHub blocked the merge. Check required reviews, checks and squash settings.")
-        case _ where put != nil: throw GitHubFailure.writeFailed
         case 401: throw GitHubFailure("GitHub rejected the token. Check its value and expiration.")
         case 403, 404:
             throw GitHubFailure("Check the repository name, token access, Pull requests read permission and rate limit.")

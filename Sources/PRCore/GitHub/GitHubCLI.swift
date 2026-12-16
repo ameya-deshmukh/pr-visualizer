@@ -15,6 +15,7 @@ enum GitHubCLI {
         process.executableURL = try executable()
         var args = ["api", "--hostname", "github.com", "--method", put == nil ? "GET" : "PUT", path]
         if let put {
+            args.append("--include")
             for (key, value) in put { args += ["--raw-field", "\(key)=\(value)"] }
         }
         process.arguments = args
@@ -23,38 +24,37 @@ enum GitHubCLI {
         environment["GH_NO_UPDATE_NOTIFIER"] = "1"
         environment["PATH"] = "/usr/bin:/bin:/usr/sbin:/sbin"
         process.environment = environment
-        process.standardInput = FileHandle.nullDevice
-        process.standardError = FileHandle.nullDevice
         return process
     }
 
     static func request(_ path: String, put: [String: String]? = nil) async throws -> Data {
-        let process = try command(path, put: put)
-        let output = Pipe()
-        process.standardOutput = output
-        try Task.checkCancellation()
-        do { try process.run() }
-        catch { throw GitHubFailure("Unable to start GitHub CLI.") }
+        try await run(command(path, put: put), writing: put != nil)
+    }
 
-        let timer = Task {
-            try await Task.sleep(for: .seconds(45))
-            if process.isRunning { process.terminate() }
-        }
-        defer { timer.cancel() }
-        let data = await withTaskCancellationHandler {
-            await withCheckedContinuation { continuation in
-                DispatchQueue.global(qos: .utility).async {
-                    let data = output.fileHandleForReading.readDataToEndOfFile()
-                    process.waitUntilExit()
-                    continuation.resume(returning: data)
-                }
+    static func run(_ process: Process, writing: Bool, timeout: Duration = .seconds(45)) async throws -> Data {
+        let data: Data, status: Int32
+        do {
+            (data, status) = try await BoundedProcess.run(process, input: Data(), timeout: timeout,
+                                                         limit: writing ? 1024 * 1024 : 64 * 1024 * 1024)
+        } catch {
+            try Task.checkCancellation()
+            if writing { throw UnconfirmedWrite() }
+            switch error {
+            case BoundedProcess.Failure.timeout: throw GitHubFailure("GitHub CLI timed out. Check your connection and refresh.")
+            case BoundedProcess.Failure.limit: throw GitHubFailure("The GitHub response was too large to load.")
+            default: throw GitHubFailure("Couldn’t run GitHub CLI. Check your installation.")
             }
-        } onCancel: {
-            if process.isRunning { process.terminate() }
         }
-        try Task.checkCancellation()
-        guard process.terminationStatus == 0 else {
-            if put != nil { throw GitHubFailure.writeFailed }
+        if writing {
+            // gh exits nonzero for both HTTP rejections and lost connections. Only trust the HTTP status.
+            let header = String(decoding: data.prefix(64), as: UTF8.self).split(separator: " ")
+            guard header.count >= 2, header[0].hasPrefix("HTTP/") else { throw UnconfirmedWrite() }
+            try GitHubClient.checkWriteStatus(Int(header[1]))
+            guard status == 0, let boundary = data.range(of: Data("\r\n\r\n".utf8)) ?? data.range(of: Data("\n\n".utf8))
+            else { throw UnconfirmedWrite() }
+            return Data(data[boundary.upperBound...])
+        }
+        guard status == 0 else {
             throw GitHubFailure("GitHub CLI failed. Check gh auth status, your connection and repository access.")
         }
         return data

@@ -3,6 +3,12 @@ import Testing
 @testable import PRVisualizer
 
 struct StudioThemeTests {
+    @Test func appearanceFollowsSystemUnlessExplicitlyOverridden() {
+        #expect(StudioScheme.automatic.preferred == nil)
+        #expect(StudioScheme.dark.preferred == .dark)
+        #expect(StudioScheme.light.preferred == .light)
+    }
+
     @Test func accessibilitySettingsKeepTheChosenHueAndDensity() {
         let theme = StudioTheme(hue: .blue, material: .glass, dark: true, compact: true)
         for pair in [(true, false), (false, true), (true, true)] {

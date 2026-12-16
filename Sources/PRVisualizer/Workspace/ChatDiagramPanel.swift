@@ -41,7 +41,7 @@ struct VisualizeChatButton: View {
         window.isRestorable = false
         window.hidesOnDeactivate = false
         window.worksWhenModal = true
-        window.contentViewController = NSHostingController(rootView: ChatDiagramPanel(workspace: workspace))
+        window.contentViewController = NSHostingController(rootView: ChatDiagramPanel(workspace: workspace).modifier(StudioScope()))
         window.contentMinSize = NSSize(width: 550, height: 360)
         window.setContentSize(NSSize(width: 960, height: 710))
         if let owner = NSApp.keyWindow, let screen = owner.screen,
@@ -57,17 +57,25 @@ struct VisualizeChatButton: View {
 
 private struct ChatDiagramPanel: View {
     let workspace: Workspace
-    @Environment(\.colorScheme) private var scheme
+    @Environment(\.studio) private var studio
     private var chat: DiagramQuestions { workspace.questions }
     private var images: Int { chat.chatRequest?.images.count ?? 0 }
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 12) {
+            HStack(spacing: 11) {
+                Image(systemName: "bubble.left.and.bubble.right.fill")
+                    .symbolRenderingMode(.hierarchical)
+                    .font(.system(size: studio.compact ? 15 : 18))
+                    .foregroundStyle(studio.accent)
+                    .frame(width: studio.compact ? 32 : 38, height: studio.compact ? 32 : 38)
+                    .background(studio.accent.opacity(0.12), in: Circle())
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
                     let title = chat.picture?.exploration.active?.prompt ?? chat.selection?.text ?? ""
-                    Text(verbatim: title).font(.headline).lineLimit(1).truncationMode(.middle).help(title)
-                    Text(status).font(.callout).foregroundStyle(.secondary)
+                    Text(verbatim: title).font(.system(size: 15, weight: .semibold))
+                        .lineLimit(1).truncationMode(.middle).help(title)
+                    Text(status).font(.callout).foregroundStyle(.secondary).lineLimit(1).help(status)
                 }
                 Spacer(minLength: 0)
                 if chat.drawing {
@@ -77,8 +85,7 @@ private struct ChatDiagramPanel: View {
                     generateButton
                 }
             }
-            .padding(.horizontal, 18).frame(height: 62)
-            Divider()
+            .padding(.horizontal, 5).frame(height: studio.compact ? 50 : 66)
             if let error = chat.pictureError {
                 Label(error, systemImage: "exclamationmark.triangle").padding(12)
                     .frame(maxWidth: .infinity, alignment: .leading).background(.orange.opacity(0.1))
@@ -86,22 +93,24 @@ private struct ChatDiagramPanel: View {
             if let picture = chat.picture {
                 ChatPictureView(picture: picture, turns: chat.turns)
                     .id(picture.id)
-                Divider()
                 ChatExampleBar(workspace: workspace, view: picture.exploration)
                     .id(picture.id)
             } else {
                 VStack(spacing: 14) {
                     Image(systemName: "point.3.connected.trianglepath.dotted").font(.system(size: 36))
-                        .foregroundStyle(workspace.mode.accent(in: scheme))
+                        .foregroundStyle(studio.accent)
                     Text(chat.drawing ? "Drawing your conversation…" : "Visualize this conversation")
                         .font(.title2.bold())
                     Text(workspace.chatDisclosure).foregroundStyle(.secondary).frame(maxWidth: 390)
                     if !chat.drawing { generateButton.controlSize(.large) }
                 }
                 .multilineTextAlignment(.center).frame(maxWidth: .infinity, maxHeight: .infinity)
+                .studioPanel(cornerRadius: 18)
             }
         }
-        .tint(workspace.mode.accent(in: scheme))
+        .padding(.horizontal, studio.rowInset)
+        .padding(.bottom, studio.rowInset)
+        .background(studio.canvas)
     }
 
     private var status: String {
@@ -128,7 +137,14 @@ private struct ChatDiagramPanel: View {
                     }
                 }
             } else {
-                Button(label, systemImage: "arrow.clockwise") { chat.visualizeChat(in: workspace) }
+                Button { chat.visualizeChat(in: workspace) } label: {
+                    Label(label, systemImage: chat.picture == nil ? "sparkles" : "arrow.clockwise")
+                        .font(.callout.weight(.semibold)).foregroundStyle(studio.accent)
+                        .padding(.horizontal, 14).frame(height: studio.compact ? 29 : 34)
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .studioGlass(cornerRadius: 18, interactive: true)
             }
         }
         .fixedSize().disabled(chat.asking || chat.picture?.exploration.working == true).help(workspace.chatDisclosure)

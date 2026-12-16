@@ -37,12 +37,12 @@ struct ChatMap {
             let cards = example.steps.enumerated().map { index, step in
                 let node = step.node > 0 ? diagram.nodes[step.node - 1] : nil
                 let first = index == 0
-                let scene = node == nil
-                    ? Sketchbook.Scene(first ? .window : .receipt, step.value, step.title)
-                    : scenes[step.node - 1]
+                let asset = node == nil ? nil : scenes[step.node - 1]
+                let scene = Sketchbook.Scene(asset?.drawing ?? (first ? .window : .receipt),
+                                            step.value, step.title, mark: asset?.mark ?? .none)
                 return ChatRoute.Card(parent: first ? nil : index - 1, source: node == nil ? nil : step.node - 1,
                     kind: node?.kind ?? (first ? .subject : .outcome), scene: scene,
-                    relation: "\(index + 1) · " + (node?.label ?? (first ? "Trigger" : "Result")),
+                    relation: node?.relation ?? (first ? "Trigger" : "Result"),
                     title: step.title, detail: step.detail, replies: node?.replies ?? [], value: step.value)
             }
             return ChatRoute(title: example.title, takeaway: example.answer, cards: cards)

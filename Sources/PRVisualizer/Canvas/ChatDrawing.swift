@@ -87,12 +87,14 @@ struct ChatDrawing: View {
     @ViewBuilder
     private func card(_ index: Int) -> some View {
         let node = route.cards[index]
+        let relation = route.isExample && layout.style != .walkthrough
+            ? "\(index + 1) · \(node.relation)" : node.relation
         let (color, icon) = tone(node.kind)
         let shape = RoundedRectangle(cornerRadius: 15)
         if layout.style == .sketchbook {
             let ink: SketchInk = node.kind == .caution ? .before : node.kind == .outcome ? .after : .start
             VStack(spacing: 3) {
-                Text(verbatim: node.relation).font(.custom("Figtree-Bold", size: 13)).foregroundStyle(ink.accent)
+                Text(verbatim: relation).font(.custom("Figtree-Bold", size: 13)).foregroundStyle(ink.accent)
                 SketchPlate(scene: node.scene, ink: ink).frame(height: 85)
                 Text(verbatim: node.title).font(.custom("CaveatRoman-Bold", size: 21))
                     .lineLimit(2).background(SketchMarker().fill(ink.marker))
@@ -102,12 +104,12 @@ struct ChatDrawing: View {
         } else {
             Group {
                 switch layout.style {
-                case .impact: impact(node, color: color, files: layout.files[index])
+                case .impact: impact(node, relation: relation, color: color, files: layout.files[index])
                 case .walkthrough:
                     HStack(alignment: .top, spacing: 12) {
                         Text(String(format: "%02d", index + 1)).font(.system(size: 24, weight: .bold, design: .rounded))
                             .foregroundStyle(color)
-                        description(node, color: color)
+                        description(node, relation: relation, color: color)
                     }
                 case .eagle:
                     HStack(spacing: 10) {
@@ -115,14 +117,14 @@ struct ChatDrawing: View {
                             .frame(width: 42, height: 42).foregroundStyle(color)
                             .background(color.opacity(0.13), in: Circle())
                             .overlay(Circle().stroke(color.opacity(0.36)))
-                        description(node, color: color)
+                        description(node, relation: relation, color: color)
                     }
                 default:
                     VStack(alignment: .leading, spacing: 7) {
                         HStack(spacing: 6) {
                             Image(systemName: icon).frame(width: 25, height: 25)
                                 .background(color.opacity(0.13), in: Circle())
-                            Text(verbatim: node.relation).lineLimit(1)
+                            Text(verbatim: relation).lineLimit(1)
                             Spacer(minLength: 0)
                             if !node.replies.isEmpty {
                                 Image(systemName: "quote.bubble")
@@ -152,18 +154,18 @@ struct ChatDrawing: View {
             .foregroundStyle(ink.opacity(0.82)).lineLimit(4)
     }
 
-    private func description(_ node: ChatRoute.Card, color: Color) -> some View {
+    private func description(_ node: ChatRoute.Card, relation: String, color: Color) -> some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text(verbatim: node.relation).font(.system(size: 12, weight: .bold)).foregroundStyle(color).lineLimit(1)
+            Text(verbatim: relation).font(.system(size: 12, weight: .bold)).foregroundStyle(color).lineLimit(1)
             title(node)
             if !layout.overview { detail(node) }
         }
     }
 
-    private func impact(_ node: ChatRoute.Card, color: Color, files: Int) -> some View {
+    private func impact(_ node: ChatRoute.Card, relation: String, color: Color, files: Int) -> some View {
         let maximum = max(1, layout.files.max() ?? 0)
         return HStack(spacing: 16) {
-            Text(verbatim: node.relation).font(.callout.weight(.semibold)).foregroundStyle(color).frame(width: 100)
+            Text(verbatim: relation).font(.callout.weight(.semibold)).foregroundStyle(color).frame(width: 100)
             VStack(alignment: .leading, spacing: 4) {
                 title(node)
                 if !layout.overview { detail(node) }

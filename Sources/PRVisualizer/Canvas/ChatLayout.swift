@@ -36,7 +36,7 @@ struct ChatLayout {
             }
         } else if cards.indices.dropFirst().allSatisfy({ cards[$0].parent == $0 - 1 }),
                   style == .walkthrough || cards.count > 3 {
-            let columns = style == .walkthrough ? 2 : 3
+            let columns = style == .walkthrough && cards.count != 3 ? 2 : 3
             for i in cards.indices {
                 let line = i / columns
                 let slot = line.isMultiple(of: 2) ? i % columns : columns - 1 - i % columns

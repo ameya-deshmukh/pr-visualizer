@@ -65,7 +65,8 @@ private struct ChatDiagramPanel: View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(verbatim: chat.selection?.text ?? "").font(.headline).lineLimit(1).truncationMode(.middle)
+                    let title = chat.picture?.exploration.active?.prompt ?? chat.selection?.text ?? ""
+                    Text(verbatim: title).font(.headline).lineLimit(1).truncationMode(.middle).help(title)
                     Text(status).font(.callout).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)
@@ -84,6 +85,9 @@ private struct ChatDiagramPanel: View {
             }
             if let picture = chat.picture {
                 ChatPictureView(picture: picture, turns: chat.turns)
+                    .id(picture.id)
+                Divider()
+                ChatExampleBar(workspace: workspace, view: picture.exploration)
                     .id(picture.id)
             } else {
                 VStack(spacing: 14) {
@@ -127,6 +131,6 @@ private struct ChatDiagramPanel: View {
                 Button(label, systemImage: "arrow.clockwise") { chat.visualizeChat(in: workspace) }
             }
         }
-        .fixedSize().disabled(chat.asking).help(workspace.chatDisclosure)
+        .fixedSize().disabled(chat.asking || chat.picture?.exploration.working == true).help(workspace.chatDisclosure)
     }
 }

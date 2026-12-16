@@ -27,7 +27,8 @@ private let trace = """
     #expect(route.cards.map(\.parent) == [nil, 0, 1])
     #expect(route.cards.map(\.source) == [nil, 2, nil])
     #expect(route.cards.map(\.replies) == [[], [1], []])
-    #expect(route.cards[1].scene == map.scenes[2])
+    #expect(route.cards[1].scene.drawing == map.scenes[2].drawing)
+    #expect(route.cards[1].scene.label == "Friday" && map.scenes[2].label == "Draft")
 }
 
 @Test func playbackKeepsAlternativeOutcomesSeparateAndReplaysTheSelectedPath() throws {

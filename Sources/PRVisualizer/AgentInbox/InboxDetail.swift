@@ -151,7 +151,7 @@ struct InboxDetail: View {
 
     @ViewBuilder private var brief: some View {
         let state = BriefState(item.brief, files: session.files)
-        VStack(alignment: .leading, spacing: 11) {
+        VStack(alignment: .leading, spacing: studio.compact ? 9 : 13) {
             if analysis != nil {
                 Picker("Brief", selection: $independent) {
                     Text("Author").tag(false)
@@ -161,7 +161,7 @@ struct InboxDetail: View {
             if independent, let result = analysis {
                 claims(result.change, result.risk, source: workspace.harness.name)
                 Text("Test gap").bold() + Text(verbatim: "  " + result.gap)
-                references(result.evidence)
+                InboxCitations(links: result.evidence, files: session.files ?? [], inspect: inspect)
             } else {
                 switch state {
                 case .absent:
@@ -170,10 +170,12 @@ struct InboxDetail: View {
                         .foregroundStyle(.secondary)
                 case .mismatched:
                     Label("Couldn’t verify the cited lines in this patch.", systemImage: "exclamationmark.triangle")
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(warning)
                 case .checking(let author), .cited(let author):
                     claims(author.change, author.risk, source: "Author brief · \(author.agent)")
-                    if case .cited = state { references(author.evidence) }
+                    if case .cited = state {
+                        InboxCitations(links: author.evidence, files: session.files ?? [], inspect: inspect)
+                    }
                     else {
                         Text(item.stale || session.detailError != nil ? "Citations unverified" : "Checking cited lines…")
                             .font(.callout).foregroundStyle(.secondary)
@@ -184,37 +186,28 @@ struct InboxDetail: View {
     }
 
     private func claims(_ change: String, _ risk: String, source: String) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
+        VStack(alignment: .leading, spacing: studio.compact ? 4 : 6) {
             HStack {
-                Text("What changed").fontWeight(.semibold)
+                Text("What changed").fontWeight(.semibold).accessibilityAddTraits(.isHeader)
                 Spacer()
-                Text(verbatim: source).font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
+                Text(verbatim: source).font(.callout).foregroundStyle(.secondary)
             }
-            Text(verbatim: change).lineSpacing(2).textSelection(.enabled)
-            Text("What could break").fontWeight(.semibold).padding(.top, 6)
-            Text(verbatim: risk).lineSpacing(2).textSelection(.enabled)
+            Text(verbatim: change).textSelection(.enabled)
+            HStack(spacing: 6) {
+                Text("What could break").fontWeight(.semibold).accessibilityAddTraits(.isHeader)
+                Image(systemName: "exclamationmark.triangle").font(.callout).foregroundStyle(warning).accessibilityHidden(true)
+            }
+            .padding(.top, studio.compact ? 5 : 8)
+            Text(verbatim: risk).textSelection(.enabled)
         }
-    }
-
-    private func references(_ links: [PatchReference]) -> some View {
-        HStack(spacing: 14) {
-            ForEach(links, id: \.self) { link in
-                if let file = session.files?.first(where: { $0.path == link.path }) {
-                    Button { inspect(file, link.line) } label: {
-                        HStack(spacing: 4) {
-                            Image(systemName: "doc.text")
-                            Text(verbatim: file.path).lineLimit(1).truncationMode(.middle)
-                            Text("L\(link.line) ↗").fixedSize()
-                        }
-                    }.buttonStyle(.plain).help(file.path)
-                }
-            }
-        }.font(.system(size: 12)).foregroundStyle(accent)
+        .font(.system(size: studio.compact ? 13 : 14)).lineSpacing(studio.compact ? 1 : 3)
     }
 
     private var independentControls: some View {
         VStack(alignment: .leading, spacing: 7) {
             Divider().padding(.bottom, 4)
+            Text("Analysis sends the title, description, file names and patch excerpts to \(workspace.harness.name) through your CLI. Usage limits apply.")
+                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 10) {
                 Picker("Provider", selection: $workspace.harness) {
                     ForEach(Harness.allCases, id: \.self) { Text(verbatim: $0.name).tag($0) }
@@ -227,11 +220,37 @@ struct InboxDetail: View {
                         .disabled(item.stale || session.files?.isEmpty != false)
                 } else { Text("Available above").foregroundStyle(.secondary) }
             }
-            Text("Analysis sends the title, description, file names and patch excerpts to \(workspace.harness.name) through your CLI. Usage limits apply.")
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if let error = session.analysisError {
-                Text(verbatim: error).font(.callout).foregroundStyle(.orange).textSelection(.enabled)
+                Text(verbatim: error).font(.callout).foregroundStyle(warning).textSelection(.enabled)
             }
         }
+    }
+}
+
+struct InboxCitations: View {
+    let links: [PatchReference]
+    let files: [ChangedFile]
+    let inspect: (ChangedFile, Int?) -> Void
+    @Environment(\.studio) private var studio
+
+    var body: some View {
+        let column = GridItem(.flexible(), spacing: 16, alignment: .leading)
+        LazyVGrid(columns: Array(repeating: column, count: links.count > 1 ? 2 : 1), spacing: 8) {
+            ForEach(links, id: \.self) { link in
+                if let file = files.first(where: { $0.path == link.path }) {
+                    Button { inspect(file, link.line) } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: "doc.text")
+                            Text(verbatim: file.path).lineLimit(1).truncationMode(.head)
+                            Text(verbatim: "L\(link.line)").fontWeight(.medium).fixedSize()
+                            Image(systemName: "arrow.up.right").imageScale(.small)
+                        }
+                    }
+                    .buttonStyle(.plain).help(file.path)
+                    .accessibilityLabel("\(file.path), line \(link.line)")
+                }
+            }
+        }
+        .font(.system(size: 11.5, design: .monospaced)).foregroundStyle(studio.accent)
     }
 }

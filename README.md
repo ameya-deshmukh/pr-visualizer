@@ -5,14 +5,6 @@
 <p align="center"><strong>A Mac inbox for pull requests from your coding agents.</strong><br>
 Read the claim, check the patch and send a decision from the keyboard.</p>
 
-<p align="center">
-  <a href="#try-it-on-your-mac">Get started</a> &nbsp; · &nbsp;
-  <a href="#screenshots">Screenshots</a> &nbsp; · &nbsp;
-  <a href="docs/agent-inbox.md">Agent setup</a> &nbsp; · &nbsp;
-  <a href="docs/guide.md">User guide</a> &nbsp; · &nbsp;
-  <a href="https://github.com/ameya-deshmukh/superagent/releases/latest">Releases</a>
-</p>
-
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/inbox-pilot-dark.webp"><img src="docs/images/inbox-pilot-light.webp" width="100%" alt="Five PRs in superagent. The selected change passed CI, but its author cites a line the tests missed."></picture>
 
 *Fictional PRs and simulated coverage. The screenshots follow your light or dark appearance.*
@@ -29,18 +21,16 @@ An agent opens **Keep drafts in sync across tabs**. CI passes. You move a meetin
 | --- | --- |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/patch-dark.png"><img src="docs/images/patch-light.png" width="100%" alt="Line 6 rejects a timestamp less than or equal to the local one."></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/inbox-confirm-dark.webp"><img src="docs/images/inbox-confirm-light.webp" width="100%" alt="The reviewer requests a test of simultaneous saves on a self-authored PR."></picture> |
 
-[How agents add a brief](docs/agent-inbox.md#add-a-brief-to-a-pr) · [How coverage is measured](docs/agent-inbox.md#read-changed-line-coverage) · [Local feedback delivery](docs/agent-inbox.md#private-feedback-on-this-mac)
-
 ## See the change play out
 
 Press <kbd>V</kbd> and choose **Sketchbook**. Watch the same save before and after the change. Click the broadcast and ask why the receiver might skip an update. Follow the answer back to the patch.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/sketchbook-dark.webp"><img src="docs/images/sketchbook-light.webp" width="100%" alt="Before the change, Tab B still says Monday. After the change, it receives Tuesday if no local edit is pending."></picture>
 
-| [Eagle’s Eye](docs/gallery.md#eagles-eye) · Follow one request | [Change map](docs/gallery.md#change-map) · Trace dependencies |
+| Eagle’s Eye · Follow one request | Change map · Trace dependencies |
 | --- | --- |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/eagle-dark.webp"><img src="docs/images/eagle-light.webp" width="100%" alt="A save moves through the editor, storage and sync channel to the other window."></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/flow-dark.webp"><img src="docs/images/flow-light.webp" width="100%" alt="Timestamping the draft enables sending updates and protecting edits."></picture> |
-| **[Impact](docs/gallery.md#impact) · Pick where to start** | **[Walkthrough](docs/gallery.md#walkthrough) · Review step by step** |
+| **Impact · Pick where to start** | **Walkthrough · Review step by step** |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/impact-dark.webp"><img src="docs/images/impact-light.webp" width="100%" alt="Protecting unsaved edits is the highest priority and involves three cited files."></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/walkthrough-dark.webp"><img src="docs/images/walkthrough-light.webp" width="100%" alt="Four review steps start with assigning a timestamp to a draft."></picture> |
 
 **Visualize chat** turns the thread into its own diagram. Switch views, play a path or ask for a concrete example. Here the incoming update says Tuesday, but an unsaved Friday edit stays in place.
@@ -51,26 +41,24 @@ Press <kbd>V</kbd> and choose **Sketchbook**. Watch the same save before and aft
 
 ## Try it on your Mac
 
-**macOS 14+ · Swift 6 · MIT** &nbsp; [Build and test status](https://github.com/ameya-deshmukh/superagent/actions/workflows/macos.yml)
+**macOS 14+ · Swift 6 · MIT**
 
-Build the current app with the macOS SDK. [Published builds](https://github.com/ameya-deshmukh/superagent/releases/latest) through 0.11.0 predate the inbox and redesign. The disk images use ad-hoc signing and lack Apple notarization.
+Releases through 0.11.0 predate the inbox and redesign. To try the current version, install the macOS SDK and run these commands from the repository root.
 
 ```sh
-git clone https://github.com/ameya-deshmukh/superagent.git
-cd superagent
 Scripts/build-app
-open dist/superagent.app
+open dist
 ```
+
+In Finder, double-click **superagent**. Local builds use an ad-hoc signature and lack Apple notarization.
 
 - **Start offline.** Explore three sample PRs with <kbd>⇧⌘E</kbd>. Switch among all five views without a GitHub account or model. **Run sample** and **Ask** use your selected CLI.
 - **Connect GitHub.** Sign in with `gh` or a fine-grained token and choose repositories. The app polls GitHub and needs no local checkout of the PR. Try <kbd>⌘K</kbd> in Agent Inbox to find a command.
-- **Make it yours.** Press <kbd>⌥⌘,</kbd> to choose from six accents, move the sidebar or switch to compact spacing. Use native Liquid Glass on supported macOS 26 builds, Frost or Solid. [Appearance and accessibility](docs/guide.md#personalize-the-workspace)
+- **Make it yours.** Press <kbd>⌥⌘,</kbd> to choose from six accents, move the sidebar or switch to compact spacing. Use native Liquid Glass on supported macOS 26 builds, Frost or Solid.
 
-Browsing makes no model calls. A generation request shares selected PR context through your Codex or Claude Code CLI. Verify explanations against the patch. Every GitHub write needs confirmation. [Permissions and data handling](SECURITY.md)
+Browsing makes no model calls. A generation request shares selected PR context through your Codex or Claude Code CLI. Verify explanations against the patch. Every GitHub write needs confirmation.
 
 ## Screenshots
-
-[Open the guided gallery](docs/gallery.md) · [Watch Eagle’s Eye playback](https://github.com/ameya-deshmukh/superagent/releases/download/v0.9.0/Eagles-Eye-Deep-Dive.mp4)
 
 | Appearance · Iris | Compact · Right sidebar |
 | --- | --- |
@@ -160,5 +148,3 @@ The composer blocks submission when the revision changes. Reopen the latest revi
 <img src="docs/images/inbox-stale.png" width="480" alt="The revision changed and the submission button is disabled.">
 
 </details>
-
-[Changelog](CHANGELOG.md) · [Contribute](CONTRIBUTING.md) · [Report a bug](https://github.com/ameya-deshmukh/superagent/issues/new/choose) · [Security](SECURITY.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [License](LICENSE) · [Font licenses](THIRD_PARTY_NOTICES.md)

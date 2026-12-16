@@ -26,8 +26,10 @@ To build locally, install a Swift 6 toolchain with the macOS SDK and run these c
 swift build
 Scripts/test
 Scripts/build-app
-open "dist/superagent.app"
+open dist
 ```
+
+Double-click **superagent** in the Finder window that opens.
 
 Use `Scripts/package-dmg` to build and verify a disk image for the current architecture. The scripts use Apple's command-line tools and have no external package dependencies. `Scripts/test` locates Swift Testing with either Xcode or the standalone Command Line Tools.
 

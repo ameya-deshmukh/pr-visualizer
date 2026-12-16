@@ -5,6 +5,14 @@ import Testing
 
 @MainActor
 struct InboxLayoutTests {
+    @Test func allVisualizationChoicesAndSnoozePresetsFitWithoutScrolling() {
+        let visual = VisualOptions { _ in Issue.record("Unexpected selection") }
+        let title = String(repeating: "Reschedule the job for a quieter time ", count: 10)
+        let snooze = SnoozeOptions(title: title) { _ in Issue.record("Unexpected snooze") }
+        #expect(NSHostingView(rootView: visual).fittingSize.height < 560)
+        #expect(NSHostingView(rootView: snooze).fittingSize.height < 300)
+    }
+
     @Test func allFiveActionsFitTheNarrowestReadingPane() throws {
         let session = SessionReviewTests().setup()
         let item = try #require(session.current)

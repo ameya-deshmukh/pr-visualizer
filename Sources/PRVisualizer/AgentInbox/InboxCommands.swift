@@ -122,6 +122,7 @@ struct InboxPalette: View {
     let enabled: (InboxCommand) -> Bool
     let perform: (InboxCommand) -> Void
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.studio) private var studio
     @State private var query = ""
     @State private var index = 0
     @FocusState private var searching: Bool
@@ -132,38 +133,55 @@ struct InboxPalette: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            HStack {
-                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+            HStack(spacing: 10) {
+                Image(systemName: "magnifyingglass").foregroundStyle(studio.accent)
                 TextField("Find a command…", text: $query).textFieldStyle(.plain).focused($searching)
+                    .font(.system(size: 15))
                     .onChange(of: query) { index = 0 }
                     .onSubmit {
                         if matches.indices.contains(index), enabled(matches[index]) { perform(matches[index]) }
                     }
                 Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
-            }.padding(.horizontal, 8)
-            Divider()
+            }
+            .padding(.horizontal, 12).frame(height: 42)
+            .studioPanel(cornerRadius: 14)
             ScrollViewReader { reader in
                 ScrollView {
                     VStack(spacing: 2) {
                         ForEach(Array(matches.enumerated()), id: \.element) { offset, action in
                             Button { perform(action) } label: {
                                 HStack {
-                                    Text(verbatim: action.rawValue)
+                                    Text(verbatim: action.rawValue).fontWeight(index == offset ? .semibold : .regular)
                                     Spacer()
-                                    Text(verbatim: action.key).font(.callout.monospaced()).foregroundStyle(.secondary)
-                                }.padding(.horizontal, 10).frame(height: 29).contentShape(Rectangle())
-                                .background(index == offset ? Color.accentColor.opacity(0.14) : .clear,
-                                            in: RoundedRectangle(cornerRadius: 6))
-                            }.buttonStyle(.plain).disabled(!enabled(action)).id(offset)
+                                    InboxShortcut(key: action.key).foregroundStyle(.secondary)
+                                }
+                                .padding(.horizontal, 12).frame(height: studio.compact ? 28 : 36)
+                                .foregroundStyle(index == offset ? studio.accent : Color.primary)
+                                .background(index == offset ? studio.accent.opacity(0.10) : .clear, in: .rect(cornerRadius: 10))
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain).disabled(!enabled(action)).id(offset)
+                            .accessibilityAddTraits(index == offset ? .isSelected : [])
                         }
                         if matches.isEmpty { Text("No matching commands").foregroundStyle(.secondary).padding() }
                     }
                 }
                 .onChange(of: index) { reader.scrollTo(index) }
             }
-            Text("↑ ↓ to choose     ↩ to open     ⌘↩ to confirm inside a review").font(.callout).foregroundStyle(.secondary)
+            HStack(spacing: 6) {
+                InboxShortcut(key: "↑ ↓")
+                Text("Choose")
+                Spacer()
+                InboxShortcut(key: "↩")
+                Text("Open")
+                Spacer()
+                InboxShortcut(key: "⌘↩")
+                Text("Confirm in review")
+            }
+            .padding(.horizontal, 8).font(.callout).foregroundStyle(.secondary)
         }
-        .padding(16).frame(width: 440, height: 416).onAppear { searching = true }
+        .padding(16).frame(width: 440, height: 418).onAppear { searching = true }
+        .background(studio.canvas)
         .background(InboxKeys { event, _ in
             guard event.keyCode == 125 || event.keyCode == 126 else { return false }
             index = max(0, min(matches.count - 1, index + (event.keyCode == 125 ? 1 : -1)))
@@ -178,23 +196,25 @@ struct SnoozeOptions: View {
     @State private var custom = Date.now.addingTimeInterval(7200)
     @State private var picking = false
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.studio) private var studio
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Snooze this revision").font(.title2.bold())
-            Text(verbatim: title).lineLimit(2).foregroundStyle(.secondary)
+            Label("Snooze this revision", systemImage: "moon").font(.title2.bold())
+            Text(verbatim: title).lineLimit(2).foregroundStyle(.secondary).help(title)
             HStack {
-                Button("1   In an hour") { choose(Date.now.addingTimeInterval(3600)) }
+                Button { choose(Date.now.addingTimeInterval(3600)) } label: { option("1", "In an hour") }
                     .keyboardShortcut(picking ? nil : KeyboardShortcut("1", modifiers: []))
-                Button("2   Tomorrow at 9 AM") {
+                Button {
                     let day = Calendar.current.startOfDay(for: .now)
                     if let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: day),
                        let morning = Calendar.current.date(bySettingHour: 9, minute: 0, second: 0, of: tomorrow) {
                         choose(morning)
                     }
-                }.keyboardShortcut(picking ? nil : KeyboardShortcut("2", modifiers: []))
+                } label: { option("2", "Tomorrow at 9 AM") }
+                    .keyboardShortcut(picking ? nil : KeyboardShortcut("2", modifiers: []))
                 if !picking {
-                    Button("3   Custom…") { picking = true }.keyboardShortcut("3", modifiers: [])
+                    Button { picking = true } label: { option("3", "Custom…") }.keyboardShortcut("3", modifiers: [])
                 }
             }
             if picking { DatePicker("Custom", selection: $custom, in: Date.now...) }
@@ -207,13 +227,21 @@ struct SnoozeOptions: View {
                     Button("Snooze") { choose(custom) }.keyboardShortcut(.defaultAction).disabled(custom <= .now)
                 }
             }
-        }.padding(22).frame(width: 440)
+        }.padding(22).frame(width: 440).background(studio.canvas)
+    }
+
+    private func option(_ number: String, _ label: String) -> some View {
+        HStack(spacing: 5) {
+            if !picking { InboxShortcut(key: number).foregroundStyle(.secondary) }
+            Text(verbatim: label).font(.callout.weight(.medium))
+        }.fixedSize().padding(.vertical, 3)
     }
 }
 
 struct VisualOptions: View {
     let select: (VisualMode) -> Void
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.studio) private var studio
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -228,16 +256,18 @@ struct VisualOptions: View {
                 Divider()
                 Button { select(mode) } label: {
                     HStack(spacing: 14) {
-                        Image(systemName: mode.label.systemImage).frame(width: 20).foregroundStyle(.tint)
+                        Image(systemName: mode.label.systemImage).font(.title3)
+                            .frame(width: 32, height: 32).foregroundStyle(studio.accent)
+                            .background(studio.accent.opacity(0.08), in: .rect(cornerRadius: 10))
                         VStack(alignment: .leading, spacing: 4) {
                             Text(verbatim: mode.label.title).fontWeight(.medium)
                             Text(verbatim: mode.label.help).font(.callout).foregroundStyle(.secondary)
                         }
                         Spacer()
-                        Text("\(index + 1)").monospacedDigit().foregroundStyle(.secondary)
+                        InboxShortcut(key: String(index + 1)).foregroundStyle(.secondary)
                     }.contentShape(Rectangle())
                 }.buttonStyle(.plain).keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: [])
             }
-        }.padding(22).frame(width: 474)
+        }.padding(22).frame(width: 474).background(studio.canvas)
     }
 }

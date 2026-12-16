@@ -45,6 +45,7 @@ package actor InboxSync {
     private var owner: String?
     private var loading = false
     private var earliestPoll = Date.distantPast
+    private var quotaExhausted = false
     private var backoff: TimeInterval = 60
 
     package init(source: GitHubSource) {
@@ -71,8 +72,10 @@ package actor InboxSync {
         var stale = Set(repositories)
         pages = pages.filter { stale.contains($0.key) }
         var warnings: [String] = []
+        var facts: [String: InboxFacts] = [:]
         do {
             guard earliestPoll <= now() else { throw Failure.paused }
+            quotaExhausted = false
             let profile = try await read(InboxRequest("user"))
             struct User: Decodable { let login: String }
             let viewer: User = try GitHubClient.decode(profile.data)
@@ -91,8 +94,24 @@ package actor InboxSync {
                     warnings.append("\(repository) · Couldn’t refresh open PRs.")
                 }
             }
+            // Check and review activity can change without invalidating the REST list's ETag.
+            for repository in pages.keys.sorted() where !stale.contains(repository) {
+                let rows = rows(in: repository)
+                do {
+                    let details = try await metadata(for: rows, repository: repository, account: account)
+                    facts.merge(details.facts) { _, new in new }
+                    if details.partial || rows.contains(where: { details.facts[$0.id]?.unresolved == nil }) {
+                        warnings.append("\(repository) · Some review details are incomplete or changed during refresh.")
+                    }
+                } catch let failure as Failure where failure != .denied {
+                    throw failure
+                } catch {
+                    try Task.checkCancellation()
+                    warnings.append("\(repository) · Couldn’t refresh checks and review threads.")
+                }
+            }
             backoff = 60
-        } catch Failure.identity {
+        } catch Failure.identity, Failure.denied {
             pages.removeAll()
             throw GitHubFailure("Your GitHub sign-in changed. Reconnect before browsing the inbox.")
         } catch Failure.paused {
@@ -102,11 +121,34 @@ package actor InboxSync {
             warnings.append("Couldn’t verify your GitHub account. Check your connection and sign-in.")
         }
         try Task.checkCancellation()
-        var seen: Set<String> = []
-        let pulls = pages.keys.sorted().flatMap { pages[$0, default: []].flatMap(\.pulls) }
-            .filter { seen.insert($0.id).inserted }.sorted { $0.updatedAt > $1.updatedAt }
-        return InboxSnapshot(pulls: pulls, warnings: warnings, staleRepositories: stale,
+        let pulls = pages.keys.sorted().flatMap { rows(in: $0) }.sorted { $0.updatedAt > $1.updatedAt }
+        return InboxSnapshot(pulls: pulls, facts: facts, warnings: warnings, staleRepositories: stale,
                              retryAfter: earliestPoll > now() ? earliestPoll : nil)
+    }
+
+    private func rows(in repository: String) -> [PullRequest] {
+        var seen: Set<String> = []
+        return pages[repository, default: []].flatMap(\.pulls).filter { seen.insert($0.id).inserted }
+    }
+
+    private func metadata(for rows: [PullRequest], repository: String,
+                          account: String) async throws -> (facts: [String: InboxFacts], partial: Bool) {
+        var result: [String: InboxFacts] = [:]
+        var partial = false
+        for offset in stride(from: 0, to: rows.count, by: 50) {
+            let batch = rows[offset...].prefix(50)
+            let response = try await read(InboxMetadata.request(repository, batch))
+            let payload: InboxMetadata = try GitHubClient.decode(response.data)
+            if payload.errors?.contains(where: { $0.type == "RATE_LIMITED" }) == true { throw pause() }
+            if payload.errors?.isEmpty == false { partial = true }
+            guard let data = payload.data else { throw InboxResponse.invalid }
+            guard data.viewer.login == account else { throw Failure.identity }
+            guard let nodes = data.repository else { throw InboxResponse.invalid }
+            for pull in batch {
+                if let node = nodes["p\(pull.number)"] ?? nil { result[pull.id] = node.facts(for: pull) }
+            }
+        }
+        return (result, partial)
     }
 
     // Replace a repository only when every page succeeds, even when the page count shrinks.
@@ -131,18 +173,30 @@ package actor InboxSync {
 
     private func read(_ request: InboxRequest) async throws -> InboxResponse {
         try Task.checkCancellation()
+        guard !quotaExhausted else { throw Failure.paused }
         let response = try await send(request)
         try Task.checkCancellation()
         if let interval = response.pollInterval { earliestPoll = max(earliestPoll, now().addingTimeInterval(interval)) }
         if response.status == 401 { throw Failure.identity }
-        if response.status == 429 || response.retry != nil || response.reset != nil {
-            let delay = now().addingTimeInterval(response.retry ?? backoff)
-            earliestPoll = max(earliestPoll, response.reset ?? delay)
-            backoff = min(900, backoff * 2)
-            throw Failure.paused
+        if response.status == 429 || response.retry != nil || (response.status >= 400 && response.reset != nil) ||
+            (response.status == 403 && String(decoding: response.data.prefix(512), as: UTF8.self)
+                .localizedCaseInsensitiveContains("rate limit")) {
+            throw pause(response)
         }
         if response.status == 403 || response.status == 404 { throw Failure.denied }
         guard response.status == 200 || response.status == 304 else { throw InboxResponse.invalid }
+        if let reset = response.reset {
+            earliestPoll = max(earliestPoll, reset)
+            quotaExhausted = true
+        }
         return response
+    }
+
+    private func pause(_ response: InboxResponse? = nil) -> Failure {
+        let seconds = response?.retry ?? (response?.reset == nil ? backoff : 0)
+        let deadline = max(response?.reset ?? .distantPast, now().addingTimeInterval(seconds))
+        earliestPoll = max(earliestPoll, deadline)
+        backoff = min(900, backoff * 2)
+        return .paused
     }
 }

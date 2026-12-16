@@ -37,7 +37,8 @@ struct InboxRequest: Sendable {
         // gh exits nonzero on 304 and HTTP errors. Preserve these responses for caching and rate limits.
         guard let first = lines.first, first.hasPrefix("HTTP/"),
               let raw = first.split(separator: " ").dropFirst().first, let status = Int(raw),
-              code == 0 || status == 304 || status >= 400 else { throw InboxResponse.invalid }
+              code == 0 || status == 304 || status >= 400 || (query != nil && status == 200)
+        else { throw InboxResponse.invalid }
         var headers: [String: String] = [:]
         for line in lines.dropFirst() {
             let pair = line.split(separator: ":", maxSplits: 1)

@@ -11,6 +11,7 @@ private actor PollFixture {
     func switchUser() { account = "other" }
 
     func send(_ request: InboxRequest) throws -> InboxResponse {
+        if request.query != nil { throw URLError(.notConnectedToInternet) }
         requests.append(request)
         if request.path == "user" { return .init(status: 200, data: Data(#"{"login":"\#(account)"}"#.utf8)) }
         guard !replies.isEmpty else { throw URLError(.notConnectedToInternet) }
@@ -73,5 +74,28 @@ struct InboxSyncTests {
             #expect(snapshot.staleRepositories.count == 2 && !snapshot.warnings.isEmpty)
         }
         #expect(await api.requests.count == 2)
+    }
+
+    @Test func keepTheLastSuccessfulPageWhenItUsesTheRemainingQuota() async throws {
+        let api = PollFixture()
+        let sync = InboxSync(now: { Date(timeIntervalSince1970: 100) }) { try await api.send($0) }
+        let headers = ["x-ratelimit-remaining": "0", "x-ratelimit-reset": "200"]
+        await api.enqueue(.init(status: 200, data: page(1...2, tag: "a").data) { headers[$0] })
+        let snapshot = try await sync.load(account: "me", repositories: ["org/a", "org/b"])
+        #expect(snapshot.pulls.count == 2 && snapshot.staleRepositories == ["org/b"])
+        #expect(snapshot.retryAfter == Date(timeIntervalSince1970: 200))
+        #expect(await api.requests.count == 2)
+    }
+
+    @Test func rateLimitedResponseKeepsRowsWhileRevokedPermissionClearsThem() async throws {
+        let api = PollFixture()
+        for status in ["secondary rate limit", "forbidden"] {
+            let sync = InboxSync { try await api.send($0) }
+            await api.enqueue(page(1...2, tag: "a"), .init(status: 403, data: Data(status.utf8)))
+            _ = try await sync.load(account: "me", repositories: ["org/app"])
+            let snapshot = try await sync.load(account: "me", repositories: ["org/app"])
+            #expect(snapshot.pulls.isEmpty == (status == "forbidden"))
+            #expect((snapshot.retryAfter == nil) == (status == "forbidden"))
+        }
     }
 }

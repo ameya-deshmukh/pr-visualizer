@@ -4,7 +4,9 @@
 
 Connect GitHub, choose your repositories and press **⌘I**. The inbox shows open PRs even if their authors supply no brief. Browsing needs read access and makes no model calls.
 
-![A draft PR with its author brief, cited code, workflow risk and one missed line](images/inbox-pilot-dark.png)
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/inbox-pilot-dark.webp"><img src="images/inbox-pilot-light.webp" width="100%" alt="The author of a draft sync change cites line 6. The simulated coverage report shows that it did not run."></picture>
+
+In this fictional example, CI passed but the timestamp check on line 6 never ran. Select the missed line to inspect it. The screenshot uses simulated coverage. The bundled offline examples show **Unknown**.
 
 ## Review a change
 
@@ -47,7 +49,7 @@ Sending a review needs **Pull requests write**. On your own PRs and on drafts, a
 
 **Comment** sends just the note. Keep secrets, run IDs and routing details out of every public field.
 
-![A self-authored PR has a comment-only preview on the current revision](images/inbox-confirm.png)
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/inbox-confirm-dark.webp"><img src="images/inbox-confirm-light.webp" width="100%" alt="A self-authored PR has a comment-only preview asking for a test of simultaneous saves."></picture>
 
 The app advances on confirmation, then rechecks the account, author, PR state and revisions before sending. Look in **Activity** for failures. If the response was lost, the app looks for a matching review on GitHub without resending it. Check GitHub before clearing an unconfirmed review. A refresh retries local delivery without posting another review.
 

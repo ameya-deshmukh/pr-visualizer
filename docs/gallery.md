@@ -1,24 +1,42 @@
-# A review in pictures
+# superagent in pictures
 
 [Home](../README.md) · [User guide](guide.md) · [Five views](#sketchbook) · [Inside a component](#inside-a-component) · [Questions](#questions) · [Review queue](#review-queue) · [Setup](#setup)
 
-The examples use fictional repositories, people and changes. Try the same draft sync PR in **Help → Explore Sample PRs**. Each diagram links back to the code that supports it.
+The examples use fictional repositories, people and changes. Try the draft sync PR in **Help → Explore Sample PRs**. GitHub responses, review previews and coverage in these examples are simulated.
+
+## Agent Inbox
+
+Press **⌘I**. The author says two tabs can save in the same millisecond. The change passed CI, but the coverage report shows a missed line in the receiving tab. Open that line and check how the editor handles equal timestamps.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/inbox-pilot-dark.webp"><img src="images/inbox-pilot-light.webp" width="100%" alt="Five PRs in the queue. The selected PR has two citations and a missed line."></picture>
+
+| Find an action with ⌘K | Choose a view with V |
+| --- | --- |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="images/inbox-commands-dark.webp"><img src="images/inbox-commands-light.webp" alt="Keyboard commands for moving, reviewing and viewing evidence."></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="images/inbox-styles-dark.webp"><img src="images/inbox-styles-light.webp" alt="Five visual styles and their number keys."></picture> |
+
+## Appearance
+
+**⌥⌘,** opens [Appearance](guide.md#personalize-the-workspace). Compare the same inbox with a compact right sidebar in Iris and a frosted left sidebar in Lagoon.
+
+| Compact · Iris | Frost · Lagoon |
+| --- | --- |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="images/compact-dark.webp"><img src="images/compact-light.webp" alt="Iris accent and a compact sidebar on the right."></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="images/frost-dark.webp"><img src="images/frost-light.webp" alt="Frosted controls with the Lagoon accent."></picture> |
 
 ## Sketchbook
 
 **Will both tabs show Tuesday?** In the first row, saving the draft updates storage but leaves the other tab on Monday. In the second, a broadcast wakes the other tab. The interesting exception is someone typing a different date there.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="images/sketchbook-dark.png"><img src="images/sketchbook-light.png" width="100%" alt="A before-and-after sketch of a save in Tab A and the result in Tab B."></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/sketchbook-dark.webp"><img src="images/sketchbook-light.webp" width="100%" alt="A before-and-after sketch of a save in Tab A and the result in Tab B."></picture>
 
-[Light](images/sketchbook-light.png) · [Dark](images/sketchbook-dark.png)
+[Light](images/sketchbook-light.webp) · [Dark](images/sketchbook-dark.webp)
 
 ## Eagle’s Eye
 
 **Where can the update go wrong?** Follow the save from the editor through storage and a channel to the other window. The same repository map stays in place between runs. Click a component to follow the handoffs inside it.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="images/eagle-dark.png"><img src="images/eagle-light.png" width="100%" alt="The draft sync system has four groups with components for the editor, drafts, sync and the other window."></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/eagle-dark.webp"><img src="images/eagle-light.webp" width="100%" alt="The draft sync system has four groups with components for the editor, drafts, sync and the other window."></picture>
 
-[Light](images/eagle-light.png) · [Dark](images/eagle-dark.png)
+[Light](images/eagle-light.webp) · [Dark](images/eagle-dark.webp)
 
 Try **Point & ask** (⌥⌘K) while playback is on **Tab A**. Pick **Revision guard** to see which run checks for conflicts. **Go deeper** drafts a question you can edit before sending. [Try the example](guide.md#asking-about-a-specific-component).
 
@@ -26,25 +44,25 @@ Try **Point & ask** (⌥⌘K) while playback is on **Tab A**. Pick **Revision gu
 
 **Which changes depend on each other?** Stamping each draft with a time makes two decisions possible. One tab can send the update, and the other can check whether it should accept it. The paths meet at a conflict test.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="images/flow-dark.png"><img src="images/flow-light.png" width="100%" alt="Stamp drafts connects to Send updates and Protect edits. Both lead to Test conflicts."></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/flow-dark.webp"><img src="images/flow-light.webp" width="100%" alt="Stamp drafts connects to Send updates and Protect edits. Both lead to Test conflicts."></picture>
 
-[Light](images/flow-light.png) · [Dark](images/flow-dark.png)
+[Light](images/flow-light.webp) · [Dark](images/flow-dark.webp)
 
 ## Impact
 
 **Where should I start reviewing?** In this example, the first thing to check is the guard protecting unsaved work. The priority is a review suggestion. The length of the bar shows the number of referenced files.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="images/impact-dark.png"><img src="images/impact-light.png" width="100%" alt="Protect edits has high review priority and cites three files."></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/impact-dark.webp"><img src="images/impact-light.webp" width="100%" alt="Protect edits has high review priority and cites three files."></picture>
 
-[Light](images/impact-light.png) · [Dark](images/impact-dark.png)
+[Light](images/impact-light.webp) · [Dark](images/impact-dark.webp)
 
 ## Walkthrough
 
 **What could I test?** Follow the save in four steps. The first one raises a precise question about ordering. What if two tabs save during the same millisecond?
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="images/walkthrough-dark.png"><img src="images/walkthrough-light.png" width="100%" alt="The first walkthrough step explains how timestamps order updates and where they can tie."></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/walkthrough-dark.webp"><img src="images/walkthrough-light.webp" width="100%" alt="The first walkthrough step explains how timestamps order updates and where they can tie."></picture>
 
-[Light](images/walkthrough-light.png) · [Dark](images/walkthrough-dark.png)
+[Light](images/walkthrough-light.webp) · [Dark](images/walkthrough-dark.webp)
 
 ## Inside a component
 
@@ -76,6 +94,8 @@ A second example follows a PDF preview job that arrives after its browser sessio
 
 ### Chat diagrams
 
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/chat-dark.webp"><img src="images/chat-light.webp" width="100%" alt="A diagram of the reply separates saved updates from an unsaved Friday edit."></picture>
+
 Choose [**Visualize chat**](guide.md#visualize-a-chat) to follow the conversation in its own window. In the tab-sync example, the diagram might show two paths. **Apply Tuesday** shows what happens when Tab B has no pending edits. **Keep Friday** shows why the same incoming change leaves a local draft alone. Select the decision to read the replies behind it.
 
 Try the [checkout example](guide.md#ask-for-a-concrete-example) to put that decision in context. Switch from Sketchbook to Eagle’s Eye mid-playback to follow the same step in a different view.
@@ -93,7 +113,7 @@ The first version displayed one answer below the diagram. The current thread kee
 
 Move between filtered PRs with **⌘[** and **⌘]**. The toolbar action follows the selected PR’s merge state. These screens use simulated GitHub responses.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="images/desk-dirty-dark.png"><img src="images/desk-dirty-light.png" width="100%" alt="A fictional repository inbox with a selected PR that needs conflict resolution."></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/desk-dirty-dark.webp"><img src="images/desk-dirty-light.webp" width="100%" alt="A fictional repository inbox with a selected PR that needs conflict resolution."></picture>
 
 | Update branch | Squash and merge |
 | --- | --- |
@@ -112,18 +132,24 @@ For a supported same-repository conflict, review the [data sent to Codex](guide.
 
 ![One side adds retries and the other adds a timeout. The Codex proposal keeps both properties.](images/codex-preview.png)
 
+### When GitHub is slow
+
+**Stop waiting** releases the sheet. GitHub may still finish the request. Refresh and check the remote PR before deciding what to do next.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/waiting-dark.png"><img src="images/waiting-light.png" width="580" alt="A simulated request is in progress with Stop waiting available."></picture>
+
 ## Setup
 
 | Check your Mac | Find a shortcut |
 | --- | --- |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="images/setup-dark.png"><img src="images/setup-light.png" width="100%" alt="The setup sheet shows the three detected CLIs and a link to offline examples."></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="images/shortcuts-dark.png"><img src="images/shortcuts-light.png" width="100%" alt="The Help panel lists keyboard controls for navigation, playback and questions."></picture> |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="images/setup-dark.webp"><img src="images/setup-light.webp" width="100%" alt="The setup sheet shows the three detected CLIs and a link to offline examples."></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="images/shortcuts-dark.webp"><img src="images/shortcuts-light.webp" width="100%" alt="The Help panel lists keyboard controls for navigation, playback and questions."></picture> |
 
 **⇧⌘E** opens the sample browser alongside your own workspace. Explore three examples and all five views offline. **Run sample** and **Ask** use the selected CLI.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="images/samples-dark.png"><img src="images/samples-light.png" width="100%" alt="The Sample PRs tab in Help shows the draft sync example with a style picker."></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/samples-dark.webp"><img src="images/samples-light.webp" width="100%" alt="The Sample PRs tab in Help shows the draft sync example with a style picker."></picture>
 
 | Connect GitHub | Choose repositories |
 | --- | --- |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="images/connect-dark.png"><img src="images/connect-light.png" width="100%" alt="Connect with an existing GitHub CLI login or a fine-grained token."></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="images/picker-dark.png"><img src="images/picker-light.png" width="100%" alt="The example account selects two repositories to load into the inbox."></picture> |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="images/connect-dark.webp"><img src="images/connect-light.webp" width="100%" alt="Connect with an existing GitHub CLI login or a fine-grained token."></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="images/picker-dark.webp"><img src="images/picker-light.webp" width="100%" alt="The example account selects two repositories to load into the inbox."></picture> |
 
 [Get the latest release](https://github.com/ameya-deshmukh/superagent/releases/latest) · [Set up GitHub and a CLI](guide.md#first-run) · [Read about permissions](../SECURITY.md)

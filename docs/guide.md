@@ -26,8 +26,10 @@ To build locally, install a Swift 6 toolchain with the macOS SDK and run these c
 swift build
 Scripts/test
 Scripts/build-app
-open "dist/superagent.app"
+open dist
 ```
+
+Double-click **superagent** in the Finder window that opens.
 
 Use `Scripts/package-dmg` to build and verify a disk image for the current architecture. The scripts use Apple's command-line tools and have no external package dependencies. `Scripts/test` locates Swift Testing with either Xcode or the standalone Command Line Tools.
 
@@ -40,7 +42,18 @@ To try the samples while connected, press **⇧⌘E** or choose **Help → Explo
 1. Explore the three bundled sample PRs offline. The app starts in **Sketchbook**. Use **Style** to switch views. **Run sample** sends the selected fictional change to the chosen CLI to test generation.
 2. Select **Connect GitHub**. Continue with your existing `gh auth login` session or use a fine-grained token. Choose repositories and click **Apply**. You can also type an exact `owner/repo` name and click **Add**.
 3. Pick an open PR, a style and a signed-in harness. Inspect the changes, then choose **Visualize**. Changing the style, harness or PR cancels pending generation. Results for each style and harness remain in memory while you stay on the same PR.
-4. Use the toolbar to hide the sidebar or move it to the right. Manage repositories from the account button. Disconnect to return to samples. Disconnecting removes the app's saved token, if any, and leaves the CLI account unchanged.
+4. Hide the sidebar from the toolbar or move it in **Appearance**. Manage repositories from the account button. Disconnect to return to samples. Disconnecting removes the app's saved token, if any, and leaves the CLI account unchanged.
+
+## Personalize the workspace
+
+Open **View → Appearance** or press **⌥⌘,**. Changes apply immediately and stay on this Mac. The palette also controls the detached chat diagram.
+
+- **System**, **Light** and **Dark** control the window appearance. Sketchbook keeps its paper background.
+- **Jade**, **Lagoon**, **Iris**, **Rose**, **Amber** and **Graphite** set the accent. Warnings, additions and deletions keep their own colors.
+- **Glass** uses native Liquid Glass on macOS 26 with a compatible build. Earlier systems use **Frost**. Choose **Solid** for opaque controls. Increase Contrast or Reduce Transparency in macOS also makes these surfaces solid.
+- **Right** moves both sidebars. **Compact spacing** fits more rows in the queue. **Restore defaults** returns to the left sidebar, regular spacing, System, Jade and Glass.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/appearance-dark.webp"><img src="images/appearance-light.webp" width="100%" alt="Appearance palette with Iris selected, surface choices, sidebar position and compact spacing."></picture>
 
 ## Work through a PR queue
 
@@ -164,6 +177,7 @@ Sign into Codex with `codex login` or Claude Code with `claude auth login`. The 
 | ⌘ , | Manage GitHub |
 | ⌘ R | Refresh open PRs |
 | ⌘ I | Toggle [Agent Inbox and its review shortcuts](agent-inbox.md#keyboard-shortcuts) |
+| ⌥ ⌘ , | Open Appearance |
 | ⌘ F | Filter the visible inbox |
 | ⌘ [ / ⌘ ] | Previous or next matching PR in any style |
 | ⌃ ⌘ S | Toggle the sidebar |

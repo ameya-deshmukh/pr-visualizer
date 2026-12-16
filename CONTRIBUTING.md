@@ -10,8 +10,10 @@ Use macOS 14 or later with a Swift 6 toolchain and the macOS SDK. Clone your for
 swift build
 Scripts/test
 Scripts/build-app
-open "dist/superagent.app"
+open dist
 ```
+
+Double-click **superagent** in the Finder window that opens.
 
 For a fast debug build use `CONFIGURATION=debug Scripts/build-app`. The test script locates Swift Testing with Xcode or the standalone Command Line Tools. To narrow a run, try `Scripts/test --filter QueueTests`.
 

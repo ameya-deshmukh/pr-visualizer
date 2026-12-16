@@ -27,10 +27,15 @@ package actor ReviewService {
         return opened
     }
 
+    package func routing(for draft: ReviewDraft) throws -> ReviewRouting? {
+        try outbox.routing(for: draft)
+    }
+
     /// Called only on explicit confirmation of this draft's public preview.
     @discardableResult
     package func submit(_ draft: ReviewDraft) async throws -> ReviewRecord {
-        let transaction = try ReviewTransaction(draft, routing: outbox.routing(for: draft))
+        if let issue = draft.issue { throw GitHubFailure(issue) }
+        let transaction = try ReviewTransaction(draft, routing: routing(for: draft))
         let record = transaction.record
         guard active.insert(record.key).inserted else { throw Self.busy }
         defer { active.remove(record.key) }

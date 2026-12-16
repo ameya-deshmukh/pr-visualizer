@@ -42,13 +42,18 @@ package struct ReviewDraft: Sendable {
         return note.isEmpty ? header : "\(header)\n\n\(note)"
     }
 
-    package var issue: String? {
+    var identityIssue: String? {
         guard GitHubClient.isValidRepository(pull.repository), pull.number > 0,
               account.wholeMatch(of: /[a-zA-Z0-9][a-zA-Z0-9_-]*/) != nil,
               baseSHA.wholeMatch(of: /[a-f0-9]{40}/) != nil,
               pull.headSHA.wholeMatch(of: /[a-f0-9]{40}/) != nil else {
             return "Refresh the PR to verify its repository, account and revisions."
         }
+        return nil
+    }
+
+    package var issue: String? {
+        if let identityIssue { return identityIssue }
         if verdict == .changes && reason == nil { return "Choose a reason for requesting changes." }
         if verdict != .approve && note.isEmpty { return "Enter a review note." }
         return nil

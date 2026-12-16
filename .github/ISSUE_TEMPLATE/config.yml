@@ -1,8 +1,8 @@
 blank_issues_enabled: true
 contact_links:
   - name: Security reporting
-    url: https://github.com/ameya-deshmukh/pr-visualizer/blob/main/SECURITY.md
+    url: https://github.com/ameya-deshmukh/superagent/blob/main/SECURITY.md
     about: How to report a security problem privately.
   - name: User guide
-    url: https://github.com/ameya-deshmukh/pr-visualizer/blob/main/docs/guide.md
+    url: https://github.com/ameya-deshmukh/superagent/blob/main/docs/guide.md
     about: Setup, permissions, shortcuts and troubleshooting.

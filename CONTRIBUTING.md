@@ -1,4 +1,4 @@
-# Contributing to PR Visualizer
+# Contributing to superagent
 
 A good first change might be a clearer explanation in a sample PR, a keyboard accessibility fix or a regression test for a confusing error. You can work on the whole review interface without signing in to GitHub or an AI provider.
 
@@ -10,7 +10,7 @@ Use macOS 14 or later with a Swift 6 toolchain and the macOS SDK. Clone your for
 swift build
 Scripts/test
 Scripts/build-app
-open "dist/PR Visualizer.app"
+open "dist/superagent.app"
 ```
 
 For a fast debug build use `CONFIGURATION=debug Scripts/build-app`. The test script locates Swift Testing with Xcode or the standalone Command Line Tools. To narrow a run, try `Scripts/test --filter QueueTests`.

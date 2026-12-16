@@ -1,6 +1,6 @@
-# Working on PR Visualizer
+# Working on superagent
 
-PR Visualizer is a native macOS review app for GitHub pull requests. Keep the app useful without a local checkout.
+superagent is a native macOS review app for GitHub pull requests. Keep the app useful without a local checkout.
 
 ## Change process
 

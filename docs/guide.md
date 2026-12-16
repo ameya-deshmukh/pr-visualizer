@@ -1,4 +1,4 @@
-# PR Visualizer user guide
+# superagent user guide
 
 [Home](../README.md) · [Screenshot gallery](gallery.md) · [First run](#first-run) · [Permissions](#access-and-data-handling) · [Shortcuts](#keyboard-shortcuts) · [Troubleshooting](#troubleshooting)
 
@@ -16,7 +16,9 @@ Select a file link to inspect its patch. The file list before generation compare
 
 ## Install or build
 
-Download the Apple silicon DMG and SHA256SUMS from the [latest release](https://github.com/ameya-deshmukh/pr-visualizer/releases/latest). In the folder containing both files, run `shasum -a 256 -c SHA256SUMS` and check for `OK`. Open the disk image and drag **PR Visualizer** to Applications. The current app uses an ad-hoc signature. It lacks a Developer ID signature and Apple notarization, so macOS may block it.
+Releases through 0.11.0 use the earlier name. Build from source for the inbox and appearance controls.
+
+Download the Apple silicon DMG and SHA256SUMS from the [latest release](https://github.com/ameya-deshmukh/superagent/releases/latest). In the folder containing both files, run `shasum -a 256 -c SHA256SUMS` and check for `OK`. Open the disk image and drag the app to Applications. The current app uses an ad-hoc signature. It lacks a Developer ID signature and Apple notarization, so macOS may block it.
 
 To build locally, install a Swift 6 toolchain with the macOS SDK and run these commands from the repository root.
 
@@ -24,7 +26,7 @@ To build locally, install a Swift 6 toolchain with the macOS SDK and run these c
 swift build
 Scripts/test
 Scripts/build-app
-open "dist/PR Visualizer.app"
+open "dist/superagent.app"
 ```
 
 Use `Scripts/package-dmg` to build and verify a disk image for the current architecture. The scripts use Apple's command-line tools and have no external package dependencies. `Scripts/test` locates Swift Testing with either Xcode or the standalone Command Line Tools.
@@ -187,6 +189,6 @@ Sign into Codex with `codex login` or Claude Code with `claude auth login`. The 
 | Generation stops or a view is incomplete | Confirm the selected CLI is signed in. Check the changed files for missing or truncated patch excerpts. Large PRs can exceed the [input limits](#access-and-data-handling). |
 | A merge or update fails | Refresh the PR and check its latest revisions, checks, approvals and repository permissions on GitHub. |
 
-For a reproducible issue, choose **Help → Setup and Diagnostics → Copy diagnostics**. The report lists app and macOS versions, architecture and tool availability. Review it before [filing a report](https://github.com/ameya-deshmukh/pr-visualizer/issues/new/choose). Use fictional data in screenshots. Report sensitive problems through the [security policy](../SECURITY.md).
+For a reproducible issue, choose **Help → Setup and Diagnostics → Copy diagnostics**. The report lists app and macOS versions, architecture and tool availability. Review it before [filing a report](https://github.com/ameya-deshmukh/superagent/issues/new/choose). Use fictional data in screenshots. Report sensitive problems through the [security policy](../SECURITY.md).
 
 See [AGENTS.md](../AGENTS.md) for development and review guidelines.

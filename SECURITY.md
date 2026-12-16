@@ -2,7 +2,7 @@
 
 ## Report a vulnerability privately
 
-Use **Security → Advisories → Report a vulnerability** on [this repository](https://github.com/ameya-deshmukh/pr-visualizer/security/advisories) when available. If the button is unavailable, open an issue titled **Private security contact requested** with no technical details and wait for a private reporting channel. Never post exploit details, tokens, repository contents or unredacted logs in an issue.
+Use **Security → Advisories → Report a vulnerability** on [this repository](https://github.com/ameya-deshmukh/superagent/security/advisories) when available. If the button is unavailable, open an issue titled **Private security contact requested** with no technical details and wait for a private reporting channel. Never post exploit details, tokens, repository contents or unredacted logs in an issue.
 
 Include the app and macOS versions, the affected feature, expected behavior, actual behavior and a minimal reproduction with fictional data. Tell us whether the issue involves an unexpected network request, disclosure, command execution or repository write. The current release is the target for fixes. Older preview builds have no separate support branch.
 
@@ -34,4 +34,4 @@ Opening samples and switching styles do not make model requests. **Run sample** 
 
 ## Download integrity
 
-Use the [release page](https://github.com/ameya-deshmukh/pr-visualizer/releases/latest) and compare the DMG with the supplied SHA-256 checksum. A matching checksum confirms the file matches the published digest. The current Apple silicon build uses ad-hoc signing and lacks Apple notarization. If macOS blocks it, build from a reviewed source tag using [the build instructions](CONTRIBUTING.md).
+Use the [release page](https://github.com/ameya-deshmukh/superagent/releases/latest) and compare the DMG with the supplied SHA-256 checksum. A matching checksum confirms the file matches the published digest. The current Apple silicon build uses ad-hoc signing and lacks Apple notarization. If macOS blocks it, build from a reviewed source tag using [the build instructions](CONTRIBUTING.md).

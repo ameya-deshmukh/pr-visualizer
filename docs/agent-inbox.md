@@ -53,7 +53,7 @@ The app advances on confirmation, then rechecks the account, author, PR state an
 
 ## Read changed-line coverage
 
-The pilot measures same-repository PRs in `ameya-deshmukh/pr-visualizer`. A [separate CI job](../.github/workflows/macos.yml) tests the exact PR head and exports LLVM counts for `Sources/`. The app needs **Actions read** and verifies that the latest matching workflow run succeeded. It checks the repository, PR, head, run, attempt and archive digest. The workflow retains artifacts for 14 days.
+The pilot measures same-repository PRs in `ameya-deshmukh/superagent`. A [separate CI job](../.github/workflows/macos.yml) tests the exact PR head and exports LLVM counts for `Sources/`. The app needs **Actions read** and verifies that the latest matching workflow run succeeded. It checks the repository, PR, head, run, attempt and archive digest. The workflow retains artifacts for 14 days.
 
 | Added line | Meaning |
 | --- | --- |
@@ -86,7 +86,7 @@ When opening a PR, include one HTML comment in the description. Replace the exam
 
 ## Private feedback on this Mac
 
-Use `~/Library/Application Support/PR Visualizer/Feedback/` as the root. Keep it outside the repository. Restrict directories to the current user (0700) and files to that user (0600). These files are local metadata, accessible to other processes under the same Mac account. Never store credentials here.
+Use `~/Library/Application Support/PR Visualizer/Feedback/` as the root. The original directory name keeps existing feedback and agent integrations working after the rename. Keep it outside the repository. Restrict directories to the current user (0700) and files to that user (0600). These files are local metadata, accessible to other processes under the same Mac account. Never store credentials here.
 
 **Before review**, an agent may place a regular UTF-8 JSON file of at most 16 KiB at `routes/<reviewer>/<owner>/<repo>/<number>-<headSHA>.json`. Lowercase the reviewing GitHub login, owner and repository name. For example, use `routes/sam/acme/editor/42-0123456789abcdef0123456789abcdef01234567.json`.
 

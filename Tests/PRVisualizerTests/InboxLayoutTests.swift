@@ -5,6 +5,19 @@ import Testing
 
 @MainActor
 struct InboxLayoutTests {
+    @Test func allFiveActionsFitTheNarrowestReadingPane() throws {
+        let session = SessionReviewTests().setup()
+        let item = try #require(session.current)
+        #expect(session.draft(.comment) != nil)
+        let dock = InboxDock(session: session, item: item, enabled: { _ in true }, perform: { _ in }, activity: {})
+        for compact in [true, false] {
+            let view = dock.environment(\.studio, StudioTheme(compact: compact)).fixedSize()
+            let size = NSHostingView(rootView: view).fittingSize
+            #expect(size.width <= 960 - 336 - 12)
+            #expect(size.height <= 64)
+        }
+    }
+
     @Test func fourCitationsWrapWithinTheNarrowestReadingPane() {
         let file = ChangedFile(path: "Sources/Projects/Editor/DocumentController.swift", status: "modified",
                                additions: 4, deletions: 0, patch: nil)

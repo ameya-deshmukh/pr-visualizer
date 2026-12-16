@@ -72,6 +72,7 @@ struct InboxAction: View {
 
     var body: some View {
         let ink = Color(white: studio.dark ? 0.94 : 0.15)
+        let idle = command == .open || command == .visualize ? 0.045 : 0.0
         Button(action: action) {
             HStack(spacing: 7) {
                 Text(verbatim: title)
@@ -79,7 +80,8 @@ struct InboxAction: View {
             }
             .font(.callout.weight(.medium)).foregroundStyle(prominent ? studio.onAccent : ink)
             .fixedSize().padding(.horizontal, 10).frame(height: studio.compact ? 28 : 32)
-            .background(prominent ? studio.accent : ink.opacity(hovering ? 0.11 : 0.045), in: .rect(cornerRadius: 11))
+            .background(prominent ? studio.accent.opacity(hovering ? 0.88 : 1) : ink.opacity(hovering ? 0.11 : idle),
+                        in: .rect(cornerRadius: 11))
             .contentShape(.rect(cornerRadius: 11))
         }
         .buttonStyle(.plain).onHover { hovering = $0 }

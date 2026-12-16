@@ -4,7 +4,7 @@ import SwiftUI
 struct ReviewActivity: View {
     let session: AgentSession
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.colorScheme) private var scheme
+    @Environment(\.studio) private var studio
     @FocusState private var searching: Bool
     @State private var query = ""
     @State private var pending: ReviewRecord?
@@ -15,9 +15,10 @@ struct ReviewActivity: View {
         let rows = entries(matching: query)
         VStack(spacing: 0) {
             HStack(spacing: 10) {
-                Text("Review activity").font(.title2.bold())
+                Text("Review activity").font(.system(size: 20, weight: .semibold)).fixedSize()
                 if !session.account.isEmpty {
                     Text(verbatim: "@\(session.account)").foregroundStyle(.secondary).lineLimit(1)
+                        .truncationMode(.middle).help(session.account)
                 }
                 Spacer()
                 if busy { ProgressView().controlSize(.small) }
@@ -32,6 +33,7 @@ struct ReviewActivity: View {
                     }
                 }
                 .keyboardShortcut("r", modifiers: .command)
+                .fixedSize()
                 .disabled(busy || session.reviews == nil || (session.retryAfter ?? .distantPast) > .now)
                 .help("Check GitHub for unconfirmed reviews and retry local feedback delivery. No reviews will be sent. (⌘R)")
             }
@@ -42,14 +44,17 @@ struct ReviewActivity: View {
                     .keyboardShortcut("f", modifiers: .command).accessibilityLabel("Find review")
                 TextField("Find by repository, PR, agent or status", text: $query)
                     .textFieldStyle(.plain).focused($searching)
-                if !query.isEmpty {
+                if query.isEmpty {
+                    InboxShortcut(key: "⌘F").foregroundStyle(.secondary)
+                } else {
                     Button { query = "" } label: { Image(systemName: "xmark.circle.fill") }
                         .buttonStyle(.plain).foregroundStyle(.secondary).accessibilityLabel("Clear search")
                 }
             }
-            .padding(8).background(.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 7))
+            .padding(.horizontal, 12).frame(height: 36)
+            .studioPanel(cornerRadius: 12)
+            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(searching ? studio.accent : .clear))
             .padding(.horizontal, 18).padding(.bottom, 12)
-            Divider()
             if rows.isEmpty {
                 ContentUnavailableView(query.isEmpty ? "No reviews yet" : "No matching reviews",
                                        systemImage: query.isEmpty ? "text.bubble" : "magnifyingglass")
@@ -58,13 +63,14 @@ struct ReviewActivity: View {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         ForEach(rows) { entry in
-                            row(entry).padding(.vertical, 13)
+                            row(entry).padding(.vertical, studio.rowInset)
                             if entry.id != rows.last?.id { Divider() }
                         }
                     }.padding(.horizontal, 18)
                 }
+                .clipShape(.rect(cornerRadius: 16)).studioPanel(cornerRadius: 16)
+                .padding(.horizontal, 18)
             }
-            Divider()
             HStack {
                 Text(verbatim: feedback ?? "Checking again never resends a review.")
                     .font(.callout).foregroundStyle(.secondary).lineLimit(2)
@@ -73,6 +79,7 @@ struct ReviewActivity: View {
             }.padding(.horizontal, 18).padding(.vertical, 14)
         }
         .frame(width: 600, height: 500)
+        .background(studio.canvas)
         .alert("Clear this unconfirmed review?", isPresented: Binding(
             get: { pending != nil }, set: { if !$0 { pending = nil } }
         ), presenting: pending) { record in
@@ -91,8 +98,7 @@ struct ReviewActivity: View {
     }
 
     private func row(_ entry: ReviewActivityEntry) -> some View {
-        let accent = scheme == .dark ? Color.mint : SketchInk.after.accent
-        let caution = scheme == .dark ? Color.orange : SketchInk.before.accent
+        let caution = StudioAccent.orange.color(dark: studio.dark)
         return VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text(verbatim: entry.pull).font(.headline).lineLimit(1).truncationMode(.middle).help(entry.pull)
@@ -100,7 +106,7 @@ struct ReviewActivity: View {
                     .fixedSize().help(entry.sha)
                 Spacer()
                 Label(entry.status, systemImage: entry.icon).font(.callout.weight(.medium))
-                    .foregroundStyle(entry.confirmed ? accent : caution).fixedSize()
+                    .foregroundStyle(entry.confirmed ? studio.accent : caution).fixedSize()
             }
             HStack {
                 Text(verbatim: entry.details).lineLimit(1).help(entry.details)
@@ -108,7 +114,7 @@ struct ReviewActivity: View {
                 if let date = entry.record?.date { Text(date.formatted(date: .abbreviated, time: .shortened)).fixedSize() }
             }.font(.callout).foregroundStyle(.secondary)
             if let message = entry.failure {
-                Text(verbatim: message).lineLimit(3).help(message).textSelection(.enabled)
+                Text(verbatim: message).lineLimit(3).help(message).textSelection(.enabled).foregroundStyle(caution)
             }
             HStack {
                 if let record = entry.record {
@@ -129,7 +135,7 @@ struct ReviewActivity: View {
                     Button("Clear locally…") { pending = record }.disabled(busy || session.reviews == nil)
                 }
                 if let link = entry.link {
-                    Link("Open on GitHub", destination: link)
+                    Link("Open on GitHub", destination: link).foregroundStyle(studio.accent)
                 }
             }.controlSize(.small).font(.callout)
         }

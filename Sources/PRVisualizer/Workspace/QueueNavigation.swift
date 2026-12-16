@@ -5,7 +5,7 @@ struct QueueControls: View {
     @Binding var request: ActionRequest?
 
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 8) {
             QueueNavigation(state: state)
             PullActionButton(state: state, request: $request)
         }

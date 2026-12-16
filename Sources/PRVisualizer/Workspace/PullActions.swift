@@ -7,6 +7,14 @@ struct ActionRequest: Identifiable {
 }
 
 private extension MergeTarget {
+    func tint(_ studio: StudioTheme) -> Color {
+        switch state {
+        case .ready: studio.accent
+        case .unstable, .conflicts: StudioAccent.orange.color(dark: studio.dark)
+        default: StudioAccent.graphite.color(dark: studio.dark)
+        }
+    }
+
     var action: (title: String, icon: String) {
         switch state {
         case .ready: ("Squash & merge", "arrow.triangle.merge")
@@ -45,13 +53,14 @@ private extension MergeTarget {
 struct PullActionButton: View {
     let state: Workspace
     @Binding var request: ActionRequest?
+    @Environment(\.studio) private var studio
 
     var body: some View {
         if state.checkingStatus {
             pill("Checking…", icon: nil, tint: .secondary)
         } else if let target = state.mergeTarget {
             Button { request = ActionRequest(target: target) } label: {
-                pill(target.action.title, icon: target.action.icon, tint: tint(target))
+                pill(target.action.title, icon: target.action.icon, tint: target.tint(studio))
             }
             .buttonStyle(.plain)
             .help("Review \(target.pull.repository) #\(target.pull.number) · \(target.action.title)")
@@ -67,8 +76,8 @@ struct PullActionButton: View {
 
     private func pill(_ title: String, icon: String?, tint: Color) -> some View {
         HStack(spacing: 6) {
-            if let icon { Image(systemName: icon) }
-            else { ProgressView().controlSize(.small) }
+            if let icon { Image(systemName: icon).frame(width: 16).accessibilityHidden(true) }
+            else { ProgressView().controlSize(.small).frame(width: 16) }
             Text(title)
         }
         .font(.body.weight(.semibold)).fixedSize()
@@ -76,16 +85,7 @@ struct PullActionButton: View {
         // Keep the adjacent paging controls stationary while status changes.
         .frame(minWidth: 154, minHeight: 28)
         .background(tint.opacity(0.12), in: Capsule())
-        .contentShape(Capsule())
-    }
-
-    @Environment(\.colorScheme) private var scheme
-    private func tint(_ target: MergeTarget) -> Color {
-        switch target.state {
-        case .ready: scheme == .dark ? .mint : SketchInk.after.accent
-        case .unstable, .conflicts: scheme == .dark ? .orange : SketchInk.before.accent
-        default: .primary
-        }
+        .contentShape(Rectangle())
     }
 }
 
@@ -93,6 +93,7 @@ struct PullActionSheet: View {
     let state: Workspace
     let target: MergeTarget
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.studio) private var studio
     @State private var proposal: ConflictProposal?
     @State private var index = 0
     @State private var preparing: Task<Void, Never>?
@@ -103,17 +104,23 @@ struct PullActionSheet: View {
     private var working: Bool { preparing != nil || state.applying }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 15) {
+        let warning = StudioAccent.orange.color(dark: studio.dark)
+        VStack(alignment: .leading, spacing: studio.compact ? 12 : 16) {
             HStack(spacing: 10) {
                 Image(systemName: target.action.icon).imageScale(.large)
+                    .foregroundStyle(target.tint(studio)).accessibilityHidden(true)
                 Text(proposal == nil ? target.action.title : "Review resolution").font(.title2.bold())
+                    .fixedSize().accessibilityAddTraits(.isHeader)
                 Spacer()
-                Text("@\(state.account)").foregroundStyle(.secondary).lineLimit(1)
+                Text(verbatim: "@\(state.account)").foregroundStyle(.secondary).lineLimit(1)
+                    .truncationMode(.middle).help(state.account)
             }
             VStack(alignment: .leading, spacing: 5) {
-                Text("\(pull.repository)  #\(pull.number)").font(.callout.weight(.medium)).foregroundStyle(.secondary)
-                Text(verbatim: pull.title).font(.headline).lineLimit(2).help(pull.title)
+                Text(verbatim: "\(pull.repository)  #\(pull.number)")
+                    .font(.callout.weight(.medium)).foregroundStyle(.secondary)
+                Text(verbatim: pull.title).font(.title3.weight(.semibold)).lineLimit(2).help(pull.title)
             }
+            .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 12) {
                 if targetsBase {
                     branch("PR branch", pull.head, pull.headSHA)
@@ -127,9 +134,9 @@ struct PullActionSheet: View {
             }
             if let error {
                 Label {
-                    Text(verbatim: error).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+                    details(error).textSelection(.enabled)
                 } icon: {
-                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(warning)
                 }
             } else if let phase = state.writePhase {
                 Text(verbatim: phase.help)
@@ -141,9 +148,10 @@ struct PullActionSheet: View {
             } else {
                 if target.state == .unstable {
                     Label("Some checks are pending or failing. Review the checks on GitHub before merging.",
-                          systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                          systemImage: "exclamationmark.triangle.fill").foregroundStyle(warning)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                Text(verbatim: target.explanation).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
+                details(target.explanation)
                 if target.canResolve {
                     Label("Uses a temporary Git repository. Your local checkout stays untouched.", systemImage: "sparkles")
                         .font(.callout).foregroundStyle(.secondary)
@@ -152,7 +160,7 @@ struct PullActionSheet: View {
             Divider()
             HStack(spacing: 10) {
                 if let url = pull.url {
-                    Link("Open on GitHub", destination: url).font(.callout)
+                    Link("Open on GitHub", destination: url).font(.callout).foregroundStyle(studio.accent)
                 }
                 Spacer()
                 if working {
@@ -167,15 +175,26 @@ struct PullActionSheet: View {
                 }
                 .keyboardShortcut(.cancelAction)
                 if !working {
-                    primaryButton.buttonStyle(PrimaryActionStyle(accent: state.mode.accent(in: .light)))
+                    primaryButton.buttonStyle(PrimaryActionStyle(accent: studio.accent, foreground: studio.onAccent))
                 }
             }
         }
-        .padding(22).frame(width: proposal == nil ? 540 : 760)
+        .padding(studio.compact ? 18 : 22).frame(width: proposal == nil ? 540 : 760)
+        .background(studio.canvas)
         .onDisappear {
             preparing?.cancel()
             if state.mergeTarget == target { state.stopWaiting() }
         }
+    }
+
+    private func details(_ message: String) -> some View {
+        let maxHeight: CGFloat = 114
+        let text = Text(verbatim: message).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        return ViewThatFits(in: .vertical) {
+            text
+            ScrollView { text }.frame(height: maxHeight)
+        }.frame(maxHeight: maxHeight).fixedSize(horizontal: false, vertical: true)
     }
 
     private var closeTitle: String {
@@ -189,12 +208,12 @@ struct PullActionSheet: View {
             HStack {
                 Text(label).font(.caption.weight(.medium))
                 Spacer()
-                Text(String(sha.prefix(8))).font(.system(.caption, design: .monospaced))
+                Text(String(sha.prefix(8))).font(.system(.caption, design: .monospaced)).help(sha)
             }.foregroundStyle(.secondary)
             Text(verbatim: name).font(.system(.body, design: .monospaced)).lineLimit(1)
                 .truncationMode(.middle).help(name).textSelection(.enabled)
         }
-        .padding(10).background(.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 9))
+        .padding(studio.compact ? 9 : 12).studioPanel(cornerRadius: 12)
     }
 
     @ViewBuilder private var primaryButton: some View {

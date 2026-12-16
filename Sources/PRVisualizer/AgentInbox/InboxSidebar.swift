@@ -104,7 +104,7 @@ struct InboxSidebar: View {
                 Button(action: activity) {
                     let attention = !queue.attention.isEmpty || session.history.contains { $0.deliveryIssue || $0.reviewID == nil }
                     Label(attention ? "Check activity" : "Activity", systemImage: attention ? "exclamationmark.circle" : "clock")
-                        .foregroundStyle(attention ? Color.orange : .secondary)
+                        .foregroundStyle(attention ? StudioAccent.orange.color(dark: studio.dark) : .secondary)
                 }
                 Spacer()
                 if session.refreshing { Text("Updating…") }
@@ -157,7 +157,8 @@ struct InboxSidebar: View {
                             session.queue.select(item)
                         } label: {
                             InboxRow(item: item, oneOwner: oneOwner, selected: item.id == queue.selectedID,
-                                     status: queue.status(item), priority: queue.priority(item))
+                                     status: queue.status(item), priority: queue.priority(item),
+                                     attention: item.stale || queue.marks[item.revision]?.needsAttention == true)
                         }
                         .buttonStyle(.plain).id(item.id)
                         .accessibilityAddTraits(item.id == queue.selectedID ? .isSelected : [])
@@ -246,6 +247,7 @@ struct InboxRow: View {
     let selected: Bool
     let status: String
     let priority: ReviewRisk
+    var attention = false
     @Environment(\.studio) private var studio
     @State private var hovering = false
 
@@ -263,7 +265,7 @@ struct InboxRow: View {
                     Text(verbatim: item.agent).lineLimit(1).frame(maxWidth: 64, alignment: .trailing).help(item.agent)
                     Text("·")
                 }
-                Text(verbatim: status).foregroundStyle(selected ? studio.accent : Color.secondary)
+                Text(verbatim: status).foregroundStyle(attention ? warning : selected ? studio.accent : Color.secondary)
                     .layoutPriority(1).help(status)
             }
             .font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary).lineLimit(1)

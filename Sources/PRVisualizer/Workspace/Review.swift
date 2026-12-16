@@ -8,10 +8,6 @@ extension Harness {
 extension VisualMode {
     var illustrated: Bool { self == .sketchbook || self == .eagle }
 
-    func accent(in scheme: ColorScheme) -> Color {
-        illustrated ? (scheme == .dark ? .mint : SketchInk.after.accent) : .indigo
-    }
-
     var label: (title: String, systemImage: String, help: String) {
         switch self {
         case .sketchbook: ("Sketchbook", "book.pages", "See what changes with a before-and-after example.")

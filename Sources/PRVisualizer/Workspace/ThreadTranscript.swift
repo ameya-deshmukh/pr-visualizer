@@ -6,12 +6,13 @@ struct ThreadTranscript: View {
     let accent: Color
     let openFile: (String) -> Void
     @Environment(DiagramQuestions.self) private var questions
+    @Environment(\.studio) private var studio
 
     var body: some View {
         let turns = questions.turns
         ScrollViewReader { proxy in
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: studio.compact ? 12 : 18) {
                     ForEach(turns.indices, id: \.self) { index in
                         let turn = turns[index]
                         VStack(alignment: .leading, spacing: 10) {
@@ -25,7 +26,8 @@ struct ThreadTranscript: View {
                         message(questions.prompt, images: questions.attachments.images).id(turns.count)
                     }
                 }
-                .textSelection(.enabled).padding(.horizontal, 20).padding(.vertical, 12)
+                .textSelection(.enabled)
+                .padding(.horizontal, studio.compact ? 12 : 16).padding(.vertical, studio.rowInset)
             }
             .onChange(of: turns.count, initial: true) {
                 if !turns.isEmpty { proxy.scrollTo(turns.count - 1, anchor: .top) }
@@ -34,7 +36,6 @@ struct ThreadTranscript: View {
                 if questions.asking { proxy.scrollTo(turns.count, anchor: .bottom) }
             }
         }
-        .background(Color(nsColor: .textBackgroundColor).opacity(0.55))
     }
 
     private func message(_ question: String, images: [ChatImage]) -> some View {
@@ -44,7 +45,7 @@ struct ThreadTranscript: View {
                 .font(.system(size: 14)).lineSpacing(2)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 12).padding(.vertical, 7)
-                .background(accent.opacity(0.13), in: .rect(cornerRadius: 12))
+                .background(accent.opacity(0.11), in: .rect(cornerRadius: 12))
                 .accessibilityLabel("You asked \(question)")
         }
         .padding(.leading, 42)

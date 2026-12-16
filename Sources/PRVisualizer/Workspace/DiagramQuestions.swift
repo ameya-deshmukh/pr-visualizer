@@ -18,7 +18,9 @@ final class DiagramQuestions {
         var turns: [DiagramTurn] = []
         var attached: [ChatImage] = []
         var eagle: EagleFocus?
-        var picture: Picture?
+        var pictures: [Picture] = []
+        var displayed: UUID?
+        var picture: Picture? { pictures.first { $0.id == displayed } ?? pictures.last }
     }
     private var threads: [DiagramSelection: Thread] = [:]
     var eagleFocus: EagleFocus? { selection.flatMap { threads[$0]?.eagle } }
@@ -29,6 +31,7 @@ final class DiagramQuestions {
     private(set) var pictureError: String?
     var drawing: Bool { pictureTask != nil }
     var picture: Picture? { selection.flatMap { threads[$0]?.picture } }
+    var pictures: [Picture] { selection.flatMap { threads[$0]?.pictures } ?? [] }
     var chatRequest: ChatDiagramRequest? {
         guard let selection, !turns.isEmpty else { return nil }
         return ChatDiagramRequest(subject: selection.text, turns: turns)
@@ -119,12 +122,30 @@ final class DiagramQuestions {
                     view.draft = previous.draft
                     if previous.depth == .overview { view.depth = .overview }
                 }
-                threads[selection]?.picture = Picture(exploration: view, replyCount: count,
-                                                       imageCount: includeImages ? request.images.count : 0)
+                let next = Picture(exploration: view, replyCount: count,
+                                   imageCount: includeImages ? request.images.count : 0)
+                if let last = pictures.last, last.exploration.examples.isEmpty {
+                    threads[selection]?.pictures.removeLast()
+                }
+                threads[selection]?.pictures.append(next)
+                threads[selection]?.displayed = nil
             } catch {
                 if !Task.isCancelled, self.selection == selection { pictureError = error.localizedDescription }
             }
         }
+    }
+
+    func display(_ target: Picture, example: ChatExploration.Exchange? = nil) {
+        guard let selection, !drawing, picture?.exploration.working != true,
+              pictures.contains(where: { $0.id == target.id }) else { return }
+        if let example {
+            guard target.exploration.examples.contains(where: { $0.id == example.id }) else { return }
+            target.exploration.show(example)
+        } else {
+            target.exploration.depth = .details
+        }
+        threads[selection]?.displayed = target.id
+        pictureError = nil
     }
 
     func cancelPicture() {

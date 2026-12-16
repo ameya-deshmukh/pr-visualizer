@@ -219,12 +219,15 @@ final class AgentSession {
             facts[pull.id] = totals
             let key = pull.id + "@" + pull.headSHA + ":sample"
             patches[key] = files
-            if case .steps(let result) = Demo.visualization(for: pull, mode: .walkthrough),
-               let step = result.steps.last, let path = step.files.first,
+            if case .steps(let result) = Demo.visualization(for: pull, mode: .flow),
+               let step = result.steps.first, let path = step.files.first,
                let line = files.first(where: { $0.path == path })?.addedLines.first {
+                let evidence = pull.number == 482
+                    ? [PatchReference(path: "src/editor/receive.ts", line: 6),
+                       PatchReference(path: "tests/draft-sync.spec.ts", line: 7)]
+                    : [PatchReference(path: path, line: line)]
                 briefs[pull.id] = AgentBrief(agent: pull.number == 482 ? "Codex" : "Claude", head: pull.headSHA,
-                                             change: result.summary, risk: step.detail,
-                                             evidence: [PatchReference(path: path, line: line)])
+                                             change: result.summary, risk: step.detail, evidence: evidence)
             }
             queue.risks[key] = ReviewRisk(totals, files: files)
         }

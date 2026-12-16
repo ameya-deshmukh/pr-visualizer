@@ -5,6 +5,17 @@ import Testing
 
 @MainActor
 struct AgentSessionTests {
+    @Test func authorClaimsNeedMatchingLinesAndCompletePatches() throws {
+        let session = AgentSession(workspace: Workspace(examplesOnly: true))
+        for item in session.queue.items {
+            let author = try #require(item.brief)
+            #expect(BriefState(author, files: nil) == .checking(author))
+            #expect(BriefState(author, files: []) == .mismatched)
+            #expect(BriefState(author, files: session.patches[item.evidenceKey]) == .cited(author))
+        }
+        #expect(BriefState(nil, files: []) == .absent)
+    }
+
     @Test func samplesHaveCitedEvidenceWithoutAGitHubConnection() throws {
         let session = AgentSession(workspace: Workspace(examplesOnly: true))
         let item = try #require(session.current)

@@ -12,7 +12,7 @@ A native macOS app for reviewing GitHub PRs with Codex or Claude Code.</p>
   <a href="docs/guide.md">User guide</a>
 </p>
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/sketchbook-dark.png"><img src="docs/images/sketchbook-light.png" width="100%" alt="Sketchbook compares two tabs. Before the change, the second tab still shows Monday. After the change, both show Tuesday."></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/sketchbook-dark.webp"><img src="docs/images/sketchbook-light.webp" width="100%" alt="Sketchbook compares two tabs. Before the change, the second tab still shows Monday. After the change, both show Tuesday."></picture>
 
 You move a meeting from Monday to Tuesday in one tab. **What happens in the other tab?** Sketchbook plays the same save before and after the PR. Click the broadcast in the diagram and ask what happens if someone is still typing. Then open the cited patch to check the answer.
 
@@ -20,10 +20,10 @@ You move a meeting from Monday to Tuesday in one tab. **What happens in the othe
 
 | [Eagle’s Eye](docs/gallery.md#eagles-eye) | [Change map](docs/gallery.md#change-map) |
 | --- | --- |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/eagle-dark.png"><img src="docs/images/eagle-light.png" width="100%" alt="A repository map connects the editor, saved drafts, sync and the other window."></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/flow-dark.png"><img src="docs/images/flow-light.png" width="100%" alt="A timestamp change fans out into sending updates and protecting edits."></picture> |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/eagle-dark.webp"><img src="docs/images/eagle-light.webp" width="100%" alt="A repository map connects the editor, saved drafts, sync and the other window."></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/flow-dark.webp"><img src="docs/images/flow-light.webp" width="100%" alt="A timestamp change fans out into sending updates and protecting edits."></picture> |
 | Play the scenario on a reusable system map. Zoom into a component to follow its operations and state. | Follow dependencies from the entry point to the tests. Select a node to see the files behind it. |
 | **[Impact](docs/gallery.md#impact)** | **[Walkthrough](docs/gallery.md#walkthrough)** |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/impact-dark.png"><img src="docs/images/impact-light.png" width="100%" alt="Priority bars show that protecting edits involves three cited files."></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/walkthrough-dark.png"><img src="docs/images/walkthrough-light.png" width="100%" alt="Four review steps begin with assigning a timestamp to each draft."></picture> |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/impact-dark.webp"><img src="docs/images/impact-light.webp" width="100%" alt="Priority bars show that protecting edits involves three cited files."></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/walkthrough-dark.webp"><img src="docs/images/walkthrough-light.webp" width="100%" alt="Four review steps begin with assigning a timestamp to each draft."></picture> |
 | Pick a starting point by review priority. Bar length counts the files each area cites. | Read the change in order, with a question to check at each step and links into the diff. |
 
 [Explore Sketchbook](docs/gallery.md#sketchbook) · [Watch Eagle’s Eye in action (MP4)](https://github.com/ameya-deshmukh/superagent/releases/download/v0.9.0/Eagles-Eye-Deep-Dive.mp4) · [See every screen](docs/gallery.md)

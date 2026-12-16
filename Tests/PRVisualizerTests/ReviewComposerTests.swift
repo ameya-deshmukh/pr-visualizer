@@ -33,9 +33,11 @@ struct ReviewComposerTests {
 
     @Test func changesNeedBothAReasonAndNote() {
         var editor = ReviewEditor(draft(.changes))
+        #expect(editor.needsReason)
         #expect(editor.action == "Request changes")
         #expect(editor.confirm(stillCurrent: true) == nil)
         editor.reason = .bug
+        #expect(!editor.needsReason)
         #expect(editor.confirm(stillCurrent: true) == nil)
         editor.note = "Fix the date."
         #expect(editor.confirm(stillCurrent: true)?.event == "REQUEST_CHANGES")

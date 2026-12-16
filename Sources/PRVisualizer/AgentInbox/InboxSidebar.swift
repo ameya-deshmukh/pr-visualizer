@@ -80,9 +80,11 @@ struct InboxSidebar: View {
                 HStack(spacing: 8) {
                     HStack(spacing: 7) {
                         Image(systemName: "magnifyingglass")
-                        TextField("Filter pull requests", text: $session.queue.query)
+                        TextField("Filter pull requests", text: Binding(get: { queue.query }, set: {
+                            session.queue.query = $0
+                            session.queue.selectFirst()
+                        }))
                             .textFieldStyle(.plain).foregroundStyle(.primary).focused(search)
-                            .onChange(of: queue.query) { session.queue.selectFirst() }
                             .onSubmit { search.wrappedValue = false }
                             .onExitCommand { search.wrappedValue = false }
                         if queue.filtered {

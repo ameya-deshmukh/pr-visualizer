@@ -48,7 +48,6 @@ struct AgentInboxView: View {
                         InboxDetail(session: session, item: item, workspace: workspace, focusEvidence: focusEvidence,
                                     inspect: inspect, visualize: { perform(.visualize) }, open: { perform(.open) })
                             .id(item.evidenceKey)
-                        Divider()
                         footer(item)
                     } else {
                         ContentUnavailableView {
@@ -60,6 +59,8 @@ struct AgentInboxView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding(.top, studio.compact ? 6 : 12)
+                .padding(onRight ? .leading : .trailing, studio.compact ? 6 : 12)
                 .padding(onRight ? .trailing : .leading, sidebarWidth)
             }
         }

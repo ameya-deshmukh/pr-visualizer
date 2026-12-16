@@ -21,21 +21,22 @@ struct InboxDetail: View {
     let open: () -> Void
     @State private var independent = false
     @FocusState private var atEvidence: Bool
-    @Environment(\.colorScheme) private var scheme
+    @Environment(\.studio) private var studio
 
-    private var accent: Color { VisualMode.sketchbook.accent(in: scheme) }
+    private var accent: Color { studio.accent }
+    private var warning: Color { StudioAccent.orange.color(dark: studio.dark) }
     private var pull: PullRequest { item.pull }
     private var analysis: IndependentBrief? { session.analysis[session.analysisKey(item, workspace.harness)] }
 
     var body: some View {
         ScrollViewReader { reader in
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: studio.compact ? 12 : 18) {
                     heading
                     Divider()
                     brief
                     if let error = session.detailError {
-                        Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+                        Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(warning)
                     }
                     Divider()
                     VStack(alignment: .leading, spacing: 8) {
@@ -57,7 +58,9 @@ struct InboxDetail: View {
                     .focusable().focused($atEvidence).id("evidence")
                     if session.source != nil { independentControls }
                 }
-                .padding(.horizontal, 24).padding(.vertical, 20).frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: 920, alignment: .leading)
+                .padding(.horizontal, studio.compact ? 18 : 26).padding(.vertical, studio.compact ? 14 : 22)
+                .frame(maxWidth: .infinity)
             }
             .onChange(of: focusEvidence) {
                 atEvidence = true
@@ -67,41 +70,39 @@ struct InboxDetail: View {
                 if new == nil, analysis != nil { independent = true }
             }
         }
-        .font(.system(size: 13)).background(Color(nsColor: .controlBackgroundColor))
+        .font(.system(size: 13))
+        .clipShape(.rect(cornerRadius: 20)).studioPanel(cornerRadius: 20)
     }
 
     private var heading: some View {
         let priority = session.queue.priority(item)
-        return VStack(alignment: .leading, spacing: 9) {
-            HStack(spacing: 9) {
+        return VStack(alignment: .leading, spacing: studio.compact ? 7 : 10) {
+            HStack(spacing: 10) {
                 if let url = pull.url, session.source != nil {
                     Link(destination: url) {
-                        Text(verbatim: "\(pull.repository)  #\(pull.number) ↗").lineLimit(1).truncationMode(.middle)
-                    }.foregroundStyle(accent)
-                } else { Text(verbatim: "\(pull.repository)  #\(pull.number)") }
-                Text(verbatim: String(pull.headSHA.prefix(8))).monospaced().foregroundStyle(.secondary)
+                        HStack(spacing: 4) {
+                            repository
+                            Image(systemName: "arrow.up.right").imageScale(.small)
+                        }
+                    }.foregroundStyle(accent).help("Open \(pull.id) on GitHub")
+                } else { repository.foregroundStyle(.secondary) }
+                Text(verbatim: String(pull.headSHA.prefix(8))).font(.caption.monospaced()).fixedSize().foregroundStyle(.secondary)
                 Spacer(minLength: 0)
-                Button("Visualize  V", action: visualize)
-                Button("Full review  ↩", action: open)
+                InboxAction(title: "Visualize", command: .visualize, action: visualize)
+                InboxAction(title: "Full review", command: .open, action: open)
             }
-            .font(.callout.weight(.medium)).controlSize(.small)
-            Text(verbatim: pull.title).font(.system(size: 19, weight: .bold)).lineLimit(3).help(pull.title)
-            HStack(spacing: 8) {
-                Text(verbatim: "@\(pull.author)").lineLimit(1).truncationMode(.middle)
-                if let facts = item.facts {
-                    Text(verbatim: "\(facts.fileCount) files  +\(facts.additions)  −\(facts.deletions)").monospacedDigit()
-                    Text(verbatim: "CI " + item.ci.lowercased()).foregroundStyle(item.ci == "Failed" ? .orange : Color.secondary)
-                    if let unresolved = facts.unresolved { Text("\(unresolved) unresolved") }
-                    else { Text("Threads unknown") }
-                    if facts.mergeState == "DIRTY" { Text("Conflicts").foregroundStyle(.orange) }
-                } else { Text("Checks and review details unavailable") }
-                if pull.isDraft { Text("Draft").fontWeight(.semibold) }
+            .font(.callout.weight(.semibold))
+            Text(verbatim: pull.title).font(.system(size: studio.compact ? 20 : 23, weight: .bold))
+                .lineLimit(3).help(pull.title).accessibilityAddTraits(.isHeader)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) { changeStats; checkStats }.fixedSize()
+                VStack(alignment: .leading, spacing: 6) { changeStats; checkStats }
             }
             .font(.callout).foregroundStyle(.secondary).lineLimit(1)
             HStack(spacing: 8) {
-                Label(priority.level.rawValue + " risk", systemImage: "flag.fill")
-                    .foregroundStyle(priority.level == .elevated ? Color.orange : accent).fontWeight(.semibold)
-                Text(verbatim: priority.reason).lineLimit(1).truncationMode(.middle)
+                Label(priority.level.rawValue + " risk", systemImage: "flag")
+                    .foregroundStyle(priority.level == .elevated ? warning : accent).fontWeight(.semibold).fixedSize()
+                Text(verbatim: priority.reason).lineLimit(1).truncationMode(.middle).help(priority.reason)
                 if priority.incomplete && priority.level == .elevated { Text("· Incomplete diff") }
                 Spacer(minLength: 0)
                 if let parent = item.parent { Text("Depends on #\(parent)") }
@@ -112,11 +113,40 @@ struct InboxDetail: View {
                 Label(mission, systemImage: "lock").font(.callout).foregroundStyle(.secondary).lineLimit(1).help(mission)
             }
             if item.stale {
-                Label("Offline copy. Refresh before reviewing.", systemImage: "wifi.slash").foregroundStyle(.orange)
+                Label("Offline copy. Refresh before reviewing.", systemImage: "wifi.slash").foregroundStyle(warning)
             } else if let wake = session.queue.snoozes[item.revision] {
                 Label("Snoozed until \(wake.formatted())", systemImage: "moon").foregroundStyle(.secondary)
             }
         }
+    }
+
+    private var repository: some View {
+        HStack(spacing: 5) {
+            Text(verbatim: pull.repository).lineLimit(1).truncationMode(.middle)
+            Text(verbatim: "#\(pull.number)").fixedSize()
+        }
+    }
+
+    private var changeStats: some View {
+        HStack(spacing: 12) {
+            Text(verbatim: "@\(pull.author)").fontWeight(.medium).truncationMode(.middle).help(pull.author)
+            if let facts = item.facts {
+                Text(verbatim: "\(facts.fileCount) \(facts.fileCount == 1 ? "file" : "files")  +\(facts.additions)  −\(facts.deletions)")
+                    .monospacedDigit().fixedSize()
+            }
+            if pull.isDraft { Text("Draft").fontWeight(.semibold) }
+        }
+    }
+
+    @ViewBuilder private var checkStats: some View {
+        if let facts = item.facts {
+            HStack(spacing: 12) {
+                InboxChecks(item: item)
+                if let unresolved = facts.unresolved { Text("\(unresolved) unresolved") }
+                else { Text("Threads unknown") }
+                if facts.mergeState == "DIRTY" { Text("Conflicts").foregroundStyle(warning) }
+            }
+        } else { Text("Checks and review details unavailable") }
     }
 
     @ViewBuilder private var brief: some View {

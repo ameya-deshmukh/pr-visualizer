@@ -5,6 +5,7 @@ struct ChatPictureView: View {
     let picture: DiagramQuestions.Picture
     let turns: [DiagramTurn]
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.studio) private var studio
     @State private var image: CGImage?
     @State private var zoom: CGFloat?
     @State private var copyStatus: String?
@@ -19,14 +20,15 @@ struct ChatPictureView: View {
         let path = "\(view.branch ?? -1)-\(view.active?.id.uuidString ?? "")"
         let key = "\(view.style)-\(view.depth)-\(path)-\(scheme)"
         ChatStyleBar(view: view, player: $player)
-        Divider()
+            .padding(.bottom, studio.compact ? 6 : 10)
         Group {
             if let image {
                 GeometryReader { area in
                     let height = CGFloat(image.height) / 2
                     let current = player?.current.flatMap { route.cards.indices.contains($0) ? $0 : nil }
                     let caption = area.size.height >= 310 && current != nil
-                    let available = max(1, area.size.height - (caption ? 96 : 46))
+                    let controls: CGFloat = studio.compact ? 42 : 56
+                    let available = max(1, area.size.height - controls - (caption ? 50 : 0))
                     let fit = min(area.size.width / layout.size.width, available / height)
                     let scale = zoom ?? min(1.15, max(0.01, fit))
                     VStack(spacing: 0) {
@@ -58,29 +60,22 @@ struct ChatPictureView: View {
                                 .frame(width: layout.size.width * scale, height: height * scale)
                                 .frame(minWidth: area.size.width, minHeight: available)
                         }
-                        .background(scheme == .dark ? Color(white: 0.075) : Color(white: 0.94))
+                        .clipShape(.rect(cornerRadius: 16))
+                        .studioPanel(cornerRadius: 16)
                         .accessibilityLabel("\(route.title). \(route.takeaway)")
-                        Divider()
                         if caption, let current {
                             ChatCaption(card: route.cards[current], map: view.map)
-                            Divider()
+                                .frame(height: 50)
                         }
                         HStack(spacing: 6) {
-                            IconButton(title: "Zoom out", systemImage: "minus") { zoom = max(0.25, scale / 1.2) }
-                                .disabled(scale <= 0.25)
-                            Button("\(Int((scale * 100).rounded()))%") { zoom = 1 }
-                                .monospacedDigit().buttonStyle(.plain).frame(width: 43).help("Actual size")
-                            IconButton(title: "Zoom in", systemImage: "plus") { zoom = min(2, scale * 1.2) }
-                                .disabled(scale >= 2)
-                            Button("Fit") { zoom = nil }.help("Fit the whole diagram in the window")
-                            Spacer(minLength: 0)
+                            zoomControls(scale).frame(maxWidth: .infinity, alignment: .leading)
                             ChatTransport(route: route, player: $player, compact: area.size.width < 650)
-                            Spacer(minLength: 0)
-                            Button(copyStatus ?? "Copy image", systemImage: "doc.on.doc") {
-                                copyStatus = Self.copy(image, to: .general) ? "Image copied" : "Couldn’t copy the image"
-                            }.fixedSize().help("Copy the full diagram as a PNG at its original resolution")
+                                .buttonStyle(.borderless)
+                                .padding(.horizontal, 8).frame(height: studio.compact ? 30 : 36)
+                                .studioGlass(cornerRadius: 18)
+                            copyButton(image).frame(maxWidth: .infinity, alignment: .trailing)
                         }
-                        .frame(height: 45).padding(.horizontal, 12)
+                        .frame(height: controls)
                     }
                 }
             } else {
@@ -104,6 +99,37 @@ struct ChatPictureView: View {
             try? await Task.sleep(for: .seconds(3))
             if !Task.isCancelled { copyStatus = nil }
         }
+    }
+
+    private func zoomControls(_ scale: CGFloat) -> some View {
+        HStack(spacing: 2) {
+            IconButton(title: "Zoom out", systemImage: "minus") { zoom = max(0.25, scale / 1.2) }
+                .disabled(scale <= 0.25)
+            Button("\(Int((scale * 100).rounded()))%") { zoom = 1 }
+                .monospacedDigit().buttonStyle(.plain).frame(width: 43).help("Actual size")
+            IconButton(title: "Zoom in", systemImage: "plus") { zoom = min(2, scale * 1.2) }
+                .disabled(scale >= 2)
+            Divider().frame(height: 15)
+            Button("Fit") { zoom = nil }
+                .buttonStyle(.borderless).fontWeight(.medium).padding(.horizontal, 9)
+                .help("Fit the whole diagram in the window")
+        }
+        .padding(.horizontal, 4).frame(height: studio.compact ? 30 : 36)
+        .studioGlass(cornerRadius: 18)
+    }
+
+    private func copyButton(_ image: CGImage) -> some View {
+        Button {
+            copyStatus = Self.copy(image, to: .general) ? "Image copied" : "Couldn’t copy the image"
+        } label: {
+            Label(copyStatus ?? "Copy image", systemImage: "doc.on.doc")
+                .font(.callout.weight(.semibold)).foregroundStyle(studio.accent)
+                .padding(.horizontal, 14).frame(height: studio.compact ? 30 : 36)
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain).fixedSize()
+        .studioGlass(cornerRadius: 18, interactive: true)
+        .help("Copy the full diagram as a PNG at its original resolution")
     }
 
     static func copy(_ image: CGImage, to board: NSPasteboard) -> Bool {
@@ -130,43 +156,53 @@ final class ChatImageBank {
 private struct ChatStyleBar: View {
     @Bindable var view: ChatExploration
     @Binding var player: ChatPlayback?
+    @Environment(\.studio) private var studio
     @State private var showingSteps = false
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 7) {
             Picker("Style", selection: $view.style) {
                 ForEach(VisualMode.allCases, id: \.self) { mode in
                     Label(mode.label.title, systemImage: mode.label.systemImage).tag(mode)
                 }
             }
-            .labelsHidden().frame(width: 150).help("Change style locally using the same diagram")
+            .labelsHidden().fixedSize().frame(maxWidth: .infinity, alignment: .leading)
+            .help("Change style locally using the same diagram")
             Picker("Depth", selection: $view.depth) {
                 Text("Overview").tag(ChatDepth.overview)
                 Text("Details").tag(ChatDepth.details)
                 if view.selected != nil { Text("Example").tag(ChatDepth.example) }
             }
             .labelsHidden().pickerStyle(.segmented).fixedSize()
-            Spacer(minLength: 0)
-            if let entry = view.active {
-                Button("\(entry.example.steps.count) steps", systemImage: "list.number") {
-                    if player?.running == true { player?.toggle() }
-                    showingSteps = true
-                }
-                .help("Jump to a step and see where the diagram applies")
-                .popover(isPresented: $showingSteps) {
-                    steps(view.route)
-                }
-            } else if view.map.endings.count > 1 {
-                Picker("Path", selection: Binding(get: { view.branch }, set: { view.ending = $0 })) {
-                    if view.style != .walkthrough { Text("All paths").tag(nil as Int?) }
-                    ForEach(view.map.endings, id: \.self) { i in
-                        Text(verbatim: view.map.diagram.nodes[i].title).tag(Optional(i))
-                    }
-                }
-                .labelsHidden().frame(maxWidth: 202).help("Follow a path to one outcome")
-            }
+            path
+                .frame(maxWidth: .infinity, alignment: .trailing)
         }
-        .padding(.horizontal, 14).frame(height: 44)
+        .buttonStyle(.borderless)
+        .padding(.horizontal, 9).frame(height: studio.compact ? 34 : 40)
+        .studioGlass(cornerRadius: 17)
+    }
+
+    @ViewBuilder private var path: some View {
+        if let entry = view.active {
+            Button("\(entry.example.steps.count) steps", systemImage: "list.number") {
+                if player?.running == true { player?.toggle() }
+                showingSteps = true
+            }
+            .help("Jump to a step and see where the diagram applies")
+            .popover(isPresented: $showingSteps) {
+                steps(view.route)
+            }
+        } else if view.map.endings.count > 1 {
+            Picker("Path", selection: Binding(get: { view.branch }, set: { view.ending = $0 })) {
+                if view.style != .walkthrough { Text("All paths").tag(nil as Int?) }
+                ForEach(view.map.endings, id: \.self) { i in
+                    Text(verbatim: view.map.diagram.nodes[i].title).tag(Optional(i))
+                }
+            }
+            .labelsHidden().frame(maxWidth: 202, alignment: .trailing).help("Follow a path to one outcome")
+        } else {
+            Spacer(minLength: 0)
+        }
     }
 
     private func steps(_ route: ChatRoute) -> some View {

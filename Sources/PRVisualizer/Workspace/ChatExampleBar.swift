@@ -4,6 +4,8 @@ import SwiftUI
 struct ChatExampleBar: View {
     let workspace: Workspace
     @Bindable var view: ChatExploration
+    @Environment(\.studio) private var studio
+    @FocusState private var editing: Bool
     @State private var history = false
     @State private var info = false
 
@@ -22,18 +24,20 @@ struct ChatExampleBar: View {
                 IconButton(title: "Dismiss error", systemImage: "xmark") { view.cancel() }
             }.padding(.horizontal, 14).padding(.vertical, 5).background(.orange.opacity(0.1))
         }
-        HStack(spacing: 10) {
+        HStack(spacing: 8) {
             if count > 0 {
                 Button("\(count)", systemImage: "clock.arrow.circlepath") { history = true }
+                    .buttonStyle(.borderless).monospacedDigit().padding(.leading, 8)
                     .fixedSize().help("Revisit examples").accessibilityLabel("Example history, \(count) examples")
                     .disabled(view.working || chat.drawing)
                     .popover(isPresented: $history) { examples }
             }
             IconButton(title: "What gets sent", systemImage: "info.circle") { info = true }
+                .foregroundStyle(.secondary)
                 .help(disclosure).popover(isPresented: $info) { Text(disclosure).frame(width: 310).padding() }
             TextField(view.active == nil ? "Try an example, like a Stripe checkout…" : "Ask about this example…",
                       text: $view.draft)
-                .textFieldStyle(.roundedBorder).controlSize(.large)
+                .textFieldStyle(.plain).font(.system(size: 14)).focused($editing)
                 .accessibilityLabel("Ask for a hypothetical example")
                 .onSubmit { view.ask(in: workspace) }
                 .disabled(view.working)
@@ -44,11 +48,25 @@ struct ChatExampleBar: View {
                 ProgressView().controlSize(.small)
                 Button("Cancel") { view.cancel() }
             } else {
-                Button("Ask \(workspace.harness.name)", systemImage: "paperplane.fill") { view.ask(in: workspace) }
-                    .controlSize(.large).fixedSize().disabled(!view.canSend || chat.drawing).help(disclosure)
+                let enabled = view.canSend && !chat.drawing
+                Button { view.ask(in: workspace) } label: {
+                    Label("Ask \(workspace.harness.name)", systemImage: "arrow.up")
+                        .font(.callout.weight(.semibold)).fixedSize()
+                        .padding(.horizontal, 13).frame(height: studio.compact ? 28 : 32)
+                        .foregroundStyle(enabled ? studio.onAccent : studio.accent)
+                        .background(studio.accent.opacity(enabled ? 1 : 0.11), in: Capsule())
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain).disabled(!enabled).help(disclosure)
             }
         }
-        .padding(.horizontal, 14).frame(height: 56)
+        .padding(.leading, 5).padding(studio.compact ? 4 : 6)
+        .studioPanel(cornerRadius: 22)
+        .overlay {
+            if editing {
+                Capsule().strokeBorder(studio.accent, lineWidth: 1.5).allowsHitTesting(false)
+            }
+        }
     }
 
     private var examples: some View {
@@ -78,7 +96,9 @@ struct ChatExampleBar: View {
                                         .font(.caption.weight(.medium)).foregroundStyle(.tint)
                                 }
                                 .frame(maxWidth: .infinity, alignment: .leading).padding(10)
-                                .background(.primary.opacity(view.active?.id == entry.id ? 0.11 : 0.04), in: .rect(cornerRadius: 10))
+                                .background(view.active?.id == entry.id ? studio.accent.opacity(0.12) : .clear,
+                                            in: .rect(cornerRadius: 10))
+                                .studioPanel(cornerRadius: 10)
                             }.buttonStyle(.plain)
                         }
                     }
@@ -86,5 +106,6 @@ struct ChatExampleBar: View {
             }.scrollBounceBehavior(.basedOnSize)
         }
         .padding(16).frame(width: 390, height: 340)
+        .background(studio.canvas)
     }
 }

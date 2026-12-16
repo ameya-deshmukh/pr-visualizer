@@ -11,6 +11,7 @@ enum GuidePage: String, CaseIterable, Identifiable {
 
 struct Guide: View {
     @State var page: GuidePage
+    @Environment(\.studio) private var studio
     @State private var samples = Workspace(examplesOnly: true)
     @Environment(\.dismiss) private var dismiss
 
@@ -35,7 +36,8 @@ struct Guide: View {
             }
         }
         .frame(width: page == .examples ? 900 : 560)
-        .tint(.indigo)
+        .background(studio.canvas)
+        .tint(studio.accent)
         .onAppear { samples.refresh() }
         .onDisappear { samples.stop() }
     }
@@ -55,13 +57,13 @@ struct Guide: View {
             Divider()
             Review(state: samples, pull: pull).id(pull.id)
                 .frame(height: 464)
-                .background(Color(nsColor: .controlBackgroundColor))
         }
     }
 }
 
 struct SetupView: View {
     let showExamples: () -> Void
+    @Environment(\.studio) private var studio
     @State private var report: SetupReport?
     @State private var copied = false
     @State private var check = 0
@@ -72,11 +74,12 @@ struct SetupView: View {
                 Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 58, height: 58)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Try a review offline").font(.title2.bold())
-                    Text("Three sample PRs · Five ways to explore each one").foregroundStyle(.secondary)
+                    Text("Explore superagent").font(.title2.bold())
+                    Text("Try three sample PRs offline in five views.").foregroundStyle(.secondary)
                 }
                 Spacer()
-                Button("Explore", action: showExamples).buttonStyle(PrimaryActionStyle(accent: .indigo))
+                Button("Samples", action: showExamples)
+                    .buttonStyle(PrimaryActionStyle(accent: studio.accent, foreground: studio.onAccent))
             }
             Divider()
             HStack {
@@ -87,7 +90,7 @@ struct SetupView: View {
                     check += 1
                 }.buttonStyle(.borderless)
             }
-            Text("Use GitHub CLI or a token to read your PRs. Choose either AI tool to generate a review. These checks only look for installed tools.")
+            Text("Connect GitHub to read your PRs. Choose Codex or Claude Code when you want a diagram or a second opinion. This check only looks for installed tools.")
                 .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             VStack(spacing: 0) {
                 tool("GitHub CLI", symbol: "arrow.triangle.pull", command: "gh auth login", found: report?.github)
@@ -96,7 +99,7 @@ struct SetupView: View {
                 Divider()
                 tool("Claude Code", symbol: "terminal", command: "claude auth login", found: report?.claude)
             }
-            .background(.primary.opacity(0.045), in: .rect(cornerRadius: 10))
+            .studioPanel(cornerRadius: 14)
             HStack {
                 Link("Setup guide", destination: ProjectLinks.guide)
                 Spacer()
@@ -133,7 +136,10 @@ struct SetupView: View {
 
 private struct ShortcutsView: View {
     var body: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: 10) {
+            row("Toggle Agent Inbox", "⌘ I")
+            row("Inbox commands", "⌘ K")
+            row("Appearance and layout", "⌥ ⌘ ,")
             row("Manage GitHub", "⌘ ,")
             row("Refresh pull requests", "⌘ R")
             row("Filter the inbox", "⌘ F")

@@ -3,6 +3,7 @@ import SwiftUI
 
 struct Connections: View {
     let state: Workspace
+    @Environment(\.studio) private var studio
     @Environment(\.dismiss) private var dismiss
     @State private var method = GitHubSource.cli
     @State private var token = ""
@@ -13,9 +14,9 @@ struct Connections: View {
         VStack(alignment: .leading, spacing: 18) {
             HStack(spacing: 14) {
                 Image(systemName: state.isSample ? "link" : "folder.badge.gearshape")
-                    .font(.title2.weight(.medium)).foregroundStyle(.indigo)
+                    .font(.title2.weight(.medium)).foregroundStyle(studio.accent)
                     .frame(width: 40, height: 40)
-                    .background(.indigo.opacity(0.1), in: RoundedRectangle(cornerRadius: 11))
+                    .studioGlass(cornerRadius: 13)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(state.isSample ? "Connect GitHub" : "Choose repositories")
                         .font(.title2.bold())
@@ -34,7 +35,7 @@ struct Connections: View {
             }
         }
         .disabled(working)
-        .padding(24).frame(width: 500)
+        .padding(24).frame(width: 500).background(studio.canvas)
         .interactiveDismissDisabled(working)
     }
 
@@ -108,6 +109,7 @@ struct Connections: View {
 private struct RepositoryPicker: View {
     let state: Workspace
     let source: GitHubSource
+    @Environment(\.studio) private var studio
     @Environment(\.dismiss) private var dismiss
     @State private var chosen: Set<String> = []
     @State private var names: [String] = []
@@ -144,7 +146,7 @@ private struct RepositoryPicker: View {
                                 .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                         }
                         .padding(.vertical, 7).padding(.horizontal, 10)
-                        .background(chosen.contains(name) ? Color.indigo.opacity(0.09) : .clear)
+                        .background(chosen.contains(name) ? studio.accent.opacity(0.09) : .clear)
                         Divider().opacity(0.45)
                     }
                     if visible.isEmpty && !fetching {

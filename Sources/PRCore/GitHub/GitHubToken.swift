@@ -69,7 +69,7 @@ enum GitHubToken {
         var request = URLRequest(url: url, timeoutInterval: 45)
         request.setValue("Bearer \(try checked(token))", forHTTPHeaderField: "Authorization")
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        request.setValue("PR-Visualizer", forHTTPHeaderField: "User-Agent")
+        request.setValue("superagent", forHTTPHeaderField: "User-Agent")
         return request
     }
 

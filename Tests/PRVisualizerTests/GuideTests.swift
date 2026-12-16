@@ -41,7 +41,7 @@ struct GuideTests {
         let text = SetupReport(github: true, codex: false, claude: true).text
         let lines = text.components(separatedBy: "\n")
         #expect(lines.count == 5)
-        #expect(lines.first?.hasPrefix("PR Visualizer ") == true)
+        #expect(lines.first?.hasPrefix("superagent ") == true)
         #expect(lines[1].hasPrefix("macOS "))
         #expect(lines.suffix(3) == ["GitHub CLI found", "Codex CLI missing", "Claude Code found"])
         #expect(!text.contains("/") && !text.contains("@"))

@@ -2,10 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "https://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>CFBundleName</key><string>PR Visualizer</string>
-    <key>CFBundleDisplayName</key><string>PR Visualizer</string>
+    <key>CFBundleName</key><string>superagent</string>
+    <key>CFBundleDisplayName</key><string>superagent</string>
     <key>CFBundleIdentifier</key><string>com.ameyadeshmukh.PRVisualizer</string>
-    <key>CFBundleExecutable</key><string>PRVisualizer</string>
+    <key>CFBundleExecutable</key><string>superagent</string>
     <key>CFBundleIconFile</key><string>AppIcon</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleVersion</key><string>12</string>

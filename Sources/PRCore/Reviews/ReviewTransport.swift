@@ -43,7 +43,7 @@ enum ReviewTransport {
         request.httpBody = body
         request.setValue("Bearer \(try GitHubToken.checked(token))", forHTTPHeaderField: "Authorization")
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        request.setValue("PR-Visualizer", forHTTPHeaderField: "User-Agent")
+        request.setValue("superagent", forHTTPHeaderField: "User-Agent")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         return request
     }

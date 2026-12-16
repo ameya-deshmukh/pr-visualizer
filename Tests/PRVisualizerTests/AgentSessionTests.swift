@@ -5,6 +5,19 @@ import Testing
 
 @MainActor
 struct AgentSessionTests {
+    @Test func openingAFullReviewKeepsQueueFocusAndRejectsUnknownRepositories() throws {
+        let workspace = Workspace(examplesOnly: true)
+        workspace.refresh()
+        let session = AgentSession(workspace: workspace)
+        session.queue.choose(.waiting)
+        let pull = try #require(session.current?.pull)
+        #expect(workspace.openFromInbox(pull, mode: .eagle))
+        #expect(workspace.mode == .eagle && workspace.selected == pull)
+        #expect(session.current?.pull == pull && session.queue.split == .waiting)
+        #expect(!workspace.openFromInbox(TriageQueueTests().pull(1), mode: nil))
+        #expect(workspace.selected == pull)
+    }
+
     @Test func authorClaimsNeedMatchingLinesAndCompletePatches() throws {
         let session = AgentSession(workspace: Workspace(examplesOnly: true))
         for item in session.queue.items {

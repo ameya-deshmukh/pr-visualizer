@@ -171,6 +171,18 @@ final class Workspace {
         select(list[index + offset])
     }
 
+    func openFromInbox(_ pull: PullRequest, mode: VisualMode?) -> Bool {
+        guard !applying, isSample ? Demo.pulls.contains(pull) : repositories.contains(pull.repository) else { return false }
+        inboxTask?.cancel()
+        inboxTask = nil
+        if let index = pulls.firstIndex(where: { $0.id == pull.id }) { pulls[index] = pull }
+        else { pulls.insert(pull, at: 0) }
+        if let mode { self.mode = mode }
+        if pull != selected || filesError != nil { select(pull) }
+        filter = ""
+        return true
+    }
+
     func select(_ pull: PullRequest?) {
         stopWaiting()
         statusTask?.cancel()

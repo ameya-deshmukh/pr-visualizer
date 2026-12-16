@@ -4,6 +4,9 @@ import SwiftUI
 @main
 struct PRVisualizerApp: App {
     @State private var state = Workspace()
+    @State private var session: AgentSession?
+    @State private var showingInbox = false
+    @State private var returnToInbox = false
     @State private var managing = false
     @State private var guide: GuidePage?
     @State private var action: ActionRequest?
@@ -13,9 +16,15 @@ struct PRVisualizerApp: App {
     var body: some Scene {
         Window("PR Visualizer", id: "workspace") {
             HStack(spacing: 0) {
-                if !hidden && !onRight { sidebar; Divider() }
+                if !showingInbox && !hidden && !onRight { sidebar; Divider() }
                 Group {
-                    if let pull = state.selected {
+                    if showingInbox, let session {
+                        AgentInboxView(session: session, workspace: state, back: toggleInbox) { pull, mode in
+                            guard state.openFromInbox(pull, mode: mode) else { return }
+                            returnToInbox = true
+                            showingInbox = false
+                        }.id(ObjectIdentifier(session))
+                    } else if let pull = state.selected {
                         Review(state: state, pull: pull).id(pull.id)
                     } else if state.refreshing {
                         ProgressView("Fetching open pull requests…")
@@ -34,8 +43,14 @@ struct PRVisualizerApp: App {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Color(nsColor: .controlBackgroundColor))
-                if !hidden && onRight { Divider(); sidebar }
+                if !showingInbox && !hidden && onRight { Divider(); sidebar }
             }
+            .background(InboxKeys { event, editing in
+                guard returnToInbox, !showingInbox, !editing, state.questions.selection == nil,
+                      event.keyCode == 53, !event.isARepeat else { return false }
+                toggleInbox()
+                return true
+            })
             .safeAreaInset(edge: .top, spacing: 0) {
                 if let pull = state.unconfirmedPull {
                     HStack {
@@ -72,14 +87,20 @@ struct PRVisualizerApp: App {
             }
             .toolbar {
                 ToolbarItemGroup(placement: .navigation) {
-                    Button("Toggle sidebar", systemImage: onRight ? "sidebar.right" : "sidebar.left") {
-                        hidden.toggle()
-                    }.help("Toggle sidebar (⌃⌘S)")
-                    Menu("Layout", systemImage: "rectangle.split.2x1") {
-                        layout
-                    }.help("Sidebar position")
+                    if !showingInbox {
+                        Button("Toggle sidebar", systemImage: onRight ? "sidebar.right" : "sidebar.left") {
+                            hidden.toggle()
+                        }.help("Toggle sidebar (⌃⌘S)")
+                        Menu("Layout", systemImage: "rectangle.split.2x1") {
+                            layout
+                        }.help("Sidebar position")
+                    }
+                    Button(action: toggleInbox) {
+                        Label(showingInbox ? "Visualizer" : "Agent Inbox", systemImage: showingInbox ? "chevron.left" : "tray.full")
+                            .labelStyle(.titleAndIcon)
+                    }.help("Toggle Agent Inbox (⌘I)").disabled(state.applying)
                 }
-                if !state.isSample, state.selected != nil {
+                if !showingInbox, !state.isSample, state.selected != nil {
                     ToolbarItem(placement: .primaryAction) {
                         QueueControls(state: state, request: $action)
                     }
@@ -101,12 +122,18 @@ struct PRVisualizerApp: App {
                 }
             }
             .onChange(of: onRight) { hidden = false }
+            .onChange(of: [state.source?.rawValue ?? "", state.account] + state.repositories) {
+                session?.stop()
+                returnToInbox = false
+                session = showingInbox ? AgentSession(workspace: state) : nil
+            }
             .task {
                 await SketchFonts.load()
                 if !Task.isCancelled { state.refresh() }
             }
-            .onDisappear { state.stop() }
+            .onDisappear { session?.stop(); state.stop() }
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
+                session?.stop()
                 state.stop()
             }
         }
@@ -122,20 +149,31 @@ struct PRVisualizerApp: App {
                 Link("Release Notes", destination: ProjectLinks.releases)
             }
             CommandGroup(after: .sidebar) {
+                Button(showingInbox ? "Back to Visualizer" : "Agent Inbox", action: toggleInbox)
+                    .keyboardShortcut("i").disabled(state.applying)
                 layout
                 Button(hidden ? "Show Sidebar" : "Hide Sidebar") { hidden.toggle() }
-                    .keyboardShortcut("s", modifiers: [.control, .command])
+                    .keyboardShortcut("s", modifiers: [.control, .command]).disabled(showingInbox)
             }
             CommandGroup(after: .newItem) {
                 Button("Previous Pull Request") { state.moveSelection(by: -1) }
-                    .keyboardShortcut("[").disabled(!state.canMove(by: -1))
+                    .keyboardShortcut("[").disabled(showingInbox || !state.canMove(by: -1))
                 Button("Next Pull Request") { state.moveSelection(by: 1) }
-                    .keyboardShortcut("]").disabled(!state.canMove(by: 1))
+                    .keyboardShortcut("]").disabled(showingInbox || !state.canMove(by: 1))
                 Divider()
-                Button("Refresh Pull Requests") { state.refresh() }.keyboardShortcut("r").disabled(state.isSample)
+                Button("Refresh Pull Requests") {
+                    if showingInbox { session?.refresh() } else { state.refresh() }
+                }.keyboardShortcut("r").disabled(state.isSample)
                 Button("Manage GitHub…") { managing = true }.keyboardShortcut(",")
             }
         }
+    }
+
+    private func toggleInbox() {
+        guard !state.applying, NSApp.keyWindow?.sheetParent == nil, NSApp.keyWindow?.attachedSheet == nil else { return }
+        if session == nil { session = AgentSession(workspace: state) }
+        showingInbox.toggle()
+        returnToInbox = false
     }
 
     private var sidebar: some View {

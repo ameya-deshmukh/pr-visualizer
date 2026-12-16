@@ -9,7 +9,8 @@ final class DiagramQuestions {
     private(set) var recent: DiagramSelection?
     struct Picture: Identifiable {
         let id = UUID()
-        let diagram: ChatDiagram
+        let exploration: ChatExploration
+        var diagram: ChatDiagram { exploration.map.diagram }
         let replyCount: Int
         let imageCount: Int
     }
@@ -103,7 +104,7 @@ final class DiagramQuestions {
     }
 
     func visualizeChat(in workspace: Workspace, includeImages: Bool = false) {
-        guard self === workspace.questions, !workspace.generating, !asking, !drawing,
+        guard self === workspace.questions, !workspace.generating, !asking, !drawing, picture?.exploration.working != true,
               let selection, let request = chatRequest else { return }
         pictureError = nil
         let count = turns.count
@@ -112,7 +113,13 @@ final class DiagramQuestions {
             do {
                 let diagram = try await request.generate(using: runner, harness: harness, includeImages: includeImages)
                 guard !Task.isCancelled, self.selection == selection else { return }
-                threads[selection]?.picture = Picture(diagram: diagram, replyCount: count,
+                let view = ChatExploration(diagram)
+                if let previous = picture?.exploration {
+                    view.style = previous.style
+                    view.draft = previous.draft
+                    if previous.depth == .overview { view.depth = .overview }
+                }
+                threads[selection]?.picture = Picture(exploration: view, replyCount: count,
                                                        imageCount: includeImages ? request.images.count : 0)
             } catch {
                 if !Task.isCancelled, self.selection == selection { pictureError = error.localizedDescription }
@@ -121,6 +128,7 @@ final class DiagramQuestions {
     }
 
     func cancelPicture() {
+        picture?.exploration.cancel()
         pictureTask?.cancel()
         pictureTask = nil
         pictureError = nil

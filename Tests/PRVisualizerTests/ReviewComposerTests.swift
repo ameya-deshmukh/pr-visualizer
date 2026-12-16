@@ -42,4 +42,13 @@ struct ReviewComposerTests {
         #expect(ReviewEditor(draft(.approve)).action == "Approve PR")
         #expect(ReviewEditor(draft(.comment)).issue(stillCurrent: true) != nil)
     }
+
+    @Test func sheetFitsMinimumWindowWithLongLabelsAndAnOutdatedReview() {
+        for verdict in ReviewVerdict.allCases {
+            let input = draft(verdict, own: true, note: String(repeating: "feedback\n", count: 30))
+            let view = ReviewComposer(draft: input, stillCurrent: false) { _ in Issue.record("Unexpected submission") }
+            let size = NSHostingView(rootView: view).fittingSize
+            #expect(size.width == 552 && size.height < 560)
+        }
+    }
 }

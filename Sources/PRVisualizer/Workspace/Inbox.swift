@@ -40,7 +40,7 @@ struct Inbox: View {
                     IconButton(title: "Clear", systemImage: "xmark.circle.fill", size: 24) { state.filter = "" }
                         .help("Clear filter")
                 } else {
-                    Text("⌘F").font(.caption).foregroundStyle(Color.secondary).frame(width: 24, height: 24)
+                    Text("⌘F").font(.caption).foregroundStyle(studio.accent).frame(width: 24, height: 24)
                 }
             }
             .foregroundStyle(.secondary).padding(.leading, 12).padding(.trailing, 8)

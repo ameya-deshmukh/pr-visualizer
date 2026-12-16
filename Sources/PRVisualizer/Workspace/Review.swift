@@ -26,7 +26,7 @@ extension VisualMode {
 struct Review: View {
     @Bindable var state: Workspace
     let pull: PullRequest
-    @Environment(\.colorScheme) private var scheme
+    @Environment(\.studio) private var studio
     @State private var inspecting: ChangedFile?
     @State private var missingHarness: Harness?
     @State private var showingDetails = false
@@ -44,8 +44,9 @@ struct Review: View {
             if !illustrated {
                 heading(showFiles: true).padding(.horizontal, 22).padding(.top, 19)
             }
-            controls(illustrated: illustrated).padding(.horizontal, 22).frame(height: 60)
-            Divider()
+            controls(illustrated: illustrated)
+                .padding(.horizontal, studio.compact ? 10 : 16)
+                .padding(.vertical, studio.compact ? 8 : 12)
             if let error = state.generationError {
                 HStack {
                     Label(error, systemImage: "exclamationmark.triangle")
@@ -58,15 +59,17 @@ struct Review: View {
                 VStack(spacing: 0) {
                     diagram(visual)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .clipped()
+                        .studioPanel(cornerRadius: 16)
+                        .clipShape(.rect(cornerRadius: 16))
                     if let selection = state.questions.selection {
                         ExplanationBar(workspace: state, selection: selection, availableHeight: area.size.height,
                                        openFile: openFile)
                             .id(selection)
                     }
                 }
-            }
+            }.padding(.horizontal, studio.compact ? 10 : 16).padding(.bottom, studio.compact ? 8 : 14)
         }
+        .background(studio.canvas)
         .environment(state.questions)
         .sheet(isPresented: $showingExample) { EagleExample() }
         .sheet(item: $inspecting) { file in
@@ -198,23 +201,23 @@ struct Review: View {
                 }
             }
             .accessibilityLabel("Browse \(state.files.count) changed files")
-            .tint(state.mode.accent(in: scheme))
+            .tint(studio.accent)
             .buttonStyle(.borderless).help("Browse changed files (⌘D)")
             .keyboardShortcut("d")
         }
     }
 
-    private func controls(illustrated: Bool) -> some View {
-        HStack(spacing: 12) {
-            Picker("Style", selection: $state.mode) {
-                ForEach(VisualMode.allCases, id: \.self) { mode in
-                    Label(mode.label.title, systemImage: mode.label.systemImage).tag(mode)
-                }
-            }
-            .pickerStyle(.menu).fixedSize().tint(state.mode.accent(in: scheme))
-            .help(state.mode.label.help)
+    func controls(illustrated: Bool) -> some View {
+        HStack(spacing: 10) {
+            ReviewMenu(title: state.mode.label.title, icon: state.mode.label.systemImage) {
+                Picker("Style", selection: $state.mode) {
+                    ForEach(VisualMode.allCases, id: \.self) { mode in
+                        Label(mode.label.title, systemImage: mode.label.systemImage).tag(mode)
+                    }
+                }.pickerStyle(.inline)
+            }.help(state.mode.label.help)
             if state.mode == .eagle {
-                Menu("Map") {
+                ReviewMenu(title: "Map") {
                     if let map = state.repositoryMap {
                         Text("\(map.origin.label) · \(map.components.count) components")
                     }
@@ -228,20 +231,25 @@ struct Review: View {
                 }
                 .fixedSize().help("Manage this repository’s component map or try a sample run")
             }
-            if illustrated { changedFiles }
+            if illustrated && !state.files.isEmpty {
+                Divider().frame(height: 16)
+                changedFiles
+            }
             Spacer(minLength: 0)
-            Picker("Harness", selection: $state.harness) {
-                ForEach(Harness.allCases, id: \.self) { harness in
-                    Text(harness.name).tag(harness)
-                }
-            }.labelsHidden().fixedSize().help("Choose the local CLI")
+            ReviewMenu(title: state.harness.name) {
+                Picker("Model provider", selection: $state.harness) {
+                    ForEach(Harness.allCases, id: \.self) { harness in
+                        Text(harness.name).tag(harness)
+                    }
+                }.pickerStyle(.inline)
+            }.help("Choose the local CLI")
             if state.generating {
                 Button("Cancel") { state.stopGeneration() }.keyboardShortcut(.cancelAction)
             } else {
                 Button(action: state.generate) {
                     Label(actionTitle, systemImage: "sparkles")
                 }
-                .buttonStyle(PrimaryActionStyle(accent: state.mode.accent(in: .light)))
+                .buttonStyle(PrimaryActionStyle(accent: studio.accent, foreground: studio.onAccent))
                 .keyboardShortcut(state.questions.selection == nil ? KeyboardShortcut(.return, modifiers: .command) : nil)
                 .fixedSize().disabled(state.files.isEmpty)
                 .help("Send the title, description and changed file excerpts to \(state.harness.name)" +
@@ -249,6 +257,8 @@ struct Review: View {
                       (state.questions.selection == nil ? " (⌘Return)" : ""))
             }
         }
+        .padding(.leading, 12).padding(.trailing, 6).padding(.vertical, studio.compact ? 4 : 6)
+        .studioGlass(cornerRadius: 17)
     }
 
     private func changeBar(_ file: ChangedFile, scale: CGFloat) -> some View {
@@ -315,13 +325,14 @@ struct Review: View {
 
 struct PrimaryActionStyle: ButtonStyle {
     let accent: Color
+    var foreground: Color = .white
     @Environment(\.isEnabled) private var enabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .fontWeight(.semibold).foregroundStyle(.white)
+            .fontWeight(.semibold).foregroundStyle(foreground)
             .padding(.horizontal, 12).frame(height: 31)
-            .background(accent, in: .rect(cornerRadius: 8))
+            .background(accent, in: .rect(cornerRadius: 12))
             .opacity(!enabled ? 0.45 : configuration.isPressed ? 0.78 : 1)
             .contentShape(Rectangle())
     }
@@ -329,10 +340,14 @@ struct PrimaryActionStyle: ButtonStyle {
 
 struct Changes: View {
     let files: [ChangedFile]
+    @Environment(\.colorScheme) private var scheme
+
     var body: some View {
         HStack(spacing: 6) {
-            Text("+\(files.reduce(0) { $0 + $1.additions })").foregroundStyle(.green)
-            Text("−\(files.reduce(0) { $0 + $1.deletions })").foregroundStyle(.red)
+            Text("+\(files.reduce(0) { $0 + $1.additions })")
+                .foregroundStyle(StudioAccent.jade.color(dark: scheme == .dark))
+            Text("−\(files.reduce(0) { $0 + $1.deletions })")
+                .foregroundStyle(StudioAccent.rose.color(dark: scheme == .dark))
         }.font(.system(size: 12, weight: .medium, design: .monospaced))
     }
 }

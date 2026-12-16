@@ -1,5 +1,23 @@
 import SwiftUI
 
+struct ReviewMenu<Options: View>: View {
+    let title: String
+    var icon: String?
+    @ViewBuilder let options: () -> Options
+
+    var body: some View {
+        Menu(content: options) {
+            if let icon {
+                Label(title, systemImage: icon)
+            } else {
+                Text(verbatim: title)
+            }
+        }
+        .menuStyle(.borderlessButton).menuIndicator(.visible)
+        .fontWeight(.medium).fixedSize().frame(minHeight: 28)
+    }
+}
+
 struct ReviewPager: View {
     enum Item: String { case pullRequest = "pull request", step }
 

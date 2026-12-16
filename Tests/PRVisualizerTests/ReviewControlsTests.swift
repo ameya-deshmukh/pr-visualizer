@@ -5,6 +5,21 @@ import Testing
 
 @MainActor
 struct ReviewControlsTests {
+    @Test func expandedComposerShowsMoreLinesWithoutChangingTheQuestion() {
+        let state = Workspace(examplesOnly: true)
+        let draft = String(repeating: "What happens to the unsaved edit?\n", count: 10)
+        state.questions.question = draft
+        func height() -> CGFloat {
+            let field = QuestionField(workspace: state, placeholder: "Ask").frame(width: 320)
+            return NSHostingView(rootView: field).fittingSize.height
+        }
+        let normal = height()
+        state.expandedPane = .chat
+        #expect(height() > normal)
+        state.expandedPane = nil
+        #expect(height() == normal && state.questions.question == draft)
+    }
+
     @Test func expandingBeforeTheFirstReplyKeepsBothDraftsUntilThePRChanges() throws {
         let state = Workspace(examplesOnly: true)
         state.refresh()

@@ -146,7 +146,7 @@ struct ExplanationBar: View {
             HStack(spacing: 8) {
                 Image(systemName: "highlighter").foregroundStyle(accent).accessibilityHidden(true)
                 Text(verbatim: selection.text).font(.headline).foregroundStyle(Color.primary)
-                    .lineLimit(studio.compact ? 1 : 2).help(selection.text)
+                    .lineLimit(expanded ? 5 : studio.compact ? 1 : 2).help(selection.text)
             }
             Spacer(minLength: 8)
             if workspace.mode == .eagle, !questions.asking,

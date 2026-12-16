@@ -105,6 +105,28 @@ After the first reply, click **Visualize chat** (⌥⌘G). The selected CLI turn
 - Keep chatting in the main window. **Refresh diagram** includes new replies. Reopening **Chat diagram** reuses the last successful image. Closing the panel cancels an unfinished request and leaves your chat and review in place.
 - The request includes the thread title, every question, answer and cited path, with no extra patches or unsent drafts. For chats with screenshots, choose text only or explicitly resend the previously shared images to Codex (up to four distinct screenshots). A provider can reject a long conversation. The app never discards earlier messages to make the diagram fit.
 
+#### Explore the same conversation
+
+The first request assigns each concept a drawing and label from the bundled library. The panel reuses that information across styles. Switching styles, choosing a path, changing depth, playing the diagram and copying an image all work locally.
+
+| Style | What to look for |
+| --- | --- |
+| Sketchbook | Follow illustrated objects and values as they change. |
+| Eagle’s Eye | See where a decision splits into different outcomes. |
+| Change map | Inspect the connections and the number of replies supporting each concept. |
+| Impact | Compare the number of distinct files cited by each concept’s replies. Multiple concepts can refer to the same file. |
+| Walkthrough | Read one path as numbered steps. Use the outcome picker to change paths. |
+
+Choose **Overview** for a quick read or **Details** to see the explanation on each card. Choose an outcome to isolate its path. **Play** traces one path at a time. Select a card to inspect its sources, or use **⌥←** and **⌥→** to step through the path. The speed picker appears in wider windows. Reduce Motion keeps the active step highlighted without the moving signal.
+
+#### Ask for a concrete example
+
+Type a question at the bottom of the diagram and press **Return**. Try “How would this work in a storefront preparing a Stripe checkout with two open tabs?” A hypothetical example might start with two copies of an order, show when the storefront checks for unsaved delivery dates, and end with the confirmed order ready for checkout. The app does not perform a transaction or contact the named service.
+
+1. Open the numbered steps list to see the trigger, what happens in order, and the result. Select a step to highlight it. Click a linked step to read its source replies or jump to that concept on the map.
+2. Ask a follow-up with **Example** selected. Return to **Overview** or **Details** to start a separate example. The history button reopens earlier questions and their original diagrams, even after a refresh.
+3. The selected CLI receives the question, the diagram, the selected path, the conversation text and cited paths represented by this picture, and the active example for follow-ups. It receives no additional patches or images. Refresh first to include newer replies. Example history lasts as long as its chat.
+
 ### Add screenshots to a Codex question
 
 1. Select **Codex** and open a diagram thread. Press **Control-Shift-Command-4** and drag to copy a region of the screen. Paste it into the question field with **Command-V**. You can also use the paperclip or drop local images on the conversation.

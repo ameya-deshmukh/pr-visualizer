@@ -42,7 +42,7 @@ You move a meeting from Monday to Tuesday in one tab. **What happens in the othe
 
 Click a shape or highlight a phrase to start a thread. Ask follow-ups, paste screenshots into Codex, and open the patches cited by each answer. Claude Code supports text questions.
 
-Use [**Visualize chat**](docs/guide.md#visualize-a-chat) (⌥⌘G) to turn the entire conversation into a diagram in a separate window. Select a card to read its source replies, or copy the full image.
+Use [**Visualize chat**](docs/guide.md#visualize-a-chat) (⌥⌘G) to turn the whole thread into a diagram. Switch among five styles locally, play a path, or ask for a concrete example. Each step can take you back to the concept and replies that explain it.
 
 ![A thread on the broadcast step explains how another tab preserves unsaved edits.](docs/images/diagram-thread.png)
 

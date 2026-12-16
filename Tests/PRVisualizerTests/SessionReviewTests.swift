@@ -50,6 +50,9 @@ struct SessionReviewTests {
         session.accept(InboxSnapshot(pulls: [preview.pull], facts: [preview.pull.id: InboxFacts(baseSHA: base)],
                                      staleRepositories: ["org/app"]))
         #expect(!session.isCurrent(preview))
+        session.preview = preview
+        session.stop()
+        #expect(session.preview == nil)
         session.confirm(preview)
         #expect(session.submissions.isEmpty && session.current?.id == preview.pull.id)
         #expect(AgentSession(workspace: Workspace(examplesOnly: true)).draft(.approve) == nil)

@@ -12,6 +12,7 @@ final class AgentSession {
     let sync: InboxSync?
     let reviews: ReviewService?
     var history: [ReviewRecord] = []
+    var preview: ReviewDraft?
     var mission: String?
     var failed: [String: ReviewDraft] = [:]
     @ObservationIgnored var submissions: [String: Task<Void, Never>] = [:]
@@ -24,6 +25,8 @@ final class AgentSession {
     var updated: Date?
     var refreshing = false
     var retryAfter: Date?
+    var retryEvidence = 0
+    @ObservationIgnored private var snoozeGeneration = 0
     var detailError: String?
     var patches: [String: [ChangedFile]] = [:]
     var coverage: [String: PatchCoverage] = [:]
@@ -58,9 +61,10 @@ final class AgentSession {
                 let result = try await sync.load(account: account, repositories: repositories)
                 try Task.checkCancellation()
                 do {
+                    let generation = snoozeGeneration
                     let saved = try await snoozes.load(account: account, repositories: repositories, now: .now)
                     try Task.checkCancellation()
-                    queue.snoozes = saved
+                    if snoozeGeneration == generation { queue.snoozes = saved }
                 } catch {
                     try Task.checkCancellation()
                     notice = error.localizedDescription
@@ -95,11 +99,16 @@ final class AgentSession {
 
     func snooze(until date: Date?) {
         guard let item = current else { return }
+        let previous = queue.snoozes[item.revision]
+        snoozeGeneration += 1
         queue.advance(snooze: date)
         guard source != nil else { return }
         Task {
             do { try await snoozes.set(date, for: item.pull, account: account) }
-            catch { notice = error.localizedDescription }
+            catch {
+                if queue.snoozes[item.revision] == date { queue.snoozes[item.revision] = previous }
+                notice = error.localizedDescription
+            }
         }
     }
 
@@ -114,6 +123,7 @@ final class AgentSession {
             return pull.id
         })
         queue.replace(snapshot)
+        if retryAfter == nil, detailError != nil || measurementError != nil { retryEvidence += 1 }
         let live = Set(queue.items.map(\.evidenceKey))
         patches = patches.filter { live.contains($0.key) }
         coverage = coverage.filter { live.contains($0.key) }
@@ -121,7 +131,7 @@ final class AgentSession {
     }
 
     func loadEvidence() async {
-        cancelAnalysis()
+        if !keepsAnalysis { cancelAnalysis() }
         mission = nil
         detailError = nil
         measurementError = nil
@@ -175,6 +185,11 @@ final class AgentSession {
         item.evidenceKey + "|\(harness.rawValue)|\(IndependentBrief.version)"
     }
 
+    private var keepsAnalysis: Bool {
+        guard let current, !current.stale, let analyzing else { return false }
+        return analyzing.hasPrefix(current.evidenceKey + "|")
+    }
+
     func analyze(using harness: Harness) {
         guard let item = current, !item.stale, let files, !files.isEmpty else { return }
         let key = analysisKey(item, harness)
@@ -202,6 +217,7 @@ final class AgentSession {
     }
 
     func stop() {
+        preview = nil
         cancelAnalysis()
         refreshTask?.cancel()
         reconciliation?.cancel()

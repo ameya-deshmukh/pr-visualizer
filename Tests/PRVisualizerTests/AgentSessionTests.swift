@@ -5,6 +5,20 @@ import Testing
 
 @MainActor
 struct AgentSessionTests {
+    @Test func refreshingAnUnchangedRevisionRetriesUnavailableEvidenceAfterBackoff() throws {
+        let session = AgentSession(workspace: Workspace(examplesOnly: true))
+        let pull = try #require(session.current?.pull)
+        let snapshot = InboxSnapshot(pulls: [pull])
+        session.measurementError = "Unavailable"
+        session.accept(InboxSnapshot(pulls: [pull], retryAfter: .distantFuture))
+        #expect(session.retryEvidence == 0)
+        session.accept(snapshot)
+        #expect(session.retryEvidence == 1)
+        session.measurementError = nil
+        session.accept(snapshot)
+        #expect(session.retryEvidence == 1)
+    }
+
     @Test func openingAFullReviewKeepsQueueFocusAndRejectsUnknownRepositories() throws {
         let workspace = Workspace(examplesOnly: true)
         workspace.refresh()

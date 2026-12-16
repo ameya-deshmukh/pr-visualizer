@@ -163,6 +163,7 @@ struct InboxSidebar: View {
 
     private var rows: some View {
         let rows = queue.visible
+        let oneOwner = Set(queue.items.map { $0.pull.repository.split(separator: "/").first }).count == 1
         return ScrollViewReader { reader in
             ScrollView {
                 LazyVStack(spacing: 0) {
@@ -171,7 +172,7 @@ struct InboxSidebar: View {
                             search.wrappedValue = false
                             session.queue.select(item)
                         } label: {
-                            InboxRow(item: item, selected: item.id == queue.selectedID,
+                            InboxRow(item: item, oneOwner: oneOwner, selected: item.id == queue.selectedID,
                                      status: queue.status(item), priority: queue.priority(item), accent: accent)
                         }
                         .buttonStyle(.plain).id(item.id)
@@ -199,6 +200,7 @@ struct InboxSidebar: View {
 
 private struct InboxRow: View {
     let item: InboxItem
+    let oneOwner: Bool
     let selected: Bool
     let status: String
     let priority: ReviewRisk
@@ -208,10 +210,16 @@ private struct InboxRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
             HStack(spacing: 6) {
-                Text(verbatim: item.pull.repository).truncationMode(.middle)
+                let repository = item.pull.repository
+                Text(verbatim: oneOwner ? (repository as NSString).lastPathComponent : repository)
+                    .truncationMode(.middle).help(repository).accessibilityLabel(repository)
                 Text("#\(item.pull.number)").fixedSize().monospacedDigit()
                 Spacer(minLength: 0)
+                if status != item.agent, item.brief != nil {
+                    Text(verbatim: item.agent).lineLimit(1).frame(maxWidth: 60, alignment: .trailing)
+                }
                 Text(verbatim: status).foregroundStyle(selected ? accent : .secondary)
+                    .layoutPriority(1)
             }
             .font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary).lineLimit(1)
             Text(verbatim: item.pull.title).font(.system(size: 13, weight: .semibold))

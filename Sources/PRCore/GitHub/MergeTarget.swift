@@ -37,6 +37,8 @@ struct PullRevision: Decodable {
     let number: Int?
     let state, mergeableState: String?
     let draft, mergeable: Bool?
+    let merged: Bool?
+    let mergeCommitSha: String?
 
     func target(for pull: PullRequest) -> MergeTarget? {
         guard let base, let state, let draft, number == pull.number,
@@ -103,6 +105,29 @@ extension GitHubClient {
     package func squash(_ target: MergeTarget, account: String) async throws -> String {
         guard target.canSquash else { throw GitHubFailure.changed }
         try await verify(target, account: account)
+        do { return try await submitSquash(target) }
+        catch is UnconfirmedWrite { return try await confirmMerge(target, account: account) }
+    }
+
+    private func confirmMerge(_ target: MergeTarget, account: String) async throws -> String {
+        let live: PullRevision
+        do {
+            guard try await login() == account else { throw UnconfirmedWrite() }
+            live = try await decode(target.pull.endpoint)
+        } catch {
+            try Task.checkCancellation()
+            throw UnconfirmedWrite()
+        }
+        // A merge advances the base. Check the destination branch and the exact reviewed head.
+        guard live.target(for: target.pull)?.sameRepository == target.sameRepository,
+              live.state == "closed", live.merged == true,
+              let sha = live.mergeCommitSha, sha.wholeMatch(of: /[0-9a-f]{40}/) != nil else {
+            throw UnconfirmedWrite()
+        }
+        return sha
+    }
+
+    private func submitSquash(_ target: MergeTarget) async throws -> String {
         let data = try await submit(target.pull.endpoint + "/merge",
                                     ["merge_method": "squash", "sha": target.pull.headSHA])
         struct Result: Decodable { let merged: Bool; let sha: String? }

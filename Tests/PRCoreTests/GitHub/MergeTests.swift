@@ -75,6 +75,74 @@ struct MergeTests {
         await #expect(throws: GitHubFailure.self) { try await api.squash(target, account: "dev") }
     }
 
+    private actor InterruptedMerge {
+        let initial: Data
+        let outcome: Data?
+        let login: String
+        let reply: Data?
+        private(set) var calls: [String] = []
+        private var submitted = false
+
+        init(_ initial: Data, outcome: Data?, login: String = "dev", reply: Data? = nil) {
+            self.initial = initial
+            self.outcome = outcome
+            self.login = login
+            self.reply = reply
+        }
+
+        nonisolated var api: GitHubClient {
+            GitHubClient(get: { try await self.get($0) }, put: { path, _ in try await self.put(path) })
+        }
+
+        func get(_ path: String) throws -> Data {
+            calls.append(path)
+            if path == "user" { return Data(#"{"login":"\#(submitted ? login : "dev")"}"#.utf8) }
+            if !submitted { return initial }
+            guard let outcome else { throw URLError(.notConnectedToInternet) }
+            return outcome
+        }
+
+        func put(_ path: String) throws -> Data {
+            calls.append(path)
+            submitted = true
+            guard let reply else { throw URLError(.networkConnectionLost) }
+            return reply
+        }
+    }
+
+    private let commit = String(repeating: "c", count: 40)
+    private var completed: String {
+        String(decoding: revision("clean"), as: UTF8.self)
+            .replacingOccurrences(of: #""open""#, with: #""closed","merged":true,"merge_commit_sha":"\#(commit)""#)
+            .replacingOccurrences(of: base, with: String(repeating: "d", count: 40))
+    }
+
+    @Test func lostOrMalformedReplyChecksTheMergeOnceWithoutResubmitting() async throws {
+        let ready = try await client(revision("clean")).mergeTarget(for: pull)
+        let path = "repos/org/project/pulls/9"
+        for reply: Data? in [nil, Data(), Data(#"{"merged":true,"sha":"bad"}"#.utf8)] {
+            let fixture = InterruptedMerge(revision("clean"), outcome: Data(completed.utf8), reply: reply)
+            #expect(try await fixture.api.squash(ready, account: "dev") == commit)
+            #expect(await fixture.calls == ["user", path, path + "/merge", "user", path])
+        }
+    }
+
+    @Test func closedChangedOrUnreachablePRDoesNotProveAMerge() async throws {
+        let ready = try await client(revision("clean")).mergeTarget(for: pull)
+        let mismatches = [("closed", "open"), (#""merged":true"#, #""merged":false"#), ("feature", "other"),
+                          ("main", "other"), ("org/project", "other/app"), ("\"number\":9", "\"number\":4"),
+                          (head, base), (commit, "bad")]
+        let outcomes = mismatches.map { Data(completed.replacingOccurrences(of: $0, with: $1).utf8) }
+        for outcome: Data? in outcomes + [nil] {
+            let fixture = InterruptedMerge(revision("clean"), outcome: outcome)
+            await #expect(throws: UnconfirmedWrite.self) { try await fixture.api.squash(ready, account: "dev") }
+            #expect(await fixture.calls.filter { $0.hasSuffix("/merge") }.count == 1)
+        }
+        let switched = InterruptedMerge(revision("clean"), outcome: Data(completed.utf8), login: "someone-else")
+        await #expect(throws: UnconfirmedWrite.self) { try await switched.api.squash(ready, account: "dev") }
+        #expect(await switched.calls.last == "user")
+    }
+
     @Test func distinguishUnknownBlockedAndConflictingBranches() async throws {
         let waiting = try await client(revision("unknown", mergeable: "null")).mergeTarget(for: pull)
         #expect(waiting.state == .checking)

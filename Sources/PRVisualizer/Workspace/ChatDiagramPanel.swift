@@ -43,7 +43,7 @@ struct VisualizeChatButton: View {
         window.worksWhenModal = true
         window.contentViewController = NSHostingController(rootView: ChatDiagramPanel(workspace: workspace))
         window.contentMinSize = NSSize(width: 550, height: 360)
-        window.setContentSize(NSSize(width: 880, height: 610))
+        window.setContentSize(NSSize(width: 960, height: 710))
         if let owner = NSApp.keyWindow, let screen = owner.screen,
            screen.visibleFrame.maxX - owner.frame.maxX > window.frame.width + 12 {
             window.setFrameTopLeftPoint(NSPoint(x: owner.frame.maxX + 12, y: owner.frame.maxY))

@@ -10,6 +10,13 @@ final class AgentSession {
     let client: GitHubClient?
     let runner: HarnessClient
     let sync: InboxSync?
+    let reviews: ReviewService?
+    var history: [ReviewRecord] = []
+    var mission: String?
+    var failed: [String: ReviewDraft] = [:]
+    @ObservationIgnored var submissions: [String: Task<Void, Never>] = [:]
+    @ObservationIgnored var reconciliation: Task<Void, Never>?
+    @ObservationIgnored var ledgerGeneration = 0
     let snoozes = SnoozeStore()
     var queue = TriageQueue()
     var warning: String?
@@ -28,12 +35,13 @@ final class AgentSession {
     @ObservationIgnored private var analysisTask: Task<Void, Never>?
     @ObservationIgnored var refreshTask: Task<Void, Never>?
 
-    init(workspace: Workspace) {
+    init(workspace: Workspace, reviews: ReviewService? = nil) {
         source = workspace.source
         account = workspace.account
         repositories = workspace.repositories
         client = workspace.source.map(workspace.client)
         sync = workspace.source.map(InboxSync.init(source:))
+        self.reviews = reviews ?? workspace.source.map(ReviewService.init(source:))
         runner = workspace.runner
         if source == nil { loadSamples() }
     }
@@ -57,13 +65,28 @@ final class AgentSession {
                     try Task.checkCancellation()
                     notice = error.localizedDescription
                 }
+                if let reviews, history.isEmpty, !result.staleRepositories.isSuperset(of: repositories) {
+                    let generation = ledgerGeneration
+                    do {
+                        let records = try await reviews.history(account: account, repositories: repositories)
+                        try Task.checkCancellation()
+                        if generation == ledgerGeneration { restore(records) }
+                    } catch {
+                        try Task.checkCancellation()
+                        notice = error.localizedDescription
+                    }
+                }
                 accept(result)
+                if retryAfter == nil, result.staleRepositories.isEmpty { reconcile() }
             } catch {
                 if !Task.isCancelled {
                     queue = TriageQueue()
                     patches = [:]
                     coverage = [:]
                     analysis = [:]
+                    history = []
+                    failed = [:]
+                    stop()
                     warning = error.localizedDescription
                 }
             }
@@ -84,7 +107,15 @@ final class AgentSession {
         retryAfter = snapshot.retryAfter
         warning = snapshot.warnings.isEmpty ? nil : snapshot.warnings.joined(separator: "\n")
         if snapshot.staleRepositories.isEmpty { updated = .now }
+        let last = Dictionary(grouping: history, by: \.pullID)
+        queue.returned = Set(snapshot.pulls.compactMap { pull in
+            guard let record = last[pull.id]?.first(where: { $0.reviewID != nil }),
+                  record.headSHA != pull.headSHA, record.verdict == .changes else { return nil }
+            return pull.id
+        })
         queue.replace(snapshot)
+        let revisions = Set(queue.items.map(\.revision))
+        failed = failed.filter { revisions.contains($0.key) }
         let live = Set(queue.items.map(\.evidenceKey))
         patches = patches.filter { live.contains($0.key) }
         coverage = coverage.filter { live.contains($0.key) }
@@ -93,11 +124,21 @@ final class AgentSession {
 
     func loadEvidence() async {
         cancelAnalysis()
+        mission = nil
         detailError = nil
         measurementError = nil
         guard let item = current, let client, let source, !item.stale else { return }
         let key = item.evidenceKey
         do {
+            if let draft = draft(.comment), let reviews {
+                do {
+                    let name = try await reviews.routing(for: draft)?.missionName
+                    if !Task.isCancelled && current?.evidenceKey == key { mission = name }
+                }
+                catch { if !Task.isCancelled { notice = error.localizedDescription } }
+                try Task.checkCancellation()
+                guard current?.evidenceKey == key else { return }
+            }
             if patches[key] == nil {
                 try await Task.sleep(for: .milliseconds(85))
                 let snapshot = try await client.review(for: item.pull)
@@ -165,6 +206,8 @@ final class AgentSession {
     func stop() {
         cancelAnalysis()
         refreshTask?.cancel()
+        reconciliation?.cancel()
+        for submission in submissions.values { submission.cancel() }
     }
 
     private func loadSamples() {

@@ -16,7 +16,7 @@ struct ReviewJournalTests {
         let duplicate = ReviewTransaction(ReviewFixture().draft())
         #expect(throws: GitHubFailure.self) { try reopened.begin(duplicate) }
         let receipt = try reopened.confirm(previous, reviewID: 42)
-        try reopened.discard(previous.record)
+        #expect(throws: GitHubFailure.self) { try reopened.discard(previous.record) }
         try reopened.begin(duplicate)
         try reopened.discard(duplicate.record)
         let records = try reopened.entries(account: "owner", repositories: ["team/app"])

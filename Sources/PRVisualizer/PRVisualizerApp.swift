@@ -13,11 +13,15 @@ struct PRVisualizerApp: App {
     @State private var action: ActionRequest?
     @AppStorage("sidebarOnRight") private var onRight = false
     @AppStorage("sidebarHidden") private var hidden = false
+    @State private var narrow = true
+    @State private var sidebarPopover = false
+
+    private var floatingSidebar: Bool { !showingInbox && state.tutor.presented && narrow }
 
     var body: some Scene {
         Window("superagent", id: "workspace") {
             HStack(spacing: 0) {
-                if !showingInbox && !hidden && !onRight { sidebar; Divider() }
+                if !showingInbox && !hidden && !onRight && !floatingSidebar { sidebar; Divider() }
                 Group {
                     if showingInbox, let session {
                         AgentInboxView(session: session, workspace: state, back: toggleInbox) { pull, mode in
@@ -44,10 +48,12 @@ struct PRVisualizerApp: App {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(StudioBackdrop())
-                if !showingInbox && !hidden && onRight { Divider(); sidebar }
+                if !showingInbox && !hidden && onRight && !floatingSidebar { Divider(); sidebar }
             }
+            .onGeometryChange(for: Bool.self) { $0.size.width < 1260 } action: { narrow = $0 }
+            .onChange(of: floatingSidebar) { sidebarPopover = false }
             .background(InboxKeys { event, editing in
-                guard returnToInbox, !showingInbox, !editing, state.questions.selection == nil,
+                guard returnToInbox, !showingInbox, !editing, state.questions.selection == nil, !state.tutor.presented,
                       event.keyCode == 53, !event.isARepeat else { return false }
                 toggleInbox()
                 return true
@@ -88,9 +94,10 @@ struct PRVisualizerApp: App {
             .toolbar {
                 ToolbarItemGroup(placement: .navigation) {
                     if !showingInbox {
-                        Button("Toggle sidebar", systemImage: onRight ? "sidebar.right" : "sidebar.left") {
-                            hidden.toggle()
-                        }.help("Toggle sidebar (⌃⌘S)")
+                        Button("Toggle sidebar", systemImage: onRight ? "sidebar.right" : "sidebar.left",
+                               action: toggleSidebar)
+                            .help("Toggle sidebar (⌃⌘S)")
+                            .popover(isPresented: $sidebarPopover) { sidebar.frame(height: 490) }
                     }
                     Button(action: toggleInbox) {
                         Label(showingInbox ? "Visualizer" : "Agent Inbox", systemImage: showingInbox ? "chevron.left" : "tray.full")
@@ -159,7 +166,8 @@ struct PRVisualizerApp: App {
                 Button(showingInbox ? "Back to Visualizer" : "Agent Inbox", action: toggleInbox)
                     .keyboardShortcut("i").disabled(state.applying || session?.preview != nil)
                 layout
-                Button(hidden ? "Show Sidebar" : "Hide Sidebar") { hidden.toggle() }
+                Button(floatingSidebar ? "Show Pull Requests" : hidden ? "Show Sidebar" : "Hide Sidebar",
+                       action: toggleSidebar)
                     .keyboardShortcut("s", modifiers: [.control, .command]).disabled(showingInbox)
             }
             CommandGroup(after: .newItem) {
@@ -175,6 +183,11 @@ struct PRVisualizerApp: App {
                     .disabled(session?.preview != nil)
             }
         }
+    }
+
+    private func toggleSidebar() {
+        if floatingSidebar { sidebarPopover.toggle() }
+        else { hidden.toggle() }
     }
 
     private func toggleInbox() {

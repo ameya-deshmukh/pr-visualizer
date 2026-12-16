@@ -7,6 +7,7 @@ struct InboxCommandTests {
     @Test func palettePrioritizesExactShortcutsOverPartialNameMatches() {
         #expect(InboxCommand.matches("d").first == .diff)
         #expect(InboxCommand.matches("visualization") == [.visualize])
+        #expect(InboxCommand.matches("socratic") == [.tutor])
         #expect(InboxCommand.matches("no match").isEmpty)
     }
 
@@ -20,6 +21,8 @@ struct InboxCommandTests {
 
     @Test func textAndUnrelatedModifiersCannotTriggerSingleKeyActions() {
         #expect(shortcut("r") == .changes)
+        #expect(shortcut("t") == .tutor)
+        #expect(shortcut("t", typing: true) == nil)
         #expect(shortcut("r", typing: true) == nil)
         #expect(shortcut("r", mods: .command) == .refresh)
         #expect(shortcut("a", mods: .option) == nil)

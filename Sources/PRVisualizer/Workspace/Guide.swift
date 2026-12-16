@@ -23,7 +23,7 @@ struct Guide: View {
                 }.pickerStyle(.segmented).labelsHidden().frame(maxWidth: 360)
                 Spacer()
                 Button("Done") { dismiss() }
-                    .keyboardShortcut(samples.questions.selection == nil ? .cancelAction : nil)
+                    .keyboardShortcut(samples.questions.selection == nil && !samples.tutor.presented ? .cancelAction : nil)
             }.padding(16)
             Divider()
             switch page {
@@ -50,7 +50,7 @@ struct Guide: View {
                 }
                 .frame(maxWidth: 410)
                 Spacer()
-                Text("Browsing is offline. Run sample and Ask use your CLI.")
+                Text("Run sample, Ask and tutor requests use your CLI.")
                     .font(.callout).foregroundStyle(.secondary)
             }
             .padding(.horizontal, 20).padding(.vertical, 10)
@@ -150,6 +150,7 @@ private struct ShortcutsView: View {
             row("Browse patches", "⌘ D")
             row("Visualize or send a question", "⌘ Return")
             row("Open or resume a diagram thread", "⌥ ⌘ E")
+            row("Socratic tutor in a review or the inbox", "⌥ ⌘ T    T")
             row("Visualize the current chat", "⌥ ⌘ G")
             row("Play or pause an illustrated review", "⌥ ⌘ P")
             row("Point & ask in Eagle’s Eye", "⌥ ⌘ K")

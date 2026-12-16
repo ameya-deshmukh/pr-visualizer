@@ -66,6 +66,37 @@ struct TutorSessionTests {
         #expect(tutor.lesson.stage == .predict && tutor.lesson.turns.isEmpty)
     }
 
+    @Test func chatAndTopicDraftsStaySeparateAcrossLayoutAndStyleChanges() async throws {
+        let state = workspace()
+        let tutor = state.tutor
+        let focus = Demo.sketchbook(for: Demo.pulls[0]).focus("Tuesday", area: "After")
+        state.questions.select(focus)
+        state.questions.question = "SECRET DRAFT"
+        tutor.show(selection: focus)
+        tutor.send(.start, in: state)
+        try await wait(tutor)
+        #expect(tutor.focus == focus && tutor.lesson.turns.count == 1)
+        tutor.draft = "One thought"
+        tutor.discuss(in: state)
+        #expect(state.questions.selection == focus && state.questions.question == "SECRET DRAFT")
+        tutor.choose(nil)
+        #expect(tutor.draft.isEmpty && tutor.lesson.turns.isEmpty && tutor.topics == [focus])
+        tutor.draft = "Another thought"
+        tutor.choose(focus)
+        tutor.hide()
+        state.mode = .eagle
+        tutor.show(selection: nil)
+        #expect(tutor.draft == "One thought" && tutor.lesson.turns.count == 1)
+        tutor.discuss(in: state)
+        #expect(state.questions.selection?.text == "What stays in the other tab?")
+        #expect(state.questions.selection?.files == ["src/editor/receive.ts"])
+        #expect(!state.questions.asking && state.questions.question.isEmpty)
+        tutor.choose(nil)
+        #expect(tutor.draft == "Another thought")
+        state.harness = .claude
+        #expect(tutor.topics.isEmpty && tutor.draft.isEmpty && tutor.lesson.turns.isEmpty)
+    }
+
     @Test func navigationAndClosingCancelObsoleteWork() async throws {
         let state = workspace()
         let tutor = state.tutor

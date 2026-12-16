@@ -46,7 +46,8 @@ struct AgentInboxView: View {
                     if let notice = session.notice { banner(notice, caution: false) }
                     if let item = current {
                         InboxDetail(session: session, item: item, workspace: workspace, focusEvidence: focusEvidence,
-                                    inspect: inspect, visualize: { perform(.visualize) }, open: { perform(.open) })
+                                    inspect: inspect, tutor: { perform(.tutor) },
+                                    visualize: { perform(.visualize) }, open: { perform(.open) })
                             .id(item.evidenceKey)
                         InboxDock(session: session, item: item, enabled: enabled, perform: perform) {
                             panel = .activity
@@ -143,7 +144,7 @@ struct AgentInboxView: View {
             session.queue.marks[$0.revision] != .sending } ?? false
         case .next, .previous: !session.queue.visible.isEmpty
         case .evidence, .diff: session.files?.isEmpty == false
-        case .open, .visualize: current != nil && !workspace.applying
+        case .open, .visualize, .tutor: current != nil && !workspace.applying
         case .refresh: session.source != nil && !session.refreshing && (session.retryAfter ?? .distantPast) <= .now
         case .new: !session.queue.arrivals.isEmpty
         default: true
@@ -170,6 +171,10 @@ struct AgentInboxView: View {
         case .back: back()
         case .diff: if let file = session.files?.first { inspect(file, nil) }
         case .open: if let current { open(current.pull, nil) }
+        case .tutor:
+            guard let current else { return }
+            open(current.pull, nil)
+            if workspace.selected == current.pull { workspace.tutor.show(selection: nil) }
         case .visualize: if let current { panel = .styles(current) }
         case .snooze:
             guard let current else { return }

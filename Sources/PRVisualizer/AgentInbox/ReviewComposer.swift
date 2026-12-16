@@ -105,7 +105,8 @@ struct ReviewComposer: View {
                             Text(verbatim: reason.rawValue)
                         }
                         .font(.callout.weight(.medium)).foregroundStyle(chosen ? accent : Color.primary)
-                        .fixedSize().frame(maxWidth: .infinity, minHeight: 28)
+                        .fixedSize().padding(.horizontal, 9)
+                        .frame(maxWidth: .infinity, minHeight: 28)
                         .background(chosen ? accent.opacity(0.14) : .primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 7))
                         .contentShape(Rectangle())
                     }

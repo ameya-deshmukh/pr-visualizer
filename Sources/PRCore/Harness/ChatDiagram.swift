@@ -9,6 +9,8 @@ public struct ChatDiagram: Codable, Sendable {
 
         public let parent: Int
         public let kind: Kind
+        public let drawing: Sketchbook.Scene.Drawing
+        public let label: String
         public let relation, title, detail: String
         public let replies: [Int]
     }
@@ -16,13 +18,15 @@ public struct ChatDiagram: Codable, Sendable {
     public let title, takeaway: String
     public let nodes: [Node]
 
+    static let drawings = Sketchbook.Scene.Drawing.allCases.map { "\"\($0.rawValue)\"" }.joined(separator: ",")
     static let schema = """
     {"type":"object","additionalProperties":false,"required":["title","takeaway","nodes"],
      "properties":{"title":{"type":"string"},"takeaway":{"type":"string"},
       "nodes":{"type":"array","items":{"type":"object","additionalProperties":false,
-       "required":["parent","kind","relation","title","detail","replies"],
+       "required":["parent","kind","drawing","label","relation","title","detail","replies"],
        "properties":{"parent":{"type":"integer"},
         "kind":{"type":"string","enum":["subject","action","decision","outcome","caution"]},
+        "drawing":{"type":"string","enum":[\(drawings)]},"label":{"type":"string"},
         "relation":{"type":"string"},"title":{"type":"string"},"detail":{"type":"string"},
         "replies":{"type":"array","items":{"type":"integer"}}}}}}}
     """
@@ -36,7 +40,7 @@ public struct ChatDiagram: Codable, Sendable {
         var covered = Set<Int>()
         for (index, node) in diagram.nodes.enumerated() {
             guard index == 0 ? node.parent == 0 : (1...index).contains(node.parent),
-                  node.relation.isVisualText(limit: 26), node.title.isVisualText(limit: 42),
+                  node.label.isVisualText(limit: 14), node.relation.isVisualText(limit: 26), node.title.isVisualText(limit: 42),
                   node.detail.isVisualText(limit: 120), !node.replies.isEmpty,
                   node.replies.count == Set(node.replies).count,
                   node.replies.allSatisfy({ (1...count).contains($0) }) else { throw HarnessError.invalid }
@@ -83,6 +87,8 @@ public struct ChatDiagramRequest: Sendable {
         Return plain text in the requested JSON. Give it a specific title (up to 75 characters) and a one-sentence
         takeaway (up to 180). Use 2–9 nodes, preferably 2–4 columns deep. Number nodes from 1 in array order.
         The first node has parent 0. Each other parent is an earlier node number. Branch for alternatives.
+        Order each branch from cause to effect. Give each node a reusable illustration from the drawing enum
+        and a tiny label for the object or value inside it (up to 10 characters, e.g. "Tab B" or "rev 7").
         Use a short relation (up to 20 characters, e.g. "Start", "If dirty", "On success"), a title (up to 36)
         and one concrete detail (up to 95) per node. Cite supporting reply numbers in each node's replies array.
         Cover EVERY reply number from 1 through \(turns.count) at least once. One reply may inform multiple nodes.

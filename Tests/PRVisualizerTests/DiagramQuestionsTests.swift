@@ -83,8 +83,8 @@ struct DiagramQuestionsTests {
             case "$input" in *"break refresh"*) printf '{}'; exit ;; esac
             case "$input" in *"second question"*) replies=2 ;; *) replies=1 ;; esac
             printf '%s' '{"title":"Tabs","takeaway":"Local edits survive.","nodes":[
-            {"kind":"subject","parent":0,"relation":"Start","title":"Save","detail":"Send Tuesday.","replies":[1]},
-            {"kind":"outcome","parent":1,"relation":"Dirty","title":"Keep edits","detail":"Skip apply.","replies":['"$replies"']}]}';;
+            {"kind":"subject","parent":0,"drawing":"broadcast","label":"Tue","relation":"Start","title":"Save","detail":"Send Tuesday.","replies":[1]},
+            {"kind":"outcome","parent":1,"drawing":"document","label":"Draft","relation":"Dirty","title":"Keep edits","detail":"Skip apply.","replies":['"$replies"']}]}';;
           *) printf '%s' '{"answer":"The edit stays local.","files":[]}' ;;
         esac
         """

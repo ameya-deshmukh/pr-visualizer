@@ -11,7 +11,7 @@ import Testing
             {"kind":"decision","parent":\(parent),"relation":"Check local edits",
              "title":"Keep the unsaved edits in the second tab",
              "detail":"A Tuesday update must wait when the writer in the second tab has been typing.",
-             "replies":[1]}
+             "drawing":"tabs","label":"Tab B","replies":[1]}
             """
         }
         let data = Data("""

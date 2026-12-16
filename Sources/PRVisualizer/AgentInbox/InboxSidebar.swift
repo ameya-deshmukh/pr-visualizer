@@ -157,13 +157,13 @@ struct InboxSidebar: View {
                             session.queue.select(item)
                         } label: {
                             InboxRow(item: item, oneOwner: oneOwner, selected: item.id == queue.selectedID,
-                                     status: queue.status(item), priority: queue.priority(item), accent: accent)
+                                     status: queue.status(item), priority: queue.priority(item))
                         }
                         .buttonStyle(.plain).id(item.id)
                         .accessibilityAddTraits(item.id == queue.selectedID ? .isSelected : [])
                     }
                 }
-                .padding(8)
+                .padding(.horizontal, 10).padding(.vertical, 6)
             }
             .onChange(of: queue.selectedID, initial: true) {
                 if let selected = queue.selectedID { reader.scrollTo(selected) }
@@ -224,39 +224,56 @@ struct InboxTabs: View {
     }
 }
 
-private struct InboxRow: View {
+struct InboxChecks: View {
+    let item: InboxItem
+    @Environment(\.studio) private var studio
+
+    var body: some View {
+        let warning = StudioAccent.orange.color(dark: studio.dark)
+        let passing = StudioAccent.jade.color(dark: studio.dark)
+        HStack(spacing: 4) {
+            Image(systemName: item.ci == "Passed" ? "checkmark.circle.fill" : item.ci == "Failed" ? "xmark.circle.fill" : "circle.dotted")
+                .foregroundStyle(item.ci == "Passed" ? passing : item.ci == "Failed" ? warning : .secondary)
+                .accessibilityHidden(true)
+            Text(verbatim: "CI " + item.ci.lowercased()).foregroundStyle(item.ci == "Failed" ? warning : .secondary)
+        }.fixedSize()
+    }
+}
+
+struct InboxRow: View {
     let item: InboxItem
     let oneOwner: Bool
     let selected: Bool
     let status: String
     let priority: ReviewRisk
-    let accent: Color
+    @Environment(\.studio) private var studio
     @State private var hovering = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 7) {
+        let shape = RoundedRectangle(cornerRadius: 15, style: .continuous)
+        let warning = StudioAccent.orange.color(dark: studio.dark)
+        VStack(alignment: .leading, spacing: studio.compact ? 4 : 7) {
             HStack(spacing: 6) {
                 let repository = item.pull.repository
                 Text(verbatim: oneOwner ? (repository as NSString).lastPathComponent : repository)
-                    .truncationMode(.middle).help(repository).accessibilityLabel(repository)
+                    .truncationMode(.middle).help(repository).accessibilityLabel(repository).fontWeight(.semibold)
                 Text("#\(item.pull.number)").fixedSize().monospacedDigit()
                 Spacer(minLength: 0)
                 if status != item.agent, item.brief != nil {
-                    Text(verbatim: item.agent).lineLimit(1).frame(maxWidth: 60, alignment: .trailing)
+                    Text(verbatim: item.agent).lineLimit(1).frame(maxWidth: 64, alignment: .trailing).help(item.agent)
+                    Text("·")
                 }
-                Text(verbatim: status).foregroundStyle(selected ? accent : .secondary)
-                    .layoutPriority(1)
+                Text(verbatim: status).foregroundStyle(selected ? studio.accent : Color.secondary)
+                    .layoutPriority(1).help(status)
             }
             .font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary).lineLimit(1)
-            Text(verbatim: item.pull.title).font(.system(size: 13, weight: .semibold))
-                .lineLimit(2).multilineTextAlignment(.leading).help(item.pull.title)
+            Text(verbatim: item.pull.title).font(.system(size: studio.compact ? 13 : 14, weight: .semibold))
+                .lineLimit(2).lineSpacing(1).multilineTextAlignment(.leading).help(item.pull.title)
             HStack(spacing: 6) {
-                Image(systemName: item.ci == "Passed" ? "checkmark.circle" : item.ci == "Failed" ? "xmark.circle" : "circle.dotted")
-                    .foregroundStyle(item.ci == "Passed" ? accent : item.ci == "Failed" ? .orange : .secondary)
-                Text(verbatim: "CI " + item.ci.lowercased())
+                InboxChecks(item: item)
                 Text("·")
                 Text(verbatim: priority.level.rawValue + " risk").help(priority.reason)
-                    .foregroundStyle(priority.level == .elevated ? Color.orange : .secondary)
+                    .foregroundStyle(priority.level == .elevated ? warning : .secondary)
                 Spacer(minLength: 0)
                 if let facts = item.facts {
                     Text(verbatim: "+\(facts.additions)  −\(facts.deletions)").monospacedDigit()
@@ -264,9 +281,17 @@ private struct InboxRow: View {
             }
             .font(.system(size: 11)).lineLimit(1).foregroundStyle(.secondary)
         }
-        .padding(.horizontal, 12).padding(.vertical, 12).frame(maxWidth: .infinity, alignment: .leading)
-        .background(selected ? accent.opacity(0.11) : .primary.opacity(hovering ? 0.045 : 0), in: RoundedRectangle(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10).stroke(selected ? accent.opacity(0.25) : .clear))
-        .contentShape(Rectangle()).onHover { hovering = $0 }.padding(.vertical, 2)
+        .padding(.horizontal, 15).padding(.vertical, studio.rowInset).frame(maxWidth: .infinity, alignment: .leading)
+        .background(selected ? studio.surface : Color.primary.opacity(hovering ? 0.045 : 0), in: shape)
+        .background {
+            if selected { shape.fill(.black.opacity(0.08)).shadow(radius: 6, y: 2) }
+        }
+        .overlay {
+            if selected { shape.strokeBorder(studio.accent.opacity(studio.highContrast ? 0.85 : 0.32)) }
+        }
+        .overlay(alignment: .leading) {
+            if selected { Capsule().fill(studio.accent).frame(width: 3, height: 25).padding(.leading, 1) }
+        }
+        .contentShape(shape).onHover { hovering = $0 }.padding(.vertical, 2)
     }
 }

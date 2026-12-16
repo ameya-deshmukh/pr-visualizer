@@ -13,10 +13,11 @@ struct PRVisualizerApp: App {
     @State private var action: ActionRequest?
     @AppStorage("sidebarOnRight") private var onRight = false
     @AppStorage("sidebarHidden") private var hidden = false
-    @State private var narrow = true
+    @State private var width: CGFloat = 960
+    private var panes = PanePreferences()
     @State private var sidebarPopover = false
 
-    private var floatingSidebar: Bool { !showingInbox && state.tutor.presented && narrow }
+    private var floatingSidebar: Bool { !showingInbox && state.tutor.presented && width < 1260 }
 
     var body: some Scene {
         Window("superagent", id: "workspace") {
@@ -50,7 +51,7 @@ struct PRVisualizerApp: App {
                 .background(StudioBackdrop())
                 if !showingInbox && !hidden && onRight && !floatingSidebar { Divider(); sidebar }
             }
-            .onGeometryChange(for: Bool.self) { $0.size.width < 1260 } action: { narrow = $0 }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             .onChange(of: floatingSidebar) { sidebarPopover = false }
             .background(InboxKeys { event, editing in
                 guard returnToInbox, !showingInbox, !editing, state.questions.selection == nil, !state.tutor.presented,
@@ -97,7 +98,9 @@ struct PRVisualizerApp: App {
                         Button("Toggle sidebar", systemImage: onRight ? "sidebar.right" : "sidebar.left",
                                action: toggleSidebar)
                             .help("Toggle sidebar (⌃⌘S)")
-                            .popover(isPresented: $sidebarPopover) { sidebar.frame(height: 490) }
+                            .popover(isPresented: $sidebarPopover) {
+                                Inbox(state: state) { managing = true }.frame(width: 275, height: 490)
+                            }
                     }
                     Button(action: toggleInbox) {
                         Label(showingInbox ? "Visualizer" : "Agent Inbox", systemImage: showingInbox ? "chevron.left" : "tray.full")
@@ -166,6 +169,7 @@ struct PRVisualizerApp: App {
                 Button(showingInbox ? "Back to Visualizer" : "Agent Inbox", action: toggleInbox)
                     .keyboardShortcut("i").disabled(state.applying || session?.preview != nil)
                 layout
+                Button("Reset Pane Sizes") { panes.reset() }
                 Button(floatingSidebar ? "Show Pull Requests" : hidden ? "Show Sidebar" : "Hide Sidebar",
                        action: toggleSidebar)
                     .keyboardShortcut("s", modifiers: [.control, .command]).disabled(showingInbox)
@@ -199,8 +203,10 @@ struct PRVisualizerApp: App {
     }
 
     private var sidebar: some View {
-        Inbox(state: state) { managing = true }
-            .frame(width: 275)
+        let size = PaneSize(panes.pulls, automatic: 275, minimum: 238,
+                            maximum: width - (state.tutor.presented ? 960 : 685))
+        return Inbox(state: state) { managing = true }
+            .sidebarSize(size, preferred: panes.$pulls, onRight: onRight)
     }
 
     private var layout: some View {

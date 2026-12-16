@@ -3,6 +3,17 @@ import Testing
 @testable import PRVisualizer
 
 struct PaneSizingTests {
+    @MainActor @Test func readingControlsFitAttachmentsAndRespectTheAvailableScreen() {
+        let reader = ReaderSize(name: "replies", width: 370, height: 380)
+        let available = CGSize(width: 580, height: 480)
+        let small = reader.size(step: -1, expanded: false, available: available)
+        let large = reader.size(step: 1, expanded: false, available: available)
+        #expect(small.width >= 4 * 68 + 3 * 10 + 36 && small.width < 370)
+        #expect(large.width > 370 && large.height > 380)
+        #expect(reader.size(step: -1, expanded: true, available: available) == available)
+        #expect(reader.size(step: -1, expanded: false, available: available) == small)
+    }
+
     @Test func chatDiagramOpensWithinTheCurrentDisplay() {
         let available = CGSize(width: 1280, height: 680)
         #expect(PaneSize.diagram(width: 0, height: 0, available: available) == CGSize(width: 960, height: 680))

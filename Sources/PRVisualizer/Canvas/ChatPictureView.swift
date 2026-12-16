@@ -158,6 +158,7 @@ private struct ChatStyleBar: View {
     @Binding var player: ChatPlayback?
     @Environment(\.studio) private var studio
     @State private var showingSteps = false
+    var reader = ReaderSize(name: "steps", width: 380, height: 380)
 
     var body: some View {
         HStack(spacing: 7) {
@@ -208,7 +209,6 @@ private struct ChatStyleBar: View {
     private func steps(_ route: ChatRoute) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                Text(verbatim: route.title).font(.headline)
                 Text(verbatim: route.takeaway).foregroundStyle(.secondary)
                 ForEach(route.cards.indices, id: \.self) { index in
                     let card = route.cards[index]
@@ -229,7 +229,7 @@ private struct ChatStyleBar: View {
                     Divider()
                 }
             }.padding(16)
-        }.frame(width: 380, height: 380)
+        }.readerPopover(reader, title: route.title)
     }
 }
 
@@ -241,6 +241,7 @@ private struct ReplyTarget: View {
     let showSource: (Int) -> Void
     @State private var hovered = false
     @State private var showing = false
+    var reader = ReaderSize(name: "replies", width: 370, height: 380)
 
     var body: some View {
         Button {
@@ -256,7 +257,6 @@ private struct ReplyTarget: View {
         .popover(isPresented: $showing) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text(verbatim: node.title).font(.headline)
                     Text(verbatim: node.detail)
                     if let value = node.value {
                         Label("Example · \(value)", systemImage: "sparkles").foregroundStyle(.secondary)
@@ -284,7 +284,7 @@ private struct ReplyTarget: View {
                 }.frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled).padding(18)
             }
             .scrollBounceBehavior(.basedOnSize)
-            .frame(width: 370).frame(maxHeight: 380)
+            .readerPopover(reader, title: node.title)
         }
     }
 }

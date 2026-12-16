@@ -8,6 +8,7 @@ struct ChatExampleBar: View {
     @FocusState private var editing: Bool
     @State private var history = false
     @State private var info = false
+    var reader = ReaderSize(name: "example history", width: 390, height: 340)
 
     private var chat: DiagramQuestions { workspace.questions }
     private var disclosure: String {
@@ -80,6 +81,7 @@ struct ChatExampleBar: View {
                         chat.display(latest)
                     }
                 }
+                reader.controls
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 6) {
@@ -105,7 +107,7 @@ struct ChatExampleBar: View {
                 }
             }.scrollBounceBehavior(.basedOnSize)
         }
-        .padding(16).frame(width: 390, height: 340)
+        .padding(16).readerFrame(reader)
         .background(studio.canvas)
     }
 }

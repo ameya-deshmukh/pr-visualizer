@@ -9,8 +9,9 @@ struct AgentInboxView: View {
     @FocusState private var searching: Bool
     @State private var panel: Panel?
     @State private var focusEvidence = 0
+    @AppStorage("sidebarOnRight") private var onRight = false
     @Environment(\.scenePhase) private var phase
-    @Environment(\.colorScheme) private var scheme
+    @Environment(\.studio) private var studio
 
     private enum Panel: Identifiable {
         case commands, activity, snooze(InboxItem), styles(InboxItem)
@@ -35,11 +36,11 @@ struct AgentInboxView: View {
 
     var body: some View {
         GeometryReader { proxy in
-            HStack(spacing: 0) {
+            let sidebarWidth = min(530, proxy.size.width * 0.35)
+            ZStack(alignment: onRight ? .trailing : .leading) {
                 InboxSidebar(session: session, search: $searching,
                              commands: { panel = .commands }, activity: { panel = .activity })
-                    .frame(width: min(530, proxy.size.width * 0.35))
-                Divider()
+                    .frame(width: sidebarWidth)
                 VStack(spacing: 0) {
                     if let warning = session.warning { banner(warning, caution: true) }
                     if let notice = session.notice { banner(notice, caution: false) }
@@ -57,9 +58,12 @@ struct AgentInboxView: View {
                                 ? "Choose repositories using the toolbar." : "Choose another queue or press ⌘K to find commands.")
                         }
                     }
-                }.frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding(onRight ? .trailing : .leading, sidebarWidth)
             }
         }
+        .background(studio.canvas)
         .disabled(session.preview != nil)
         .accessibilityHidden(session.preview != nil)
         .overlay {
@@ -77,14 +81,14 @@ struct AgentInboxView: View {
                 }
             }
         }
-        .tint(VisualMode.sketchbook.accent(in: scheme))
+        .tint(studio.accent)
         .background(InboxKeys { event, editing in
             guard session.preview == nil, panel == nil,
                   let command = InboxCommand.shortcut(event, typing: editing || searching) else { return false }
             if enabled(command) { perform(command) }
             return true
         })
-        .sheet(item: $panel) { sheet($0).tint(VisualMode.sketchbook.accent(in: scheme)) }
+        .sheet(item: $panel) { sheet($0).tint(studio.accent) }
         .task(id: phase) {
             guard session.source != nil else { return }
             if phase == .active || session.updated == nil { session.refresh() }

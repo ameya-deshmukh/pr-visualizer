@@ -72,6 +72,16 @@ struct CoverageClientTests {
         #expect(report?.executed == 1 && report?.missedLines["Sources/A.swift"] == [2])
     }
 
+    @Test func oversizedLCOVCountersLeaveOnlyThoseLinesUnknown() async throws {
+        let json = """
+        {"version":1,"number":2,"run":81,"attempt":3,"repository":"\(repository)","head":"\(sha)",
+         "files":{"Sources/A.swift":{"1":18446744073709551613,"2":0},"Sources/B.swift":{"7":18446744073709551614}}}
+        """
+        let result = try #require(try await fetch(archive(json)))
+        #expect(result.executed == 0 && result.unknown == 1)
+        #expect(result.missed == 1 && result.missedLines == ["Sources/A.swift": [2]])
+    }
+
     @Test func otherRepositoriesGetUnknownWithoutANetworkCall() async throws {
         let other = PullRequest(repository: "org/other", number: 2, title: "", author: "dev", base: "main",
                                 head: "work", headSHA: sha, updatedAt: .now, isDraft: false)

@@ -17,6 +17,7 @@ struct InboxDetail: View {
     @Bindable var workspace: Workspace
     let focusEvidence: Int
     let inspect: (ChangedFile, Int?) -> Void
+    let tutor: () -> Void
     let visualize: () -> Void
     let open: () -> Void
     @State private var independent = false
@@ -88,6 +89,7 @@ struct InboxDetail: View {
                 } else { repository.foregroundStyle(.secondary) }
                 Text(verbatim: String(pull.headSHA.prefix(8))).font(.caption.monospaced()).fixedSize().foregroundStyle(.secondary)
                 Spacer(minLength: 0)
+                InboxAction(title: "Tutor", command: .tutor, action: tutor)
                 InboxAction(title: "Visualize", command: .visualize, action: visualize)
                 InboxAction(title: "Full review", command: .open, action: open)
             }

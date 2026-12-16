@@ -5,6 +5,7 @@ enum InboxCommand: String, CaseIterable {
     case next = "Next pull request", previous = "Previous pull request"
     case approve = "Looks good", changes = "Needs changes", comment = "Comment", snooze = "Snooze or wake"
     case evidence = "Focus evidence", diff = "Inspect diff", visualize = "Choose a visualization", open = "Full review"
+    case tutor = "Socratic tutor"
     case review = "Review queue", waiting = "Waiting queue", snoozed = "Snoozed queue", all = "All pull requests"
     case new = "Show new arrivals", activity = "Review activity", filter = "Filter pull requests", refresh = "Refresh"
     case commands = "Find commands", back = "Back to visualizer"
@@ -20,6 +21,7 @@ enum InboxCommand: String, CaseIterable {
         case .evidence: "E"
         case .diff: "D"
         case .visualize: "V"
+        case .tutor: "T"
         case .open: "↩"
         case .review: "1"
         case .waiting: "2"
@@ -72,7 +74,7 @@ struct InboxAction: View {
 
     var body: some View {
         let ink = Color(white: studio.dark ? 0.94 : 0.15)
-        let idle = command == .open || command == .visualize ? 0.045 : 0.0
+        let idle = command == .open || command == .visualize || command == .tutor ? 0.045 : 0.0
         Button(action: action) {
             HStack(spacing: 7) {
                 Text(verbatim: title)

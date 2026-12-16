@@ -42,6 +42,7 @@ struct ExplanationBar: View {
     let selection: DiagramSelection
     let availableHeight: CGFloat
     let openFile: (String) -> Void
+    var answeringTutor = false
     @Environment(DiagramQuestions.self) private var questions
     @Environment(\.colorScheme) private var scheme
     @Environment(\.studio) private var studio
@@ -59,7 +60,9 @@ struct ExplanationBar: View {
     private var panelHeight: CGFloat? {
         guard started else { return nil }
         if expanded { return availableHeight }
-        let normal = min(335, max(216, availableHeight * 0.47))
+        let normal = workspace.tutor.presented && questions.turns.count <= 1
+            ? min(260, max(208, availableHeight * 0.4))
+            : min(335, max(216, availableHeight * 0.47))
         return min(max(0, availableHeight - gap), normal + (showImages ? 58 : 0))
     }
     private var disclosure: String {
@@ -208,7 +211,7 @@ struct ExplanationBar: View {
                     Label("Ask \(workspace.harness.name)", systemImage: "paperplane.fill")
                 }
                 .fixedSize().buttonStyle(PrimaryActionStyle(accent: accent, foreground: studio.onAccent))
-                .keyboardShortcut(.return, modifiers: .command)
+                .keyboardShortcut(answeringTutor ? nil : KeyboardShortcut(.return, modifiers: .command))
                 .disabled(!questions.canAsk)
             }
         }

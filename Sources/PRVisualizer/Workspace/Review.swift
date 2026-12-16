@@ -27,6 +27,7 @@ struct Review: View {
     @State private var missingHarness: Harness?
     @State private var showingDetails = false
     @State private var showingExample = false
+    @FocusState private var answeringTutor: Bool
 
     private var actionTitle: String {
         if state.generated != nil { return "Regenerate" }
@@ -53,15 +54,21 @@ struct Review: View {
                 .padding(12).background(.orange.opacity(0.1))
             }
             GeometryReader { area in
-                VStack(spacing: 0) {
-                    diagram(visual)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .studioPanel(cornerRadius: 16)
-                        .clipShape(.rect(cornerRadius: 16))
-                    if let selection = state.questions.selection {
-                        ExplanationBar(workspace: state, selection: selection, availableHeight: area.size.height,
-                                       openFile: openFile)
-                            .id(selection)
+                HStack(spacing: studio.compact ? 8 : 12) {
+                    VStack(spacing: 0) {
+                        diagram(visual)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .studioPanel(cornerRadius: 16)
+                            .clipShape(.rect(cornerRadius: 16))
+                        if let selection = state.questions.selection {
+                            ExplanationBar(workspace: state, selection: selection, availableHeight: area.size.height,
+                                           openFile: openFile, answeringTutor: answeringTutor)
+                                .id(selection)
+                        }
+                    }
+                    if state.tutor.presented {
+                        TutorPanel(workspace: state, openFile: openFile, answering: $answeringTutor)
+                            .frame(width: min(410, max(296, area.size.width * 0.33)))
                     }
                 }
             }.padding(.horizontal, studio.compact ? 10 : 16).padding(.bottom, studio.compact ? 8 : 14)
@@ -209,7 +216,8 @@ struct Review: View {
     }
 
     func controls(illustrated: Bool) -> some View {
-        HStack(spacing: 10) {
+        let canGenerateWithKeys = state.questions.selection == nil && !state.tutor.presented
+        return HStack(spacing: 8) {
             ReviewMenu(title: state.mode.label.title, icon: state.mode.label.systemImage) {
                 Picker("Style", selection: $state.mode) {
                     ForEach(VisualMode.allCases, id: \.self) { mode in
@@ -237,6 +245,20 @@ struct Review: View {
                 changedFiles
             }
             Spacer(minLength: 0)
+            Button {
+                if state.tutor.presented { state.tutor.hide() }
+                else { state.tutor.show(selection: state.questions.selection) }
+            } label: {
+                Label("Tutor", systemImage: state.tutor.presented ? "graduationcap.fill" : "graduationcap")
+                    .font(.callout.weight(.semibold)).foregroundStyle(studio.accent)
+                    .padding(.horizontal, 9).frame(height: 28)
+                    .background(studio.accent.opacity(state.tutor.presented ? 0.14 : 0), in: .rect(cornerRadius: 10))
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).fixedSize()
+            .accessibilityLabel(state.tutor.presented ? "Hide Socratic tutor" : "Open Socratic tutor")
+            .keyboardShortcut("t", modifiers: [.command, .option])
+            .help("Toggle Socratic tutor (⌥⌘T)")
             ReviewMenu(title: state.harness.name) {
                 Picker("Model provider", selection: $state.harness) {
                     ForEach(Harness.allCases, id: \.self) { harness in
@@ -251,11 +273,11 @@ struct Review: View {
                     Label(actionTitle, systemImage: "sparkles")
                 }
                 .buttonStyle(PrimaryActionStyle(accent: studio.accent, foreground: studio.onAccent))
-                .keyboardShortcut(state.questions.selection == nil ? KeyboardShortcut(.return, modifiers: .command) : nil)
+                .keyboardShortcut(canGenerateWithKeys ? KeyboardShortcut(.return, modifiers: .command) : nil)
                 .fixedSize().disabled(state.files.isEmpty)
                 .help("Send the title, description and changed file excerpts to \(state.harness.name)" +
                       (state.mode == .eagle ? " with the map’s component names" : "") +
-                      (state.questions.selection == nil ? " (⌘Return)" : ""))
+                      (canGenerateWithKeys ? " (⌘Return)" : ""))
             }
         }
         .padding(.leading, 12).padding(.trailing, 6).padding(.vertical, studio.compact ? 4 : 6)

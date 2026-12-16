@@ -126,14 +126,14 @@ struct TriageQueue {
         }
     }
 
-    mutating func replace(_ snapshot: InboxSnapshot) {
+    mutating func replace(_ snapshot: InboxSnapshot, samples: [String: AgentBrief] = [:]) {
         let previous = Dictionary(uniqueKeysWithValues: items.enumerated().map { ($0.element.id, $0.offset) })
         let heads = Dictionary(grouping: snapshot.pulls) { $0.repository + ":" + $0.head }
         let refreshed = snapshot.pulls.map { pull in
             let parents = heads[pull.repository + ":" + pull.base] ?? []
             return InboxItem(pull: pull, facts: snapshot.facts[pull.id],
                              parent: parents.count == 1 && parents[0].id != pull.id ? parents[0].number : nil,
-                             stale: snapshot.staleRepositories.contains(pull.repository), brief: AgentBrief.read(pull))
+                             stale: snapshot.staleRepositories.contains(pull.repository), brief: samples[pull.id] ?? AgentBrief.read(pull))
         }
         let ids = Set(refreshed.map(\.id))
         arrivals.formIntersection(ids)

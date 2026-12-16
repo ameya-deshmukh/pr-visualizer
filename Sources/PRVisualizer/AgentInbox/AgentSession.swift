@@ -12,6 +12,7 @@ final class AgentSession {
     let sync: InboxSync?
     let reviews: ReviewService?
     var history: [ReviewRecord] = []
+    var preview: ReviewDraft?
     var mission: String?
     var failed: [String: ReviewDraft] = [:]
     @ObservationIgnored var submissions: [String: Task<Void, Never>] = [:]
@@ -216,6 +217,7 @@ final class AgentSession {
     }
 
     func stop() {
+        preview = nil
         cancelAnalysis()
         refreshTask?.cancel()
         reconciliation?.cancel()

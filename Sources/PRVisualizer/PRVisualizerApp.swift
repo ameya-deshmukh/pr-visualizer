@@ -98,7 +98,7 @@ struct PRVisualizerApp: App {
                     Button(action: toggleInbox) {
                         Label(showingInbox ? "Visualizer" : "Agent Inbox", systemImage: showingInbox ? "chevron.left" : "tray.full")
                             .labelStyle(.titleAndIcon)
-                    }.help("Toggle Agent Inbox (⌘I)").disabled(state.applying)
+                    }.help("Toggle Agent Inbox (⌘I)").disabled(state.applying || session?.preview != nil)
                 }
                 if !showingInbox, !state.isSample, state.selected != nil {
                     ToolbarItem(placement: .primaryAction) {
@@ -118,7 +118,7 @@ struct PRVisualizerApp: App {
                     Button(state.isSample ? "Connect GitHub" : "Repositories", systemImage: "folder.badge.gearshape") {
                         managing = true
                     }
-                    .help(state.isSample ? "Connect GitHub" : "Manage repositories")
+                    .help(state.isSample ? "Connect GitHub" : "Manage repositories").disabled(session?.preview != nil)
                 }
             }
             .onChange(of: onRight) { hidden = false }
@@ -150,7 +150,7 @@ struct PRVisualizerApp: App {
             }
             CommandGroup(after: .sidebar) {
                 Button(showingInbox ? "Back to Visualizer" : "Agent Inbox", action: toggleInbox)
-                    .keyboardShortcut("i").disabled(state.applying)
+                    .keyboardShortcut("i").disabled(state.applying || session?.preview != nil)
                 layout
                 Button(hidden ? "Show Sidebar" : "Hide Sidebar") { hidden.toggle() }
                     .keyboardShortcut("s", modifiers: [.control, .command]).disabled(showingInbox)
@@ -165,12 +165,14 @@ struct PRVisualizerApp: App {
                     if showingInbox { session?.refresh() } else { state.refresh() }
                 }.keyboardShortcut("r").disabled(state.isSample)
                 Button("Manage GitHub…") { managing = true }.keyboardShortcut(",")
+                    .disabled(session?.preview != nil)
             }
         }
     }
 
     private func toggleInbox() {
-        guard !state.applying, NSApp.keyWindow?.sheetParent == nil, NSApp.keyWindow?.attachedSheet == nil else { return }
+        guard !state.applying, session?.preview == nil, NSApp.keyWindow?.sheetParent == nil,
+              NSApp.keyWindow?.attachedSheet == nil else { return }
         if session == nil { session = AgentSession(workspace: state) }
         showingInbox.toggle()
         returnToInbox = false

@@ -13,7 +13,7 @@ struct AgentInboxView: View {
     @Environment(\.colorScheme) private var scheme
 
     private enum Panel: Identifiable {
-        case commands, activity, snooze(InboxItem), styles(InboxItem), compose(ReviewDraft)
+        case commands, activity, snooze(InboxItem), styles(InboxItem)
         case patch([ChangedFile], ChangedFile, PatchReference?)
 
         var id: String {
@@ -22,7 +22,6 @@ struct AgentInboxView: View {
             case .activity: "activity"
             case .snooze: "snooze"
             case .styles: "styles"
-            case .compose: "compose"
             case .patch: "patch"
             }
         }
@@ -61,9 +60,27 @@ struct AgentInboxView: View {
                 }.frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+        .disabled(session.preview != nil)
+        .accessibilityHidden(session.preview != nil)
+        .overlay {
+            if let draft = session.preview {
+                ZStack {
+                    Color.black.opacity(0.32).contentShape(Rectangle()).onTapGesture {}
+                    ReviewComposer(draft: draft, stillCurrent: session.isCurrent(draft), cancel: { session.preview = nil }) { reviewed in
+                        session.preview = nil
+                        session.confirm(reviewed)
+                    }
+                    .background(Color(nsColor: .windowBackgroundColor), in: RoundedRectangle(cornerRadius: 18))
+                    .overlay(RoundedRectangle(cornerRadius: 18).stroke(.primary.opacity(0.14)))
+                    .shadow(color: .black.opacity(0.25), radius: 22, y: 8)
+                    .accessibilityAddTraits(.isModal)
+                }
+            }
+        }
         .tint(VisualMode.sketchbook.accent(in: scheme))
         .background(InboxKeys { event, editing in
-            guard panel == nil, let command = InboxCommand.shortcut(event, typing: editing || searching) else { return false }
+            guard session.preview == nil, panel == nil,
+                  let command = InboxCommand.shortcut(event, typing: editing || searching) else { return false }
             if enabled(command) { perform(command) }
             return true
         })
@@ -183,7 +200,7 @@ struct AgentInboxView: View {
             else { panel = .snooze(current) }
         case .approve, .changes, .comment:
             let verdict: ReviewVerdict = action == .approve ? .approve : action == .changes ? .changes : .comment
-            if let draft = session.draft(verdict) { panel = .compose(draft) }
+            session.preview = session.draft(verdict)
         }
     }
 
@@ -192,11 +209,6 @@ struct AgentInboxView: View {
         case .commands: InboxPalette(enabled: enabled, perform: perform)
         case .activity: ReviewActivity(session: session)
         case .patch(let files, let file, let link): PatchViewer(files: files, selected: file, citation: link)
-        case .compose(let draft):
-            ReviewComposer(draft: draft, stillCurrent: session.isCurrent(draft)) { reviewed in
-                self.panel = nil
-                session.confirm(reviewed)
-            }
         case .snooze(let item):
             SnoozeOptions(title: item.pull.title) { date in
                 self.panel = nil

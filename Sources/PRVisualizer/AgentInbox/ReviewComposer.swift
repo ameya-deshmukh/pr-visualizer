@@ -7,13 +7,14 @@ struct ReviewComposer: View {
     let submit: (ReviewDraft) -> Void
     @State private var editor: ReviewEditor
     @FocusState private var editingNote: Bool
-    @Environment(\.dismiss) private var dismiss
+    let cancel: () -> Void
     @Environment(\.colorScheme) private var scheme
 
-    init(draft: ReviewDraft, stillCurrent: Bool, submit: @escaping (ReviewDraft) -> Void) {
+    init(draft: ReviewDraft, stillCurrent: Bool, cancel: @escaping () -> Void, submit: @escaping (ReviewDraft) -> Void) {
         self.draft = draft
         self.stillCurrent = stillCurrent
         self.submit = submit
+        self.cancel = cancel
         _editor = State(initialValue: ReviewEditor(draft))
     }
 
@@ -43,7 +44,7 @@ struct ReviewComposer: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
-                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Cancel", action: cancel).keyboardShortcut(.cancelAction)
                 Button {
                     if let confirmed = editor.confirm(stillCurrent: stillCurrent) { submit(confirmed) }
                 } label: {
@@ -59,7 +60,7 @@ struct ReviewComposer: View {
         }
         .padding(22).frame(width: 552)
         .onAppear { editingNote = !editor.needsReason }
-        .onExitCommand { dismiss() }
+        .onExitCommand(perform: cancel)
     }
 
     private var header: some View {

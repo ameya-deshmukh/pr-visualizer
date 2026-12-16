@@ -64,6 +64,10 @@ package actor ReviewService {
         return complete(transaction, in: db, receipt: receipt)
     }
 
+    package func history(account: String, repositories: [String]) throws -> [ReviewRecord] {
+        try store().entries(account: account, repositories: repositories).map(\.record)
+    }
+
     package func reconcile(account: String, repositories: [String]) async throws -> [ReviewRecord] {
         let db = try store()
         var records: [ReviewRecord] = []

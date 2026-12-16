@@ -89,6 +89,9 @@ final class ReviewJournal {
 
     func discard(_ record: ReviewRecord) throws {
         try run("DELETE FROM reviews WHERE id=? AND pending IS NOT NULL", [record.id.uuidString])
+        guard sqlite3_changes(db) == 1 else {
+            throw GitHubFailure("This review changed. Refresh activity before clearing it.")
+        }
     }
 
     func entries(account: String, repositories: [String]) throws -> [ReviewTransaction] {

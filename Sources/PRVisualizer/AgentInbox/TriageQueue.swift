@@ -105,6 +105,8 @@ struct TriageQueue {
     }
 
     func section(_ item: InboxItem) -> InboxSplit {
+        if snoozes[item.revision] != nil, marks[item.revision]?.needsAttention != true,
+           marks[item.revision] != .sending { return .snoozed }
         if let mark = marks[item.revision] {
             switch mark {
             case .sending, .sent(.approve): return .all
@@ -112,7 +114,6 @@ struct TriageQueue {
             case .uncertain, .rejected: return .review
             }
         }
-        if snoozes[item.revision] != nil { return .snoozed }
         return item.waiting == nil ? .review : .waiting
     }
 

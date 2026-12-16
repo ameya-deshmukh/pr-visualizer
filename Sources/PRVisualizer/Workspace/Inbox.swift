@@ -6,9 +6,7 @@ struct Inbox: View {
     let manage: () -> Void
     @State private var scrollTarget: PullRequest.ID?
     @FocusState private var searching: Bool
-    @Environment(\.colorScheme) private var scheme
-
-    private var accent: Color { state.mode.accent(in: scheme) }
+    @Environment(\.studio) private var studio
 
     private var emptyMessage: String {
         if !state.filter.isEmpty { return "No matching PRs" }
@@ -20,14 +18,10 @@ struct Inbox: View {
         let visible = state.visiblePulls
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
-                if state.mode.illustrated {
-                    Image(systemName: state.mode == .eagle ? "bird.fill" : "book.closed.fill").font(.title2).foregroundStyle(accent)
-                        .accessibilityHidden(true)
-                }
-                Text("Pull requests").font(.title2.weight(.semibold))
-                Text("\(state.pulls.count)").font(.caption.bold()).monospacedDigit()
-                    .padding(.horizontal, 6).padding(.vertical, 2)
-                    .background(.secondary.opacity(0.12), in: Capsule())
+                Image(systemName: "arrow.triangle.pull").font(.title3.weight(.medium))
+                    .foregroundStyle(studio.accent).accessibilityHidden(true)
+                Text("Pull requests").font(.title3.bold()).accessibilityAddTraits(.isHeader)
+                Text("\(visible.count)").font(.body.weight(.medium)).monospacedDigit().foregroundStyle(.secondary)
                 Spacer()
                 if state.refreshing {
                     ProgressView().controlSize(.small).frame(width: 28, height: 28)
@@ -35,22 +29,25 @@ struct Inbox: View {
                     IconButton(title: "Refresh", systemImage: "arrow.clockwise") { state.refresh() }
                         .foregroundStyle(.secondary).help("Refresh pull requests (⌘R)")
                 }
-            }.frame(minHeight: 28).padding(.horizontal, 16)
+            }.frame(minHeight: 28).padding(.horizontal, 18).padding(.top, studio.compact ? 10 : 16)
             HStack(spacing: 7) {
                 Image(systemName: "magnifyingglass")
-                TextField("Filter open PRs", text: $state.filter)
+                TextField("Search pull requests", text: $state.filter)
                     .textFieldStyle(.plain).focused($searching).foregroundStyle(.primary)
+                    .onSubmit { searching = false }
+                    .onExitCommand { searching = false }
                 if !state.filter.isEmpty {
                     IconButton(title: "Clear", systemImage: "xmark.circle.fill", size: 24) { state.filter = "" }
                         .help("Clear filter")
                 } else {
-                    Text("⌘F").font(.caption).frame(width: 24, height: 24)
+                    Text("⌘F").font(.caption).foregroundStyle(Color.secondary).frame(width: 24, height: 24)
                 }
             }
-            .foregroundStyle(.secondary).padding(4).padding(.leading, 5)
-            .background(.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 8))
-            .overlay(RoundedRectangle(cornerRadius: 8).stroke(.primary.opacity(0.06)))
-            .padding(.horizontal, 14).padding(.vertical, 12)
+            .foregroundStyle(.secondary).padding(.leading, 12).padding(.trailing, 8)
+            .frame(height: studio.compact ? 32 : 36)
+            .studioGlass(cornerRadius: 14)
+            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(searching ? studio.accent : .clear, lineWidth: 1.5))
+            .padding(.horizontal, 12).padding(.vertical, studio.compact ? 8 : 12)
             .background {
                 Button("Filter pull requests") { searching = true }
                     .keyboardShortcut("f").opacity(0).accessibilityHidden(true)
@@ -65,31 +62,40 @@ struct Inbox: View {
                 .padding(.horizontal, 14).padding(.bottom, 12)
             }
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 5) {
+                LazyVStack(alignment: .leading, spacing: 4) {
                     if visible.isEmpty {
                         Text(emptyMessage)
                             .foregroundStyle(.secondary).padding(.horizontal, 8)
                     }
                     ForEach(visible) { pull in
-                        row(pull).padding(.bottom, pull.id == visible.last?.id ? 8 : 0)
+                        WorkspaceRow(pull: pull, active: state.selected?.id == pull.id) {
+                            searching = false
+                            if state.selected?.id != pull.id { state.select(pull) }
+                        }
                     }
                 }
                 .scrollTargetLayout()
-                .padding(.horizontal, 8)
+                .padding(.horizontal, 10).padding(.bottom, 8)
             }
             .scrollPosition(id: $scrollTarget)
             .onChange(of: state.selected?.id, initial: true) { _, id in scrollTarget = id }
-            Divider()
+            Divider().padding(.horizontal, 16)
             if state.isSample {
-                VStack(alignment: .leading, spacing: 8) {
-                    Label("Sample workspace", systemImage: "square.stack.3d.up").font(.headline)
-                    Text("Connect to explore your own pull requests.")
-                        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                VStack(alignment: .leading, spacing: 10) {
+                    Label("Sample workspace", systemImage: "square.stack.3d.up")
+                        .font(.callout.weight(.medium)).foregroundStyle(.secondary)
                     Button(action: manage) {
-                        Label("Connect GitHub", systemImage: "link")
-                            .frame(maxWidth: .infinity).padding(.vertical, 3)
+                        HStack {
+                            Label("Connect GitHub", systemImage: "link")
+                            Spacer()
+                            Image(systemName: "chevron.right").imageScale(.small)
+                        }
+                        .padding(.horizontal, 13).frame(height: 36)
+                        .foregroundStyle(studio.accent).font(.body.weight(.semibold))
+                        .studioGlass(cornerRadius: 14, interactive: true)
+                        .contentShape(Rectangle())
                     }
-                    .buttonStyle(.borderedProminent).controlSize(.large)
+                    .buttonStyle(.plain).help("Connect to explore your own pull requests.")
                 }.padding(16)
             } else {
                 Button(action: manage) {
@@ -97,7 +103,7 @@ struct Inbox: View {
                         AsyncImage(url: state.avatarURL) { image in
                             image.renderingMode(.original).resizable().scaledToFill()
                         } placeholder: {
-                            Image(systemName: "person.crop.circle.fill").font(.title).foregroundStyle(accent)
+                            Image(systemName: "person.crop.circle.fill").font(.title).foregroundStyle(studio.accent)
                         }
                         .frame(width: 26, height: 26)
                         .clipShape(Circle())
@@ -114,39 +120,47 @@ struct Inbox: View {
                 }.buttonStyle(.plain).help("Manage repositories")
             }
         }
+        .background(studio.canvas)
     }
+}
 
-    private func row(_ pull: PullRequest) -> some View {
-        let active = state.selected?.id == pull.id
-        let shape = RoundedRectangle(cornerRadius: 12)
-        return Button {
-            if !active { state.select(pull) }
-        } label: {
-            VStack(alignment: .leading, spacing: 7) {
+struct WorkspaceRow: View {
+    let pull: PullRequest
+    let active: Bool
+    let select: () -> Void
+    @Environment(\.studio) private var studio
+    @State private var hovered = false
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        Button(action: select) {
+            VStack(alignment: .leading, spacing: studio.compact ? 4 : 7) {
                 HStack(spacing: 6) {
-                    Image(systemName: pull.isDraft ? "circle.dashed" : "arrow.triangle.pull")
-                        .foregroundStyle(pull.isDraft ? Color.secondary : .green)
-                    Text(pull.repository).lineLimit(1).truncationMode(.middle)
+                    Text(verbatim: pull.repository).lineLimit(1).truncationMode(.middle)
                     Spacer(minLength: 0)
-                    Text("#\(pull.number)").monospacedDigit()
-                }.font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
-                Text(pull.title).font(.system(size: 13, weight: .semibold))
+                    Text(verbatim: "#\(pull.number)").monospacedDigit().fixedSize()
+                }.font(.system(size: 11, weight: .medium)).foregroundStyle(active ? studio.accent : .secondary)
+                Text(verbatim: pull.title).font(.system(size: 13, weight: .semibold))
                     .lineLimit(2).multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 5) {
-                    if pull.isDraft { Text("Draft  ·") }
-                    Text("@\(pull.author)").lineLimit(1)
+                    if pull.isDraft { Label("Draft", systemImage: "circle.dashed").fixedSize() }
+                    Text(verbatim: "@\(pull.author)").lineLimit(1)
                     Spacer()
                     Text(pull.updatedAt, format: .relative(presentation: .numeric, unitsStyle: .abbreviated))
+                        .lineLimit(1).layoutPriority(1)
                 }.font(.system(size: 11)).foregroundStyle(.secondary)
             }
-            .padding(.horizontal, 12).padding(.vertical, 11)
+            .padding(.horizontal, 14).padding(.vertical, studio.rowInset)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(active ? accent.opacity(0.12) : .clear, in: shape)
-            .overlay(shape.strokeBorder(active ? accent.opacity(0.19) : .clear))
+            .background(active ? studio.accent.opacity(0.12) : Color.primary.opacity(hovered ? 0.05 : 0), in: shape)
+            .overlay(alignment: .leading) {
+                if active { Capsule().fill(studio.accent).frame(width: 3, height: 24) }
+            }
             .contentShape(shape)
         }
         .buttonStyle(.plain)
+        .onHover { hovered = $0 }
         .accessibilityAddTraits(active ? .isSelected : [])
         .help(pull.title)
     }

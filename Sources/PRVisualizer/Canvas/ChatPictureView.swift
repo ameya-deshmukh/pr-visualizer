@@ -10,7 +10,8 @@ struct ChatPictureView: View {
     @State private var copyStatus: String?
 
     var body: some View {
-        let layout = ChatLayout(picture.diagram)
+        let route = picture.exploration.route
+        let layout = ChatLayout(route, turns: turns)
         Group {
             if let image {
                 GeometryReader { area in
@@ -24,7 +25,7 @@ struct ChatPictureView: View {
                                     ZStack(alignment: .topLeading) {
                                         ForEach(layout.boxes.indices, id: \.self) { index in
                                             let rect = layout.boxes[index]
-                                            ReplyTarget(node: picture.diagram.nodes[index], turns: turns)
+                                            ReplyTarget(node: route.cards[index], turns: turns)
                                                 .frame(width: rect.width, height: rect.height)
                                                 .position(x: rect.midX, y: rect.midY)
                                         }
@@ -61,7 +62,7 @@ struct ChatPictureView: View {
             }
         }
         .onChange(of: scheme, initial: true) {
-            image = ChatDrawing(diagram: picture.diagram, layout: layout).render(scheme)
+            image = ChatDrawing(route: route, layout: layout).render(scheme)
         }
         .task(id: copyStatus) {
             guard copyStatus != nil else { return }
@@ -78,7 +79,7 @@ struct ChatPictureView: View {
 }
 
 private struct ReplyTarget: View {
-    let node: ChatDiagram.Node
+    let node: ChatRoute.Card
     let turns: [DiagramTurn]
     @State private var hovered = false
     @State private var showing = false

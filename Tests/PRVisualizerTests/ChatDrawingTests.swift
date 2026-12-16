@@ -1,9 +1,10 @@
-import PRCore
+@testable import PRCore
 import SwiftUI
 import Testing
 @testable import PRVisualizer
 
-@Test @MainActor func chatDrawingRendersBranchesAndWideTextWithoutOverlappingNodes() async throws {
+@Test(arguments: VisualMode.allCases)
+@MainActor func chatDrawingRendersBranchesAndWideTextWithoutOverlappingNodes(_ mode: VisualMode) async throws {
     await SketchFonts.load()
     for parents in [[0, 1], [0, 1, 2, 2, 1, 5], [0, 1, 1, 1, 1, 1, 1, 1, 1], Array(0...8)] {
         let items = parents.map { parent in
@@ -18,14 +19,20 @@ import Testing
         {"title":"When does a tab change?","takeaway":"Protect unsaved text.","nodes":[\(items.joined(separator: ","))]}
         """.utf8)
         let diagram = try JSONDecoder().decode(ChatDiagram.self, from: data)
-        let layout = ChatLayout(diagram)
+        let route = ChatMap(diagram).route()
+        let turn = DiagramTurn(question: "Which file?", response: Explanation(answer: "Tabs", files: ["Demo.swift"]))
+        let layout = ChatLayout(route, style: mode, overview: parents.count == 9, turns: [turn])
+        #expect(layout.files.allSatisfy { $0 == 1 })
         for (index, box) in layout.boxes.enumerated() {
             #expect(CGRect(origin: .zero, size: layout.size).contains(box))
             #expect(!layout.boxes.prefix(index).contains(where: box.intersects))
-            if index > 0 { #expect(layout.boxes[parents[index] - 1].maxX < box.minX) }
+            if index > 0 && mode != .impact {
+                let end = try #require(layout.link(from: parents[index] - 1, to: index).currentPoint)
+                #expect(box.insetBy(dx: -5, dy: -5).contains(end))
+            }
         }
         for scheme in [ColorScheme.light, .dark] {
-            let image = try #require(ChatDrawing(diagram: diagram, layout: layout).render(scheme))
+            let image = try #require(ChatDrawing(route: route, layout: layout).render(scheme))
             #expect(image.width == Int(layout.size.width * 2))
             #expect(image.height > Int(layout.size.height * 2))
             if parents.count == 6 {

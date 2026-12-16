@@ -114,8 +114,9 @@ struct AgentInboxView: View {
     }
 
     private func banner(_ message: String, caution: Bool) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: caution ? "exclamationmark.triangle" : "info.circle")
+        let tint = caution ? StudioAccent.orange.color(dark: studio.dark) : studio.accent
+        return HStack(spacing: 8) {
+            Image(systemName: caution ? "exclamationmark.triangle" : "info.circle").foregroundStyle(tint)
             Text(verbatim: message).lineLimit(2).help(message)
             Spacer(minLength: 0)
             if let retry = session.retryAfter, retry > .now { Text(retry, style: .time) }
@@ -125,8 +126,9 @@ struct AgentInboxView: View {
                 IconButton(title: "Dismiss", systemImage: "xmark") { session.notice = nil }
             }
         }
-        .padding(.horizontal, 16).frame(minHeight: 36).font(.callout)
-        .background((caution ? Color.orange : .secondary).opacity(0.1))
+        .padding(.horizontal, 16).padding(.vertical, 4).frame(minHeight: 36).font(.callout)
+        .background(tint.opacity(0.09), in: .rect(cornerRadius: 12))
+        .padding(.bottom, studio.compact ? 6 : 10)
     }
 
     private func inspect(_ file: ChangedFile, _ line: Int?) {

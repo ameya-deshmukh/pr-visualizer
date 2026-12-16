@@ -48,8 +48,9 @@ struct AgentInboxView: View {
                         InboxDetail(session: session, item: item, workspace: workspace, focusEvidence: focusEvidence,
                                     inspect: inspect, visualize: { perform(.visualize) }, open: { perform(.open) })
                             .id(item.evidenceKey)
-                        Divider()
-                        footer(item)
+                        InboxDock(session: session, item: item, enabled: enabled, perform: perform) {
+                            panel = .activity
+                        }
                     } else {
                         ContentUnavailableView {
                             Label(session.refreshing ? "Checking GitHub…" : "No PR selected", systemImage: "tray")
@@ -60,6 +61,8 @@ struct AgentInboxView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding(.top, studio.compact ? 6 : 12)
+                .padding(onRight ? .leading : .trailing, studio.compact ? 6 : 12)
                 .padding(onRight ? .trailing : .leading, sidebarWidth)
             }
         }
@@ -125,37 +128,6 @@ struct AgentInboxView: View {
         }
         .padding(.horizontal, 16).frame(minHeight: 36).font(.callout)
         .background((caution ? Color.orange : .secondary).opacity(0.1))
-    }
-
-    private func footer(_ item: InboxItem) -> some View {
-        HStack(spacing: 8) {
-            if session.source == nil {
-                Label("Sample · Reviews disabled", systemImage: "lock").foregroundStyle(.secondary)
-            } else if session.draft(.comment) != nil {
-                action(.approve)
-                action(.changes)
-                action(.comment)
-            } else {
-                Button(session.queue.marks[item.revision] == .uncertain ? "Check unconfirmed review" :
-                       session.queue.marks[item.revision] == .sending ? "Sending · Activity" : "Refresh to review") {
-                    let mark = session.queue.marks[item.revision]
-                    if mark == .sending || mark == .uncertain { panel = .activity } else { session.refresh() }
-                }
-            }
-            Spacer(minLength: 0)
-            action(.diff, "Diff")
-            action(.snooze, session.queue.snoozes[item.revision] != nil ? "Wake" : "Snooze")
-        }
-        .padding(.horizontal, 16).frame(height: 52).background(Color(nsColor: .windowBackgroundColor))
-    }
-
-    private func action(_ command: InboxCommand, _ title: String? = nil) -> some View {
-        Button { perform(command) } label: {
-            HStack(spacing: 6) {
-                Text(verbatim: title ?? command.rawValue)
-                Text(verbatim: command.key).font(.caption.monospaced()).foregroundStyle(.secondary)
-            }.lineLimit(1)
-        }.controlSize(.regular).disabled(!enabled(command))
     }
 
     private func inspect(_ file: ChangedFile, _ line: Int?) {
@@ -226,5 +198,46 @@ struct AgentInboxView: View {
                 else { session.notice = "The PR changed. Reopen the latest revision." }
             }
         }
+    }
+}
+
+struct InboxDock: View {
+    let session: AgentSession
+    let item: InboxItem
+    let enabled: (InboxCommand) -> Bool
+    let perform: (InboxCommand) -> Void
+    let activity: () -> Void
+    @Environment(\.studio) private var studio
+
+    var body: some View {
+        HStack(spacing: 4) {
+            if session.source == nil {
+                Label("Sample · Reviews disabled", systemImage: "lock")
+                    .font(.callout).foregroundStyle(Color(white: studio.dark ? 0.78 : 0.32)).padding(.horizontal, 10)
+            } else if session.draft(.comment) != nil {
+                action(.approve)
+                action(.changes)
+                action(.comment)
+            } else {
+                let mark = session.queue.marks[item.revision]
+                if mark == .sending || mark == .uncertain {
+                    Button(mark == .sending ? "Sending · Activity" : "Check unconfirmed review", action: activity)
+                } else {
+                    Button("Refresh to review") { session.refresh() }
+                }
+            }
+            Divider().frame(height: 18).opacity(0.45).padding(.horizontal, 5)
+            action(.diff, "Diff")
+            action(.snooze, session.queue.snoozes[item.revision] != nil ? "Wake" : "Snooze")
+        }
+        .fixedSize().padding(6).studioGlass(cornerRadius: 18)
+        .padding(.vertical, studio.compact ? 6 : 10).frame(maxWidth: .infinity)
+    }
+
+    private func action(_ command: InboxCommand, _ title: String? = nil) -> some View {
+        InboxAction(title: title ?? command.rawValue, command: command, prominent: command == .approve) {
+            perform(command)
+        }
+        .disabled(!enabled(command))
     }
 }

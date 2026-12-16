@@ -70,26 +70,27 @@ struct EvidenceWalkthrough: View {
     let loading: Bool
     let inspect: (ChangedFile, Int?) -> Void
 
-    @Environment(\.colorScheme) private var scheme
+    @Environment(\.studio) private var studio
     @State private var expanded: Set<EvidenceSection> = []
     @State private var missedIndex = 0
-    private var accent: Color { scheme == .dark ? .mint : SketchInk.after.accent }
-    private var warning: Color { scheme == .dark ? .orange : SketchInk.before.accent }
+    private var accent: Color { studio.accent }
+    private var executed: Color { StudioAccent.jade.color(dark: studio.dark) }
+    private var warning: Color { StudioAccent.orange.color(dark: studio.dark) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: studio.compact ? 12 : 16) {
             coverageStrip
             if !files.isEmpty {
                 let groups = Dictionary(grouping: files, by: EvidenceSection.section)
                 VStack(alignment: .leading, spacing: 0) {
                     HStack {
-                        Text("Walkthrough").fontWeight(.semibold)
+                        Text("Walkthrough").fontWeight(.semibold).accessibilityAddTraits(.isHeader)
                         Spacer()
                         Text("Grouped by file role").font(.callout).foregroundStyle(.secondary)
                     }.padding(.bottom, 8)
                     ForEach(EvidenceSection.allCases, id: \.self) { section in
                         if let group = groups[section] {
-                            Divider()
+                            Divider().opacity(studio.highContrast ? 1 : 0.7)
                             sectionRow(section, files: group)
                         }
                     }
@@ -102,12 +103,13 @@ struct EvidenceWalkthrough: View {
     }
 
     private var coverageStrip: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            HStack(spacing: 13) {
-                Text("Coverage").fontWeight(.semibold)
+        VStack(alignment: .leading, spacing: studio.compact ? 5 : 8) {
+            HStack(spacing: 10) {
+                Text("Coverage").fontWeight(.semibold).accessibilityAddTraits(.isHeader)
+                InboxShortcut(key: InboxCommand.evidence.key).foregroundStyle(.secondary).help("Focus evidence")
                 Spacer(minLength: 0)
                 if let coverage {
-                    metric("Executed", count: coverage.executed, color: accent)
+                    metric("Executed", count: coverage.executed, color: executed)
                     metric("Missed", count: coverage.missed, color: warning)
                     metric("Unknown", count: coverage.unknown, color: .secondary)
                 } else {
@@ -120,11 +122,11 @@ struct EvidenceWalkthrough: View {
                 GeometryReader { bounds in
                     let unit = bounds.size.width / CGFloat(max(1, total))
                     HStack(spacing: 0) {
-                        accent.frame(width: unit * CGFloat(coverage.executed))
+                        executed.frame(width: unit * CGFloat(coverage.executed))
                         warning.frame(width: unit * CGFloat(coverage.missed))
                         Color.secondary.opacity(0.25)
                     }.clipShape(Capsule())
-                }.frame(height: 4).accessibilityHidden(true)
+                }.frame(height: studio.compact ? 4 : 6).accessibilityHidden(true)
                 if coverage.missed > 0 { missedRow(coverage) }
             }
         }
@@ -145,12 +147,12 @@ struct EvidenceWalkthrough: View {
             HStack(spacing: 6) {
                 Button { inspect(file, line) } label: {
                     HStack(spacing: 5) {
-                        Text("Missed").foregroundStyle(warning)
-                        Text(verbatim: file.path).lineLimit(1).truncationMode(.middle)
-                        Text("L\(line)").monospacedDigit()
+                        Text("Missed").fontWeight(.medium).foregroundStyle(warning).fixedSize()
+                        Text(verbatim: file.path).lineLimit(1).truncationMode(.middle).monospaced()
+                        Text(verbatim: "L\(line)").monospacedDigit().fixedSize()
                         Image(systemName: "arrow.up.right").imageScale(.small)
                     }
-                }.buttonStyle(.plain).foregroundStyle(accent)
+                }.buttonStyle(.plain).foregroundStyle(accent).help(file.path)
                 Spacer(minLength: 0)
                 if misses.count > 1 {
                     IconButton(title: "Previous missed line", systemImage: "chevron.left", size: 22) {
@@ -178,7 +180,7 @@ struct EvidenceWalkthrough: View {
                 Text(files.count == 1 ? "1 file" : "\(files.count) files").foregroundStyle(.secondary)
                 Spacer()
                 Changes(files: files)
-            }.frame(minHeight: 34).contentShape(Rectangle())
+            }.frame(minHeight: studio.compact ? 31 : 38).contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityValue(open ? "Expanded" : "Collapsed")
         if open {
             LazyVStack(alignment: .leading, spacing: 2) {
@@ -196,7 +198,7 @@ struct EvidenceWalkthrough: View {
                                 Text(verbatim: row.title).foregroundStyle(.secondary)
                                 Spacer(minLength: 0)
                                 Image(systemName: "arrow.up.right").imageScale(.small).foregroundStyle(.secondary)
-                            }.font(.callout).lineLimit(1).frame(minHeight: 26).contentShape(Rectangle())
+                            }.font(.callout).lineLimit(1).frame(minHeight: studio.compact ? 25 : 30).contentShape(Rectangle())
                         }.buttonStyle(.plain).help(file.path)
                     }
                 }

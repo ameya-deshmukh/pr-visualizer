@@ -15,6 +15,7 @@ struct InboxDetail: View {
     let session: AgentSession
     let item: InboxItem
     @Bindable var workspace: Workspace
+    @Binding var expanded: Bool
     let focusEvidence: Int
     let inspect: (ChangedFile, Int?) -> Void
     let tutor: () -> Void
@@ -59,7 +60,7 @@ struct InboxDetail: View {
                     .focusable().focused($atEvidence).id("evidence")
                     if session.source != nil { independentControls }
                 }
-                .frame(maxWidth: 920, alignment: .leading)
+                .frame(maxWidth: expanded ? 1280 : 920, alignment: .leading)
                 .padding(.horizontal, studio.compact ? 18 : 26).padding(.vertical, studio.compact ? 14 : 22)
                 .frame(maxWidth: .infinity)
             }
@@ -92,6 +93,7 @@ struct InboxDetail: View {
                 InboxAction(title: "Tutor", command: .tutor, action: tutor)
                 InboxAction(title: "Visualize", command: .visualize, action: visualize)
                 InboxAction(title: "Full review", command: .open, action: open)
+                ExpandButton(name: "brief", expanded: expanded) { expanded.toggle() }
             }
             .font(.callout.weight(.semibold))
             Text(verbatim: pull.title).font(.system(size: studio.compact ? 20 : 23, weight: .bold))

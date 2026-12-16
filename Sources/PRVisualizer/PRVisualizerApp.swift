@@ -102,7 +102,7 @@ struct PRVisualizerApp: App {
                                action: toggleSidebar)
                             .help("Toggle sidebar (⌃⌘S)")
                             .popover(isPresented: $sidebarPopover) {
-                                Inbox(state: state) { managing = true }.frame(width: 275, height: 490)
+                                Inbox(state: state, floating: true) { managing = true }
                             }
                     }
                     Button(action: toggleInbox) {

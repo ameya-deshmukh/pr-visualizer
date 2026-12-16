@@ -9,6 +9,7 @@ struct AgentInboxView: View {
     @FocusState private var searching: Bool
     @State private var panel: Panel?
     @State private var focusEvidence = 0
+    @State private var expanded = false
     @AppStorage("sidebarOnRight") private var onRight = false
     var panes = PanePreferences()
     @Environment(\.scenePhase) private var phase
@@ -39,15 +40,18 @@ struct AgentInboxView: View {
         GeometryReader { proxy in
             let sidebar = PaneSize(panes.inbox, automatic: min(530, proxy.size.width * 0.35),
                                    minimum: 304, maximum: proxy.size.width - 624)
+            let reading = expanded && current != nil
             ZStack(alignment: onRight ? .trailing : .leading) {
                 InboxSidebar(session: session, search: $searching,
                              commands: { panel = .commands }, activity: { panel = .activity })
                     .sidebarSize(sidebar, preferred: panes.$inbox, onRight: onRight)
+                    .concealed(reading, along: .horizontal, size: sidebar.value)
                 VStack(spacing: 0) {
                     if let warning = session.warning { banner(warning, caution: true) }
                     if let notice = session.notice { banner(notice, caution: false) }
                     if let item = current {
-                        InboxDetail(session: session, item: item, workspace: workspace, focusEvidence: focusEvidence,
+                        InboxDetail(session: session, item: item, workspace: workspace, expanded: $expanded,
+                                    focusEvidence: focusEvidence,
                                     inspect: inspect, tutor: { perform(.tutor) },
                                     visualize: { perform(.visualize) }, open: { perform(.open) })
                             .id(item.evidenceKey)
@@ -66,10 +70,12 @@ struct AgentInboxView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .padding(.top, studio.compact ? 6 : 12)
                 .padding(onRight ? .leading : .trailing, studio.compact ? 6 : 12)
-                .padding(onRight ? .trailing : .leading, sidebar.value)
+                .padding(onRight ? .trailing : .leading, reading ? (studio.compact ? 6 : 12) : sidebar.value)
             }
         }
         .background(studio.canvas)
+        .onChange(of: current?.id) { if current == nil { expanded = false } }
+        .onChange(of: expanded) { if expanded { searching = false } }
         .disabled(session.preview != nil)
         .accessibilityHidden(session.preview != nil)
         .overlay {
@@ -90,6 +96,10 @@ struct AgentInboxView: View {
         .background(InboxKeys { event, editing in
             guard session.preview == nil, panel == nil,
                   let command = InboxCommand.shortcut(event, typing: editing || searching) else { return false }
+            if command == .back && expanded {
+                expanded = false
+                return true
+            }
             if enabled(command) { perform(command) }
             return true
         })
@@ -155,6 +165,7 @@ struct AgentInboxView: View {
 
     private func perform(_ action: InboxCommand) {
         guard enabled(action) else { return }
+        if action == .filter { expanded = false }
         searching = action == .filter
         panel = nil
         switch action {

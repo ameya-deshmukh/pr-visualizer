@@ -48,6 +48,8 @@ Use [**Visualize chat**](docs/guide.md#visualize-a-chat) (⌥⌘G) to turn the w
 
 **Work through the queue.** Filter open PRs, move the sidebar to either side, and use **⌘[** and **⌘]** to move between matches. When a PR is ready, review its base and head before confirming a squash merge. You can also update a branch or preview a Codex conflict resolution before pushing it. [See the review controls →](docs/gallery.md#review-queue)
 
+**Review agent PRs.** In the [Agent Inbox pilot](docs/agent-inbox.md), press **⌘I** to switch between the queue and the visualizer. Check the author’s brief against the exact lines it cites, inspect missed lines when coverage is available, then preview a review before sending it. PRs opened under your own account receive comment reviews. Browsing needs no model. [Build the pilot from source](#build-from-source).
+
 **Choose what you share.** Browsing is read-only. Each GitHub write requires confirmation. Generating a view or asking a question sends selected PR context to your CLI, which may send it to its provider. **Resolve with Codex** sends conflict context separately. Simulations are inferred from the patch and can be wrong. Verify the code and checks before merging. [Permissions and data handling →](SECURITY.md)
 
 ## Build from source

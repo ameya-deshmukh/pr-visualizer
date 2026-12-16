@@ -11,6 +11,9 @@ Include the app and macOS versions, the affected feature, expected behavior, act
 | Operation | What crosses the boundary |
 | --- | --- |
 | Connect and browse | GitHub.com receives authenticated API requests. The picker can enumerate accessible repository names. Only selected repositories load open PRs. GitHub’s avatar host may receive a profile image request. |
+| Browse Agent Inbox | The app polls GitHub for open PRs, checks and review activity. For eligible PRs it downloads a bounded Actions artifact and checks the digest and revision before reading line counts. A PR can change the workflow or tests that produced them. Treat counts, author briefs and reported agent names as untrusted evidence. |
+| Request independent analysis | The selected CLI receives the PR title, description (including hidden comments), file names, counts and bounded patch excerpts. Opening a brief or following a citation makes no model request. |
+| Confirm a review | GitHub receives the displayed event, reviewed head SHA and previewed body. **Looks good** and **Needs changes** include the verdict and any selected reason alongside the note. **Comment** sends the note alone. On a public PR anyone can read it. Keep secrets and private routing information out of the PR description and review. |
 | Build a map | GitHub supplies default-branch paths. The app derives component labels locally and saves the map in preferences for that account and repository. |
 | Visualize or run a sample | The selected CLI receives the PR title, description, changed file names, counts and bounded patch excerpts. Eagle’s Eye also includes inferred component names and IDs. |
 | Ask about a diagram | The CLI receives the question, selected content, diagram context, cited file excerpts and recent turns. For Codex, active images travel with the question. |
@@ -25,6 +28,7 @@ Opening samples and switching styles do not make model requests. **Run sample** 
 
 - Fine-grained tokens go in macOS Keychain. Disconnect removes the saved app token. GitHub CLI keeps its own credentials. Start with access to specific repositories and grant writes only when needed.
 - Preferences include your account name, repository choices, layout, harness and locally inferred maps. Removing a repository or disconnecting clears its cached map.
+- Under `~/Library/Application Support/PR Visualizer/`, `Inbox/` stores snoozes and `Feedback/` holds review metadata, a body digest, optional routing details and delivery files. The journal and outbox omit the review text. These files survive disconnect and are accessible to processes running as your Mac user. Only grant trusted local agents access. See the [feedback contract](docs/agent-inbox.md#private-feedback-on-this-mac).
 - The app keeps PRs, generated views and questions in memory. It stages normalized images, schemas and temporary Git data for the corresponding operation. An abrupt exit can interrupt cleanup. The CLIs and their providers have separate data policies.
 - The model requests use restricted tools and structured output. The app renders native views and does not run PR code. A conflict resolution may change code that runs later in CI. Review each edit and the resulting checks.
 

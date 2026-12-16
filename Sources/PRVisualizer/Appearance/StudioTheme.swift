@@ -50,6 +50,11 @@ struct StudioTheme: Equatable {
     }
 }
 
+struct StudioBackdrop: View {
+    @Environment(\.studio) private var studio
+    var body: some View { studio.canvas }
+}
+
 private struct StudioKey: EnvironmentKey {
     static let defaultValue = StudioTheme()
 }

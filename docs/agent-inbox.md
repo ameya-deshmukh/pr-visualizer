@@ -4,6 +4,8 @@
 
 Connect GitHub, choose your repositories and press **⌘I**. The inbox shows open PRs even if their authors supply no brief. Browsing needs read access and makes no model calls.
 
+![A draft PR with its author brief, cited code, workflow risk and one missed line](images/inbox-pilot-dark.png)
+
 ## Review a change
 
 1. Start in **Review**. Filter by repository, reported agent, CI or risk. Open the new-items indicator when you’re ready to see arrivals. **Waiting** includes drafts, running checks, apparent dependencies on open branches and PRs returned to their authors. **Snoozed** holds a revision until its wake time or a new push. **All** includes reviewed PRs that are still open.
@@ -20,11 +22,14 @@ The Mac polls GitHub while the inbox is open. The target interval is 30 seconds 
 | ⌘I | Toggle the inbox |
 | J / K | Next / previous PR |
 | 1 / 2 / 3 / 4 | Review / Waiting / Snoozed / All |
+| ⌘F / ⌘R | Filter the queue / refresh GitHub |
+| N / H | Reveal new arrivals / open review activity |
 | E / D / V | Focus evidence / inspect the diff / choose a visualization |
 | A / R / C | Draft Looks good / Needs changes / Comment |
 | 1–5 in Needs changes | Choose a reason before typing the note |
 | ⌘Return | Confirm the displayed action in the composer |
-| S | Snooze for an hour, until tomorrow or until a chosen time |
+| S | Open snooze options or wake a snoozed PR |
+| 1 / 2 / 3 in Snooze | In an hour / tomorrow at 9 AM / custom time |
 | Return / Escape | Open the full review / step back |
 | ⌘K / ? | Find commands / show shortcuts |
 
@@ -41,6 +46,8 @@ Sending a review needs **Pull requests write**. On your own PRs and on drafts, a
 > Please test reloading a saved draft in a second tab.
 
 **Comment** sends just the note. Keep secrets, run IDs and routing details out of every public field.
+
+![A self-authored PR has a comment-only preview on the current revision](images/inbox-confirm.png)
 
 The app advances on confirmation, then rechecks the account, author, PR state and revisions before sending. Look in **Activity** for failures. If the response was lost, the app looks for a matching review on GitHub without resending it. Check GitHub before clearing an unconfirmed review. A refresh retries local delivery without posting another review.
 

@@ -9,6 +9,7 @@ struct AgentInboxView: View {
     @FocusState private var searching: Bool
     @State private var panel: Panel?
     @State private var focusEvidence = 0
+    @AppStorage("sidebarOnRight") private var onRight = false
     @Environment(\.scenePhase) private var phase
     @Environment(\.studio) private var studio
 
@@ -35,10 +36,11 @@ struct AgentInboxView: View {
 
     var body: some View {
         GeometryReader { proxy in
-            HStack(spacing: 0) {
+            let sidebarWidth = min(530, proxy.size.width * 0.35)
+            ZStack(alignment: onRight ? .trailing : .leading) {
                 InboxSidebar(session: session, search: $searching,
                              commands: { panel = .commands }, activity: { panel = .activity })
-                    .frame(width: min(530, proxy.size.width * 0.35))
+                    .frame(width: sidebarWidth)
                 VStack(spacing: 0) {
                     if let warning = session.warning { banner(warning, caution: true) }
                     if let notice = session.notice { banner(notice, caution: false) }
@@ -56,7 +58,9 @@ struct AgentInboxView: View {
                                 ? "Choose repositories using the toolbar." : "Choose another queue or press ⌘K to find commands.")
                         }
                     }
-                }.frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding(onRight ? .trailing : .leading, sidebarWidth)
             }
         }
         .background(studio.canvas)

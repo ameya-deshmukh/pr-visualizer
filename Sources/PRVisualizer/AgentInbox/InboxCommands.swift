@@ -1,0 +1,206 @@
+import PRCore
+import SwiftUI
+
+enum InboxCommand: String, CaseIterable {
+    case next = "Next pull request", previous = "Previous pull request"
+    case approve = "Looks good", changes = "Needs changes", comment = "Comment", snooze = "Snooze or wake"
+    case evidence = "Focus evidence", diff = "Inspect diff", visualize = "Choose a visualization", open = "Full review"
+    case review = "Review queue", waiting = "Waiting queue", snoozed = "Snoozed queue", all = "All pull requests"
+    case new = "Show new arrivals", activity = "Review activity", filter = "Filter pull requests", refresh = "Refresh"
+    case commands = "Find commands", back = "Back to visualizer"
+
+    var key: String {
+        switch self {
+        case .next: "J"
+        case .previous: "K"
+        case .approve: "A"
+        case .changes: "R"
+        case .comment: "C"
+        case .snooze: "S"
+        case .evidence: "E"
+        case .diff: "D"
+        case .visualize: "V"
+        case .open: "↩"
+        case .review: "1"
+        case .waiting: "2"
+        case .snoozed: "3"
+        case .all: "4"
+        case .activity: "H"
+        case .new: "N"
+        case .filter: "⌘F"
+        case .refresh: "⌘R"
+        case .commands: "⌘K"
+        case .back: "Esc"
+        }
+    }
+
+    static func shortcut(_ event: NSEvent, typing: Bool) -> InboxCommand? {
+        let mods = event.modifierFlags.intersection([.shift, .control, .command, .option])
+        let key = event.charactersIgnoringModifiers?.uppercased() ?? ""
+        if mods == .command {
+            return [.commands, .filter, .refresh].first { $0.key == "⌘" + key }
+        }
+        guard !typing else { return nil }
+        if key == "?" && (mods.isEmpty || mods == .shift) { return .commands }
+        guard mods.isEmpty else { return nil }
+        let action: InboxCommand? = switch event.keyCode {
+        case 125: .next
+        case 126: .previous
+        case 36, 76: .open
+        case 53: .back
+        default: allCases.first { $0.key == key }
+        }
+        if event.isARepeat && action != .next && action != .previous { return nil }
+        return action
+    }
+}
+
+struct InboxKeys: NSViewRepresentable {
+    let handle: (NSEvent, Bool) -> Bool
+
+    final class Listener: NSView {
+        var handle: ((NSEvent, Bool) -> Bool)?
+        private var monitor: Any?
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            stop()
+            guard window != nil else { return }
+            monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+                guard let self, let window, window === event.window, window.isKeyWindow, window.attachedSheet == nil
+                else { return event }
+                let typing = (window.firstResponder as? NSTextView)?.isEditable == true
+                return handle?(event, typing) == true ? nil : event
+            }
+        }
+
+        func stop() {
+            if let monitor { NSEvent.removeMonitor(monitor) }
+            monitor = nil
+        }
+    }
+
+    func makeNSView(context: Context) -> Listener { Listener() }
+    func updateNSView(_ view: Listener, context: Context) { view.handle = handle }
+    static func dismantleNSView(_ view: Listener, coordinator: ()) { view.stop() }
+}
+
+struct InboxPalette: View {
+    let enabled: (InboxCommand) -> Bool
+    let perform: (InboxCommand) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var query = ""
+    @State private var index = 0
+    @FocusState private var searching: Bool
+
+    private var matches: [InboxCommand] {
+        InboxCommand.allCases.filter {
+            $0 != .commands && (query.isEmpty || $0.rawValue.localizedCaseInsensitiveContains(query))
+        }
+    }
+
+    var body: some View {
+        VStack(spacing: 12) {
+            HStack {
+                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                TextField("Find a command…", text: $query).textFieldStyle(.plain).focused($searching)
+                    .onChange(of: query) { index = 0 }
+                    .onSubmit {
+                        if matches.indices.contains(index), enabled(matches[index]) { perform(matches[index]) }
+                    }
+                Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
+            }.padding(.horizontal, 8)
+            Divider()
+            ScrollViewReader { reader in
+                ScrollView {
+                    VStack(spacing: 2) {
+                        ForEach(Array(matches.enumerated()), id: \.element) { offset, action in
+                            Button { perform(action) } label: {
+                                HStack {
+                                    Text(verbatim: action.rawValue)
+                                    Spacer()
+                                    Text(verbatim: action.key).font(.callout.monospaced()).foregroundStyle(.secondary)
+                                }.padding(.horizontal, 10).frame(height: 29).contentShape(Rectangle())
+                                .background(index == offset ? Color.accentColor.opacity(0.14) : .clear,
+                                            in: RoundedRectangle(cornerRadius: 6))
+                            }.buttonStyle(.plain).disabled(!enabled(action)).id(offset)
+                        }
+                        if matches.isEmpty { Text("No matching commands").foregroundStyle(.secondary).padding() }
+                    }
+                }
+                .onChange(of: index) { reader.scrollTo(index) }
+            }
+            Text("↑ ↓ to choose     ↩ to open     ⌘↩ to confirm inside a review").font(.callout).foregroundStyle(.secondary)
+        }
+        .padding(16).frame(width: 440, height: 416).onAppear { searching = true }
+        .background(InboxKeys { event, _ in
+            guard event.keyCode == 125 || event.keyCode == 126 else { return false }
+            index = max(0, min(matches.count - 1, index + (event.keyCode == 125 ? 1 : -1)))
+            return true
+        })
+    }
+}
+
+struct SnoozeOptions: View {
+    let title: String
+    let choose: (Date) -> Void
+    @State private var custom = Date.now.addingTimeInterval(7200)
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Snooze this revision").font(.title2.bold())
+            Text(verbatim: title).lineLimit(2).foregroundStyle(.secondary)
+            HStack {
+                Button("1   In an hour") { choose(Date.now.addingTimeInterval(3600)) }
+                    .keyboardShortcut("1", modifiers: [])
+                Button("2   Tomorrow at 9 AM") {
+                    let day = Calendar.current.startOfDay(for: .now)
+                    if let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: day),
+                       let morning = Calendar.current.date(bySettingHour: 9, minute: 0, second: 0, of: tomorrow) {
+                        choose(morning)
+                    }
+                }.keyboardShortcut("2", modifiers: [])
+            }
+            DatePicker("Custom", selection: $custom, in: Date.now...)
+            Divider()
+            HStack {
+                Text("A new commit wakes it early.").font(.callout).foregroundStyle(.secondary)
+                Spacer()
+                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Snooze") { choose(custom) }.keyboardShortcut(.defaultAction).disabled(custom <= .now)
+            }
+        }.padding(22).frame(width: 440)
+    }
+}
+
+struct VisualOptions: View {
+    let select: (VisualMode) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Text("Choose a visualization").font(.title2.bold())
+                Spacer()
+                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+            }
+            Text("Opens the full review. Generation starts when you choose Visualize there.")
+                .font(.callout).foregroundStyle(.secondary)
+            ForEach(Array(VisualMode.allCases.enumerated()), id: \.element) { index, mode in
+                Divider()
+                Button { select(mode) } label: {
+                    HStack(spacing: 14) {
+                        Image(systemName: mode.label.systemImage).frame(width: 20).foregroundStyle(.tint)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(verbatim: mode.label.title).fontWeight(.medium)
+                            Text(verbatim: mode.label.help).font(.callout).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Text("\(index + 1)").monospacedDigit().foregroundStyle(.secondary)
+                    }.contentShape(Rectangle())
+                }.buttonStyle(.plain).keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: [])
+            }
+        }.padding(22).frame(width: 474)
+    }
+}

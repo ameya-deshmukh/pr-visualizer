@@ -42,6 +42,8 @@ To try the samples while connected, press **⇧⌘E** or choose **Help → Explo
 
 ## Work through a PR queue
 
+Press **⌘I** to toggle [Agent Inbox](agent-inbox.md). The pilot brings together author briefs, changed-line coverage and human-confirmed reviews. Return to the visualizer to explore a diagram or merge a PR.
+
 Filter the inbox, then use the title bar arrows or **⌘[** and **⌘]** from any style. Selecting a PR loads its changes and asks GitHub for merge readiness. The action in the title bar reflects that PR’s current status.
 
 - **Squash & merge** shows the repository, PR number, source and destination branches and both revisions. Confirm to create one commit on the displayed base. For stacked PRs, check the destination carefully. A successful merge removes the PR and selects the next matching one. A warning appears if GitHub reports unstable checks.
@@ -137,7 +139,8 @@ Images are available in Codex threads. Claude Code uses text only. The app accep
 
 ## Access and data handling
 
-- The app reads from GitHub.com until you explicitly confirm a merge, branch update or resolution push. The GitHub CLI keeps its original permissions. To enforce a narrower grant on GitHub, create a [fine-grained token](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens) for **Only select repositories** with [Pull requests](https://docs.github.com/en/rest/pulls/pulls) set to **Read-only** and default metadata access. For full maps in private repositories, also set [Contents](https://docs.github.com/en/rest/git/trees#get-a-tree) to **Read-only**. The app stores the token in macOS Keychain.
+- The app reads from GitHub.com until you explicitly confirm a review, merge, branch update or resolution push. The GitHub CLI keeps its original permissions. To enforce a narrower grant on GitHub, create a [fine-grained token](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens) for **Only select repositories** with [Pull requests](https://docs.github.com/en/rest/pulls/pulls) set to **Read-only** and default metadata access. For full maps in private repositories, also set [Contents](https://docs.github.com/en/rest/git/trees#get-a-tree) to **Read-only**. The app stores the token in macOS Keychain.
+- In [Agent Inbox](agent-inbox.md), sending a review needs **Pull requests write**. Fetching the pilot coverage report needs **Actions read**. Requesting independent analysis sends the PR title, description, file names, counts and available patch excerpts to your chosen CLI.
 - Eagle’s Eye builds its map from the GitHub tree without fetching source bodies. Generating a scenario also sends the inferred group names, component labels and numeric IDs to the harness. The complete tree stays out of the prompt.
 - Selecting a PR reads file changes from GitHub. **Visualize**, **Regenerate** and **Run sample** send the PR title, description, file names, counts and available patch excerpts to the selected CLI over standard input.
 - Highlighting stays local. **Ask** sends your selection, question, surrounding diagram text, PR title and description, plus file details and available patch excerpts for files cited by that part of the diagram. Follow-ups include the most recent complete exchanges from that thread that fit within 24 KiB. Older turns remain visible in the app. Apply your organization's code-sharing rules before using a model. Provider processing, retention and usage limits still apply.
@@ -158,6 +161,7 @@ Sign into Codex with `codex login` or Claude Code with `claude auth login`. The 
 | ⇧ ⌘ E | Explore sample PRs |
 | ⌘ , | Manage GitHub |
 | ⌘ R | Refresh open PRs |
+| ⌘ I | Toggle [Agent Inbox and its review shortcuts](agent-inbox.md#keyboard-shortcuts) |
 | ⌘ F | Filter the visible inbox |
 | ⌘ [ / ⌘ ] | Previous or next matching PR in any style |
 | ⌃ ⌘ S | Toggle the sidebar |
@@ -166,7 +170,7 @@ Sign into Codex with `codex login` or Claude Code with `claude auth login`. The 
 | ⌥ ⌘ G | Visualize the current chat or reopen its diagram |
 | ⌥ ⌘ K | In Eagle’s Eye, pick an item to ask about. Return chooses the current item and Escape cancels. |
 | ⌘ V | Paste text or attach a screenshot in the Codex question field |
-| ⌘ Return | Send the question when a thread is open, otherwise generate the selected view |
+| ⌘ Return | Confirm a review in the inbox composer. In the visualizer, send a question in an open thread or generate the selected view. |
 | ⌘ 0 / ⌘ 1 | In Eagle’s Eye, show the system or zoom into the active component |
 | ⌥ ← / → | Move between PRs in Sketchbook, operations in Eagle’s Eye or steps in other styles |
 | ⌥ ⌘ P | Play, pause, resume or replay a sketch or Eagle’s Eye scenario |

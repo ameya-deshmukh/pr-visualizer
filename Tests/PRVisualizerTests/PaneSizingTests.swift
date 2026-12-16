@@ -8,8 +8,12 @@ struct PaneSizingTests {
         let available = CGSize(width: 580, height: 480)
         let small = reader.size(step: -1, expanded: false, available: available)
         let large = reader.size(step: 1, expanded: false, available: available)
-        #expect(small.width >= 4 * 68 + 3 * 10 + 36 && small.width < 370)
-        #expect(large.width > 370 && large.height > 380)
+        let thumbnailRow = 4 * 68 + 3 * 10
+        let paddedWidth = CGFloat(thumbnailRow + 36)
+        #expect(small.width >= paddedWidth)
+        #expect(small.width < 370)
+        #expect(large.width > 370)
+        #expect(large.height > 380)
         #expect(reader.size(step: -1, expanded: true, available: available) == available)
         #expect(reader.size(step: -1, expanded: false, available: available) == small)
     }

@@ -41,6 +41,27 @@ struct ChatPlayback: Equatable {
     }
 }
 
+struct ChatCaption: View {
+    let card: ChatRoute.Card
+    let map: ChatMap
+
+    var body: some View {
+        let step = card.source.map { map.diagram.nodes[$0].title } ?? card.relation
+        HStack(spacing: 12) {
+            Text(verbatim: step).font(.callout.bold()).lineLimit(2)
+                .frame(maxWidth: 190, alignment: .leading)
+            Divider().frame(height: 26)
+            Text(verbatim: card.detail).font(.callout).lineLimit(2)
+                .frame(maxWidth: .infinity, alignment: .leading).help(card.detail)
+            if let value = card.value {
+                Text(verbatim: value).font(.callout.monospaced().weight(.medium))
+                    .padding(.horizontal, 9).padding(.vertical, 4)
+                    .background(.tint.opacity(0.10), in: Capsule())
+            }
+        }.padding(.horizontal, 18).frame(height: 49)
+    }
+}
+
 struct ChatTransport: View {
     let route: ChatRoute
     @Binding var player: ChatPlayback?
@@ -89,10 +110,11 @@ struct ChatHighlight: View {
     let layout: ChatLayout
     @State private var traced = false
     @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         let box = layout.boxes[index]
-        let color = layout.style == .sketchbook ? SketchInk.after.accent : Color.accentColor
+        let color = scheme == .dark && layout.style != .sketchbook ? Color.mint : SketchInk.after.accent
         ZStack(alignment: .topLeading) {
             if let parent = route.cards[index].parent, layout.style != .impact {
                 ChatSignal(path: layout.link(from: parent, to: index), fraction: traced || reduced ? 1 : 0)

@@ -48,7 +48,7 @@ Try **Point & ask** (⌥⌘K) while playback is on **Tab A**. Pick **Revision gu
 
 ## Inside a component
 
-A second example follows a PDF preview job that arrives after its browser session closes. In Eagle’s Eye, select **Map → Play sample run**. These two silent clips show the [system overview (MP4)](https://github.com/ameya-deshmukh/pr-visualizer/releases/download/v0.9.0/Eagles-Eye-Sample.mp4) and [component playback (MP4)](https://github.com/ameya-deshmukh/pr-visualizer/releases/download/v0.9.0/Eagles-Eye-Deep-Dive.mp4).
+A second example follows a PDF preview job that arrives after its browser session closes. In Eagle’s Eye, select **Map → Play sample run**. These two silent clips show the [system overview (MP4)](https://github.com/ameya-deshmukh/superagent/releases/download/v0.9.0/Eagles-Eye-Sample.mp4) and [component playback (MP4)](https://github.com/ameya-deshmukh/superagent/releases/download/v0.9.0/Eagles-Eye-Deep-Dive.mp4).
 
 | 1 · Follow the job | 2 · Open Browser |
 | --- | --- |
@@ -126,4 +126,4 @@ For a supported same-repository conflict, review the [data sent to Codex](guide.
 | --- | --- |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="images/connect-dark.png"><img src="images/connect-light.png" width="100%" alt="Connect with an existing GitHub CLI login or a fine-grained token."></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="images/picker-dark.png"><img src="images/picker-light.png" width="100%" alt="The example account selects two repositories to load into the inbox."></picture> |
 
-[Get the latest release](https://github.com/ameya-deshmukh/pr-visualizer/releases/latest) · [Set up GitHub and a CLI](guide.md#first-run) · [Read about permissions](../SECURITY.md)
+[Get the latest release](https://github.com/ameya-deshmukh/superagent/releases/latest) · [Set up GitHub and a CLI](guide.md#first-run) · [Read about permissions](../SECURITY.md)

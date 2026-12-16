@@ -14,7 +14,7 @@ struct PRVisualizerApp: App {
     @AppStorage("sidebarHidden") private var hidden = false
 
     var body: some Scene {
-        Window("PR Visualizer", id: "workspace") {
+        Window("superagent", id: "workspace") {
             HStack(spacing: 0) {
                 if !showingInbox && !hidden && !onRight { sidebar; Divider() }
                 Group {

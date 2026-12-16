@@ -1,13 +1,13 @@
 <p align="center">
   <img src="docs/images/app-icon.png" width="88" height="88" alt="">
 </p>
-<h1 align="center">PR Visualizer</h1>
+<h1 align="center">superagent</h1>
 <p align="center"><strong>See what a pull request changes, one example at a time.</strong><br>
 A native macOS app for reviewing GitHub PRs with Codex or Claude Code.</p>
 
 <p align="center">
-  <a href="https://github.com/ameya-deshmukh/pr-visualizer/releases/latest/download/PR-Visualizer-arm64.dmg"><strong>Download for Apple silicon ↓</strong></a> &nbsp;·&nbsp;
-  <a href="https://github.com/ameya-deshmukh/pr-visualizer/releases/latest">Release notes</a> &nbsp;·&nbsp;
+  <a href="https://github.com/ameya-deshmukh/superagent/releases/latest"><strong>Apple silicon releases</strong></a> &nbsp;·&nbsp;
+  <a href="https://github.com/ameya-deshmukh/superagent/releases/latest">Release notes</a> &nbsp;·&nbsp;
   <a href="docs/gallery.md">Gallery</a> &nbsp;·&nbsp;
   <a href="docs/guide.md">User guide</a>
 </p>
@@ -26,13 +26,13 @@ You move a meeting from Monday to Tuesday in one tab. **What happens in the othe
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/impact-dark.png"><img src="docs/images/impact-light.png" width="100%" alt="Priority bars show that protecting edits involves three cited files."></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/walkthrough-dark.png"><img src="docs/images/walkthrough-light.png" width="100%" alt="Four review steps begin with assigning a timestamp to each draft."></picture> |
 | Pick a starting point by review priority. Bar length counts the files each area cites. | Read the change in order, with a question to check at each step and links into the diff. |
 
-[Explore Sketchbook](docs/gallery.md#sketchbook) · [Watch Eagle’s Eye in action (MP4)](https://github.com/ameya-deshmukh/pr-visualizer/releases/download/v0.9.0/Eagles-Eye-Deep-Dive.mp4) · [See every screen](docs/gallery.md)
+[Explore Sketchbook](docs/gallery.md#sketchbook) · [Watch Eagle’s Eye in action (MP4)](https://github.com/ameya-deshmukh/superagent/releases/download/v0.9.0/Eagles-Eye-Deep-Dive.mp4) · [See every screen](docs/gallery.md)
 
 ## Try it on your Mac
 
-**macOS 14 or later · Apple silicon · MIT** &nbsp; [macOS build and tests](https://github.com/ameya-deshmukh/pr-visualizer/actions/workflows/macos.yml)
+**macOS 14 or later · Apple silicon · MIT** &nbsp; [macOS build and tests](https://github.com/ameya-deshmukh/superagent/actions/workflows/macos.yml)
 
-1. Download the [disk image](https://github.com/ameya-deshmukh/pr-visualizer/releases/latest/download/PR-Visualizer-arm64.dmg) and [SHA256SUMS](https://github.com/ameya-deshmukh/pr-visualizer/releases/latest/download/SHA256SUMS) into the same folder. Run `shasum -a 256 -c SHA256SUMS` there, then open the DMG and drag **PR Visualizer** to Applications.
+1. Download the [disk image](https://github.com/ameya-deshmukh/superagent/releases/latest) and [SHA256SUMS](https://github.com/ameya-deshmukh/superagent/releases/latest/download/SHA256SUMS) into the same folder. Run `shasum -a 256 -c SHA256SUMS` there, then open the DMG and drag the app to Applications.
 2. Try **Keep drafts in sync across tabs**. Use **Style** to switch between all five views. The three bundled PRs work offline without an account or model. Open them any time with **⇧⌘E**.
 3. For your own PRs, connect GitHub through `gh` or a fine-grained token. Pick repositories, a PR and a signed-in CLI, then choose **Visualize**. No local checkout is required.
 
@@ -60,7 +60,7 @@ On a Mac with Swift 6 and the macOS SDK, run these commands from the repository 
 swift build
 Scripts/test
 Scripts/build-app
-open "dist/PR Visualizer.app"
+open "dist/superagent.app"
 ```
 
-[Changelog](CHANGELOG.md) · [Contribute](CONTRIBUTING.md) · [Report a bug](https://github.com/ameya-deshmukh/pr-visualizer/issues/new/choose) · [Security](SECURITY.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [MIT license](LICENSE) · [Font licenses](THIRD_PARTY_NOTICES.md)
+[Changelog](CHANGELOG.md) · [Contribute](CONTRIBUTING.md) · [Report a bug](https://github.com/ameya-deshmukh/superagent/issues/new/choose) · [Security](SECURITY.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [MIT license](LICENSE) · [Font licenses](THIRD_PARTY_NOTICES.md)

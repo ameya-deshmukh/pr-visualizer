@@ -4,12 +4,12 @@ cd "$(dirname "$0")/.."
 configuration="${CONFIGURATION:-release}"
 swift build -c "$configuration" --product PRVisualizer
 bin="$(swift build -c "$configuration" --show-bin-path)"
-app="${PRV_OUTPUT_DIR:-dist}/PR Visualizer.app"
+app="${PRV_OUTPUT_DIR:-dist}/superagent.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp Resources/Info.plist "$app/Contents/Info.plist"
 cp LICENSE "$app/Contents/Resources/LICENSE"
 ditto Resources/Sketchbook "$app/Contents/Resources/Sketchbook"
-cp "$bin/PRVisualizer" "$app/Contents/MacOS/PRVisualizer"
+cp "$bin/PRVisualizer" "$app/Contents/MacOS/superagent"
 mkdir -p .build/AppIcon.iconset
 swift Scripts/AppIcon.swift .build/AppIcon.iconset
 iconutil -c icns .build/AppIcon.iconset -o "$app/Contents/Resources/AppIcon.icns"

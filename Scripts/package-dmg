@@ -7,10 +7,10 @@ trap 'rm -rf "$stage"' EXIT
 # Only files from the current build belong in the release.
 PRV_OUTPUT_DIR="$stage" CONFIGURATION=release Scripts/build-app
 ln -s /Applications "$stage/Applications"
-image="dist/PR-Visualizer-$(uname -m).dmg"
+image="dist/superagent-$(uname -m).dmg"
 # A busy disk can interrupt image creation on a hosted macOS runner.
 for attempt in 1 2 3; do
-    if hdiutil create -ov -fs HFS+ -format UDZO -volname "PR Visualizer" -srcfolder "$stage" "$image"; then
+    if hdiutil create -ov -fs HFS+ -format UDZO -volname "superagent" -srcfolder "$stage" "$image"; then
         break
     fi
     if [[ "$attempt" == 3 ]]; then exit 1; fi

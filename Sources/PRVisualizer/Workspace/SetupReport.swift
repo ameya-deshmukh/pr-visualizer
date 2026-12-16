@@ -24,7 +24,7 @@ struct SetupReport: Equatable {
         let arch = "x86_64"
         #endif
         return """
-        PR Visualizer \(version) (\(build))
+        superagent \(version) (\(build))
         macOS \(os.majorVersion).\(os.minorVersion).\(os.patchVersion) · \(arch)
         GitHub CLI \(github ? "found" : "missing")
         Codex CLI \(codex ? "found" : "missing")
@@ -34,7 +34,7 @@ struct SetupReport: Equatable {
 }
 
 enum ProjectLinks {
-    private static let project = URL(string: "https://github.com/ameya-deshmukh/pr-visualizer")!
+    private static let project = URL(string: "https://github.com/ameya-deshmukh/superagent")!
     static let guide = project.appending(path: "blob/main/docs/guide.md")
     static let releases = project.appending(path: "releases")
 }

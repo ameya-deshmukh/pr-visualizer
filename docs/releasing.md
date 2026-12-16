@@ -1,4 +1,4 @@
-# Releasing PR Visualizer
+# Releasing superagent
 
 The [macOS workflow](../.github/workflows/macos.yml) runs the build, offline tests and disk image checks. Publishing a release is a separate maintainer action. The current distribution is an ad-hoc signed Apple silicon app without Apple notarization.
 
@@ -23,13 +23,13 @@ An ad-hoc signature does not establish publisher identity. Release notes must st
 
 ## Publish and check the download
 
-Use a new tag of the form `v<version>` on the exact tested SHA. Keep **PR-Visualizer-arm64.dmg** and **SHA256SUMS** as the asset names so the README’s latest links work. A draft lets you check the assets and notes first.
+Use a new tag of the form `v<version>` on the exact tested SHA. Keep **superagent-arm64.dmg** and **SHA256SUMS** as the asset names for new builds. A draft lets you check the assets and notes first.
 
 ```sh
 version="$(plutil -extract CFBundleShortVersionString raw Resources/Info.plist)"
 tag="v$version"
-gh release create "$tag" dist/PR-Visualizer-arm64.dmg dist/SHA256SUMS \
-  --target "$(git rev-parse HEAD)" --draft --title "PR Visualizer $version" \
+gh release create "$tag" dist/superagent-arm64.dmg dist/SHA256SUMS \
+  --target "$(git rev-parse HEAD)" --draft --title "superagent $version" \
   --notes-file "$NOTES_FILE"
 ```
 
@@ -39,9 +39,9 @@ Review the draft and its target, publish it as latest, then verify the download 
 
 ```sh
 download="$(mktemp -d)"
-gh release download "$tag" --dir "$download" -p PR-Visualizer-arm64.dmg -p SHA256SUMS
+gh release download "$tag" --dir "$download" -p superagent-arm64.dmg -p SHA256SUMS
 (cd "$download" && shasum -a 256 -c SHA256SUMS)
-cmp "$download/PR-Visualizer-arm64.dmg" dist/PR-Visualizer-arm64.dmg
+cmp "$download/superagent-arm64.dmg" dist/superagent-arm64.dmg
 ```
 
 Check the latest release and README links with an account that has repository access. If a published build needs a fix, increment the version and issue a new release.

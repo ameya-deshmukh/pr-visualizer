@@ -1,5 +1,5 @@
 name: Feature request
-description: Suggest a change to the way PR Visualizer explains or reviews code.
+description: Suggest a change to the way superagent explains or reviews code.
 title: "[Feature] "
 body:
   - type: textarea

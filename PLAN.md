@@ -1,4 +1,4 @@
-# Agent PR Inbox V0
+# superagent · Agent Inbox V0
 
 ## Product contract
 

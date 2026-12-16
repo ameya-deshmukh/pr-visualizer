@@ -1,4 +1,4 @@
-# Agent PR Inbox research
+# superagent · Agent Inbox research
 
 ## The opportunity
 
@@ -8,7 +8,7 @@ The existing SwiftUI app has five visual explanations, chat, bounded patch excer
 
 ## Interaction principles
 
-| Source | Observed pattern | Decision for PR Visualizer |
+| Source | Observed pattern | Decision for superagent |
 | --- | --- | --- |
 | [Superhuman speed](https://blog.superhuman.com/superhuman-is-built-for-speed/), [splits](https://help.superhuman.com/hc/en-us/articles/46005619081101-Default-Split-Inbox) and [auto-advance](https://new.superhuman.com/customize-auto-advance-105068) | Short local interactions, focused queues and continuous triage | Budget 100 ms from keystroke to visible response. Keep the next decision in memory. |
 | [Linear Inbox](https://linear.app/docs/inbox) and [design refresh](https://linear.app/now/behind-the-latest-design-refresh) | Prioritization, snoozing and deliberate differences in visual weight | Give the change the strongest type. Reserve color for meaning. |

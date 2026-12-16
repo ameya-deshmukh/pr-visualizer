@@ -74,6 +74,12 @@ A second example follows a PDF preview job that arrives after its browser sessio
 | ![A screenshot is attached to a question in the Codex thread.](images/image-chat.png) | <picture><source media="(prefers-color-scheme: dark)" srcset="images/patch-dark.png"><img src="images/patch-light.png" width="100%" alt="The receive handler checks for dirty edits, a matching draft ID and a newer timestamp."></picture> |
 | Paste or drop images into Codex. The active thumbnails go with the next question. | Open `receive.ts` and find the guard for unsaved edits. Press **⌘D** to browse the changed files. |
 
+### Chat diagrams
+
+Choose [**Visualize chat**](guide.md#visualize-a-chat) to follow the conversation in its own window. In the tab-sync example, the diagram might show two paths. **Apply Tuesday** shows what happens when Tab B has no pending edits. **Keep Friday** shows why the same incoming change leaves a local draft alone. Select the decision to read the replies behind it.
+
+Try the [checkout example](guide.md#ask-for-a-concrete-example) to put that decision in context. Switch from Sketchbook to Eagle’s Eye mid-playback to follow the same step in a different view.
+
 <details>
 <summary>Earlier design · Single-question preview</summary>
 

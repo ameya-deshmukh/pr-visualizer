@@ -95,7 +95,7 @@ Click a drawing in Sketchbook, or double-click a word or drag across a phrase in
 
 Leave the first question blank for a short explanation, or ask something specific like “When does SessionPool release the browser?” Click **Ask Codex** or **Ask Claude Code**. Use **Ask a follow-up** to continue with “What if it times out?” Each reply keeps its own links to the supporting patches.
 
-Scroll through the conversation or use **Expand thread** for more room. **Escape** hides the thread and cancels any pending question. Use **Resume** or reselect the same highlight to return. Each highlight has a separate thread in memory. Switching PRs, styles or harnesses, regenerating the diagram or closing the app clears these threads.
+Scroll through the conversation or use **Expand thread** for more room. **Escape** hides the thread and cancels any pending question. Use **Resume** or reselect the same highlight to return. Each highlight has a separate thread in memory. Switching PRs, changing the main review style or harness, regenerating the main review or closing the app clears these threads. Switching styles in the **Chat diagram** window keeps the conversation intact.
 
 ### Visualize a chat
 

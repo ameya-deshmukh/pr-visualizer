@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.11.0](https://github.com/ameya-deshmukh/pr-visualizer/releases/tag/v0.11.0) · 2026-12-16
+
+### Turn a conversation into a diagram
+
+- After the first reply, choose [**Visualize chat**](docs/guide.md#visualize-a-chat) (⌥⌘G) to open a separate diagram of the whole thread. Select a card to read its source replies or copy the full diagram as a PNG.
+- Switch locally between Sketchbook, Eagle’s Eye, Change map, Impact and Walkthrough. Choose **Overview** or **Details**, then play one branch at a time. Pause, replay or step through it with **⌥←** and **⌥→**.
+- [Ask for a concrete example](docs/guide.md#ask-for-a-concrete-example) to see when a decision matters. In a two-tab checkout, follow the unsaved delivery date from the first edit to the moment the store prepares checkout. Jump from a step back to its source on the map.
+- **Refresh diagram** includes newer replies. Example history keeps earlier examples with their original diagrams for the life of the chat.
+
+Generating a diagram sends the completed thread to your selected CLI. Resending screenshots to Codex is optional. Very long conversations can exceed provider limits. Examples are hypothetical. Check the cited files before relying on them.
+
+Requires Apple silicon and macOS 14 or later. Build 12 is ad-hoc signed and has no Apple notarization.
+
 ## [0.10.0](https://github.com/ameya-deshmukh/pr-visualizer/releases/tag/v0.10.0) · 2026-12-15
 
 ### Ask about a specific part of Eagle’s Eye

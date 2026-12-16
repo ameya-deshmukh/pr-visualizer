@@ -6,18 +6,24 @@ struct ExplainButton: View {
     let target: DiagramSelection
     var overview = false
     @Environment(DiagramQuestions.self) private var questions
+    @Environment(\.studio) private var studio
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
+        let accent = studio.hue.color(dark: scheme == .dark)
         let open = questions.selection != nil
         let resume = questions.recent.flatMap { overview || target.context == $0.context ? $0 : nil }
         let title = open ? "Done" : (resume == nil ? "Explain" : "Resume")
         Button {
             questions.select(open ? nil : (resume ?? target))
         } label: {
-            Label(title, systemImage: open || resume == nil ? "highlighter" : "bubble.left.and.bubble.right")
-                .padding(.vertical, 2)
+            Label(title, systemImage: open ? "checkmark" : (resume == nil ? "highlighter" : "bubble.left.and.bubble.right"))
+                .font(.callout.weight(.semibold)).foregroundStyle(accent)
+                .padding(.horizontal, 11).frame(height: 28)
+                .background(accent.opacity(0.1), in: .rect(cornerRadius: 10))
+                .contentShape(Rectangle())
         }
-        .fixedSize()
+        .buttonStyle(.plain).fixedSize()
         .keyboardShortcut("e", modifiers: [.command, .option])
         .help(open ? "Hide thread (Esc)" : resume.map { "Resume thread about \($0.text) (⌥⌘E)" }
               ?? "Ask about this diagram, highlight text or select an item (⌥⌘E)")
@@ -38,11 +44,14 @@ struct ExplanationBar: View {
     let openFile: (String) -> Void
     @Environment(DiagramQuestions.self) private var questions
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.studio) private var studio
     @State private var expanded = false
     @State private var showingInfo = false
     @State private var dropping = false
 
-    private var accent: Color { workspace.mode.accent(in: scheme) }
+    private var accent: Color { studio.accent }
+    private var gap: CGFloat { expanded ? 0 : (studio.compact ? 8 : 12) }
+    private var inset: CGFloat { studio.compact ? 12 : 16 }
     private var started: Bool { questions.asking || !questions.turns.isEmpty }
     private var supportsImages: Bool { workspace.harness == .codex && !questions.asking }
     private var attachments: ChatAttachments { questions.attachments }
@@ -51,7 +60,7 @@ struct ExplanationBar: View {
         guard started else { return nil }
         if expanded { return availableHeight }
         let normal = min(335, max(216, availableHeight * 0.47))
-        return min(availableHeight, normal + (showImages ? 58 : 0))
+        return min(max(0, availableHeight - gap), normal + (showImages ? 58 : 0))
     }
     private var disclosure: String {
         let input = workspace.harness == .codex ? "question, attached images" : "question"
@@ -60,12 +69,13 @@ struct ExplanationBar: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Divider()
-            header.padding(.leading, 20).padding(.trailing, 12).padding(.vertical, 4)
+            header.padding(.leading, inset).padding(.trailing, inset - 6).padding(.vertical, studio.compact ? 4 : 7)
             if started {
+                Divider()
                 ThreadTranscript(harness: workspace.harness, accent: accent, openFile: openFile)
+                Divider()
             } else if let focus = questions.eagleFocus {
-                comparison(focus).padding(.horizontal, 20).padding(.bottom, 8)
+                comparison(focus).padding(.horizontal, inset).padding(.bottom, 8)
             }
             if let error = attachments.error ?? questions.error {
                 HStack {
@@ -74,28 +84,31 @@ struct ExplanationBar: View {
                         Button("Dismiss") { attachments.dismissError() }.buttonStyle(.borderless)
                     }
                 }
-                .padding(.horizontal, 20).padding(.vertical, 4)
+                .padding(.horizontal, inset).padding(.vertical, 6)
             } else if questions.question.count > DiagramQuestions.limit {
                 Text("Limit your question to \(DiagramQuestions.limit) characters.")
-                    .foregroundStyle(.secondary).padding(.horizontal, 20)
+                    .foregroundStyle(.secondary).padding(.horizontal, inset)
             }
             if showImages {
                 HStack(spacing: 14) {
                     ChatImages(images: attachments.images, remove: attachments.remove)
                     Text("Included with follow-ups until removed.").font(.caption).foregroundStyle(.secondary)
                 }
-                .padding(.horizontal, 20).padding(.top, 9).padding(.bottom, 5)
+                .padding(.horizontal, inset).padding(.top, 9).padding(.bottom, 5)
             }
-            composer.padding(.horizontal, 20).padding(.top, started ? 8 : 0).padding(.bottom, 11)
+            composer.padding(.horizontal, inset).padding(.top, started ? 10 : 0).padding(.bottom, 10)
             if !started {
                 Text(disclosure).font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 20).padding(.bottom, 10)
+                    .padding(.horizontal, inset).padding(.bottom, 12)
             }
         }
         .frame(height: panelHeight)
-        .background(.bar)
-        .overlay { if dropping { Rectangle().strokeBorder(accent, lineWidth: 2).allowsHitTesting(false) } }
+        .studioPanel(cornerRadius: 16)
+        .overlay {
+            if dropping { RoundedRectangle(cornerRadius: 16).strokeBorder(accent, lineWidth: 2).allowsHitTesting(false) }
+        }
+        .padding(.top, gap)
         .onDrop(of: supportsImages ? [UTType.image, .fileURL] : [], isTargeted: $dropping) { items in
             guard supportsImages else { return false }
             attachments.add(providers: items)
@@ -105,9 +118,11 @@ struct ExplanationBar: View {
 
     private var header: some View {
         HStack(spacing: 2) {
-            Label(selection.text, systemImage: "highlighter")
-                .labelStyle(.titleAndIcon).font(.headline).foregroundStyle(accent)
-                .lineLimit(1).truncationMode(.middle).help(selection.text)
+            HStack(spacing: 8) {
+                Image(systemName: "highlighter").foregroundStyle(accent).accessibilityHidden(true)
+                Text(verbatim: selection.text).font(.headline).foregroundStyle(Color.primary)
+                    .lineLimit(studio.compact ? 1 : 2).help(selection.text)
+            }
             Spacer(minLength: 8)
             if workspace.mode == .eagle, !questions.asking,
                questions.question.isEmpty || questions.question == questions.deepDive {
@@ -115,9 +130,8 @@ struct ExplanationBar: View {
                 Button(action: questions.toggleDeepDive) {
                     Label(clear ? "Clear suggestion" : "Go deeper", systemImage: clear ? "arrow.uturn.backward" : "sparkles")
                         .font(.callout.weight(.semibold)).foregroundStyle(accent)
-                        .padding(.horizontal, 10).frame(height: 27)
-                        .background(accent.opacity(0.1), in: Capsule())
-                        .contentShape(Capsule())
+                        .padding(.horizontal, 6).frame(height: 28)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain).fixedSize().padding(.trailing, 5)
                 .help(clear ? "Remove the suggested question" : "Draft a question you can edit before sending")
@@ -128,7 +142,9 @@ struct ExplanationBar: View {
                         .padding(.trailing, 6)
                 }
                 if questions.turns.count > 1 {
-                    Text("\(questions.turns.count) replies").font(.callout).fixedSize().padding(.trailing, 6)
+                    Label("\(questions.turns.count)", systemImage: "bubble.left")
+                        .font(.callout).monospacedDigit().fixedSize().padding(.horizontal, 4)
+                        .accessibilityLabel("\(questions.turns.count) replies").help("\(questions.turns.count) replies")
                 }
                 IconButton(title: "What gets sent", systemImage: "info.circle") { showingInfo.toggle() }
                     .help("What gets sent")
@@ -191,7 +207,7 @@ struct ExplanationBar: View {
                 } label: {
                     Label("Ask \(workspace.harness.name)", systemImage: "paperplane.fill")
                 }
-                .fixedSize().buttonStyle(.borderedProminent)
+                .fixedSize().buttonStyle(PrimaryActionStyle(accent: accent, foreground: studio.onAccent))
                 .keyboardShortcut(.return, modifiers: .command)
                 .disabled(!questions.canAsk)
             }

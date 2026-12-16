@@ -106,6 +106,16 @@ The question highlights one consequence of the change. Both rows start with the 
 
 The app draws the illustrations locally from a fixed set of shapes, labels and marks. The [Caveat](../Resources/Sketchbook/Caveat-OFL.txt) and [Figtree](../Resources/Sketchbook/Figtree-OFL.txt) typefaces are bundled under the SIL Open Font License.
 
+## Learn with the Socratic tutor
+
+Press **T** in Agent Inbox or **⌥⌘T** in a review. Pick **Whole PR** or point to part of a diagram and choose **Use selection**. Click the info button to see how the tutor teaches and what it sends. Choose **Start with Codex** or **Start with Claude Code** for the first question. You can start from the patch before generating a diagram.
+
+1. Predict what happens with a concrete input. In sample PR #482, would an unsaved edit in Tab B survive a save in Tab A? Enter your reasoning and press **⌘Return**. Select a file link to verify the feedback.
+2. Trace the result through the system. **Hint** asks a smaller question. **Explain** gives the answer and tries a variation. Neither sends your draft or advances the lesson.
+3. Test an edge case, such as equal timestamps. The tutor evaluates each answer. Check its claims against the patch.
+
+Each topic keeps its own draft and progress. Use the topic menu to return to a previous one. **Chat** opens the current question in a separate composer when no thread is open. You decide whether to send it. The tutor stays available across style changes. Hiding it cancels pending work. Changing PRs, revisions or providers, or quitting, clears lessons.
+
 ## Ask about a diagram
 
 Click a drawing in Sketchbook, or double-click a word or drag across a phrase in the diagram's explanation. In Change map, Impact and Walkthrough, you can also select a step and click **Explain**, or right-click it for the same action.
@@ -158,6 +168,7 @@ Images are available in Codex threads. Claude Code uses text only. The app accep
 - In [Agent Inbox](agent-inbox.md), sending a review needs **Pull requests write**. Fetching the pilot coverage report needs **Actions read**. Requesting independent analysis sends the PR title, description, file names, counts and available patch excerpts to your chosen CLI.
 - Eagle’s Eye builds its map from the GitHub tree without fetching source bodies. Generating a scenario also sends the inferred group names, component labels and numeric IDs to the harness. The complete tree stays out of the prompt.
 - Selecting a PR reads file changes from GitHub. **Visualize**, **Regenerate** and **Run sample** send the PR title, description, file names, counts and available patch excerpts to the selected CLI over standard input.
+- Tutor requests share the PR title and description, available patch excerpts and up to six recent lesson turns within 24 KiB. A selected topic adds diagram context and restricts patches to the files it cites. Chat history, attachments and unsent drafts stay separate.
 - Highlighting stays local. **Ask** sends your selection, question, surrounding diagram text, PR title and description, plus file details and available patch excerpts for files cited by that part of the diagram. Follow-ups include the most recent complete exchanges from that thread that fit within 24 KiB. Older turns remain visible in the app. Apply your organization's code-sharing rules before using a model. Provider processing, retention and usage limits still apply.
 - Pasting and previewing stay local. **Ask Codex** includes the active images, which can contain sensitive information. Review the thumbnails before sending. The app writes normalized copies with generic filenames in a private temporary folder for the request and removes the folder when it ends. It keeps sent images in memory with their thread.
 - The app limits patch text to 12 KiB per file and 96 KiB per PR. GitHub can omit patches and returns at most 3,000 files. Requests that include patches are capped at 160 KiB. Large changes may have incomplete coverage. Verify model explanations and priorities against the actual code.
@@ -183,10 +194,11 @@ Sign into Codex with `codex login` or Claude Code with `claude auth login`. The 
 | ⌃ ⌘ S | Toggle the sidebar |
 | ⌘ D | Inspect changed files |
 | ⌥ ⌘ E | Open, resume or hide a diagram thread |
+| ⌥ ⌘ T | Open or hide the Socratic tutor |
 | ⌥ ⌘ G | Visualize the current chat or reopen its diagram |
 | ⌥ ⌘ K | In Eagle’s Eye, pick an item to ask about. Return chooses the current item and Escape cancels. |
 | ⌘ V | Paste text or attach a screenshot in the Codex question field |
-| ⌘ Return | Confirm a review in the inbox composer. In the visualizer, send a question in an open thread or generate the selected view. |
+| ⌘ Return | Confirm a review in the inbox composer. In a review, send a tutor answer or chat question from its field. With both panels closed, generate the selected view. |
 | ⌘ 0 / ⌘ 1 | In Eagle’s Eye, show the system or zoom into the active component |
 | ⌥ ← / → | Move between PRs in Sketchbook, operations in Eagle’s Eye or steps in other styles |
 | ⌥ ⌘ P | Play, pause, resume or replay a sketch or Eagle’s Eye scenario |

@@ -39,6 +39,14 @@ Press <kbd>V</kbd> and choose **Sketchbook**. Watch the same save before and aft
 | --- | --- |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/thread-dark.png"><img src="docs/images/thread-light.png" width="100%" alt="A question about the receiving tab in Eagle’s Eye."></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/chat-dark.webp"><img src="docs/images/chat-light.webp" width="100%" alt="A detached diagram shows when the other tab loads Tuesday and when it keeps Friday."></picture> |
 
+## Learn a PR with the Socratic tutor
+
+Press <kbd>T</kbd> in Agent Inbox or <kbd>⌥⌘T</kbd> in a review. Predict what Tab B will display, trace the receiving code, then change one assumption. What if both tabs save in the same millisecond? Choose **Use selection** to study one part of the sketch while keeping your original lesson.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/tutor-dark.webp"><img src="docs/images/tutor-light.webp" width="100%" alt="The sketch shows the broadcast, chat explains a failed save and the Socratic tutor asks about two simultaneous saves."></picture>
+
+*Fictional PR and simulated replies. Opening Tutor makes no model call. Starting a lesson, submitting an answer, asking for a hint or requesting an explanation uses your selected CLI.*
+
 ## Try it on your Mac
 
 **macOS 14+ · Swift 6 · MIT**

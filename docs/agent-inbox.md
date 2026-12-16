@@ -27,6 +27,7 @@ The Mac polls GitHub while the inbox is open. The target interval is 30 seconds 
 | ⌘F / ⌘R | Filter the queue / refresh GitHub |
 | N / H | Reveal new arrivals / open review activity |
 | E / D / V | Focus evidence / inspect the diff / choose a visualization |
+| T | Open the [Socratic tutor](guide.md#learn-with-the-socratic-tutor) for this PR |
 | A / R / C | Draft Looks good / Needs changes / Comment |
 | 1–5 in Needs changes | Choose a reason before typing the note |
 | ⌘Return | Confirm the displayed action in the composer |

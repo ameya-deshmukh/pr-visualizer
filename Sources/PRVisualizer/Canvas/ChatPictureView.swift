@@ -8,10 +8,15 @@ struct ChatPictureView: View {
     @State private var image: CGImage?
     @State private var zoom: CGFloat?
     @State private var copyStatus: String?
+    @State private var bank = ChatImageBank()
 
     var body: some View {
-        let route = picture.exploration.route
-        let layout = ChatLayout(route, turns: turns)
+        let view = picture.exploration
+        let route = view.route
+        let layout = ChatLayout(route, style: view.style, overview: view.depth == .overview, turns: turns)
+        let key = "\(view.style)-\(view.depth)-\(view.branch ?? -1)-\(view.active?.id.uuidString ?? "")-\(scheme)"
+        ChatStyleBar(view: view)
+        Divider()
         Group {
             if let image {
                 GeometryReader { area in
@@ -37,7 +42,7 @@ struct ChatPictureView: View {
                                 .frame(minWidth: area.size.width, minHeight: max(1, area.size.height - 46))
                         }
                         .background(scheme == .dark ? Color(white: 0.075) : Color(white: 0.94))
-                        .accessibilityLabel("\(picture.diagram.title). \(picture.diagram.takeaway)")
+                        .accessibilityLabel("\(route.title). \(route.takeaway)")
                         Divider()
                         HStack(spacing: 6) {
                             IconButton(title: "Zoom out", systemImage: "minus") { zoom = max(0.25, scale / 1.2) }
@@ -61,8 +66,10 @@ struct ChatPictureView: View {
                 ContentUnavailableView("Couldn’t draw this diagram", systemImage: "photo.badge.exclamationmark")
             }
         }
-        .onChange(of: scheme, initial: true) {
-            image = ChatDrawing(route: route, layout: layout).render(scheme)
+        .onChange(of: key, initial: true) {
+            zoom = nil
+            copyStatus = nil
+            image = bank.image(for: key) { ChatDrawing(route: route, layout: layout).render(scheme) }
         }
         .task(id: copyStatus) {
             guard copyStatus != nil else { return }
@@ -75,6 +82,52 @@ struct ChatPictureView: View {
         guard let data = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else { return false }
         board.clearContents()
         return board.setData(data, forType: .png)
+    }
+}
+
+@MainActor
+final class ChatImageBank {
+    private let cache = NSCache<NSString, CGImage>()
+
+    init() { cache.totalCostLimit = 32 * 1024 * 1024 }
+
+    func image(for key: String, draw: () -> CGImage?) -> CGImage? {
+        if let cached = cache.object(forKey: key as NSString) { return cached }
+        guard let image = draw() else { return nil }
+        cache.setObject(image, forKey: key as NSString, cost: image.height * image.bytesPerRow)
+        return image
+    }
+}
+
+private struct ChatStyleBar: View {
+    @Bindable var view: ChatExploration
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Picker("Style", selection: $view.style) {
+                ForEach(VisualMode.allCases, id: \.self) { mode in
+                    Label(mode.label.title, systemImage: mode.label.systemImage).tag(mode)
+                }
+            }
+            .labelsHidden().frame(width: 150).help("Change style locally using the same diagram")
+            Picker("Depth", selection: $view.depth) {
+                Text("Overview").tag(ChatDepth.overview)
+                Text("Details").tag(ChatDepth.details)
+                if view.selected != nil { Text("Example").tag(ChatDepth.example) }
+            }
+            .labelsHidden().pickerStyle(.segmented).fixedSize()
+            Spacer(minLength: 0)
+            if view.map.endings.count > 1 && view.active == nil {
+                Picker("Path", selection: Binding(get: { view.branch }, set: { view.ending = $0 })) {
+                    if view.style != .walkthrough { Text("All paths").tag(nil as Int?) }
+                    ForEach(view.map.endings, id: \.self) { i in
+                        Text(verbatim: view.map.diagram.nodes[i].title).tag(Optional(i))
+                    }
+                }
+                .labelsHidden().frame(maxWidth: 202).help("Follow a path to one outcome")
+            }
+        }
+        .padding(.horizontal, 14).frame(height: 44)
     }
 }
 

@@ -32,7 +32,9 @@ import Testing
             }
         }
         for scheme in [ColorScheme.light, .dark] {
-            let image = try #require(ChatDrawing(route: route, layout: layout).render(scheme))
+            let bank = ChatImageBank()
+            let image = try #require(bank.image(for: "map") { ChatDrawing(route: route, layout: layout).render(scheme) })
+            #expect(bank.image(for: "map") { nil } === image)
             #expect(image.width == Int(layout.size.width * 2))
             #expect(image.height > Int(layout.size.height * 2))
             if parents.count == 6 {

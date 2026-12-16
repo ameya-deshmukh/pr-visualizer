@@ -3,6 +3,14 @@ import Testing
 @testable import PRVisualizer
 
 struct PaneSizingTests {
+    @Test func chatDiagramOpensWithinTheCurrentDisplay() {
+        let available = CGSize(width: 1280, height: 680)
+        #expect(PaneSize.diagram(width: 0, height: 0, available: available) == CGSize(width: 960, height: 680))
+        #expect(PaneSize.diagram(width: 2500, height: 1200, available: available) == available)
+        #expect(PaneSize.diagram(width: 8, height: 1, available: available) == PaneSize.diagramMinimum)
+        #expect(PaneSize.diagram(width: 766, height: 515, available: available) == CGSize(width: 766, height: 515))
+    }
+
     @Test func tutorLeavesRoomForChatAndDiagram() {
         #expect(PaneSize.tutor(10, width: 928, gap: 12).value == 296)
         #expect(PaneSize.tutor(850, width: 928, gap: 12).value == 360)

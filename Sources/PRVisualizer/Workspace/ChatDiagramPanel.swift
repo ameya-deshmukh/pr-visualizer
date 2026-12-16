@@ -12,6 +12,7 @@ struct VisualizeChatButton: View {
     let workspace: Workspace
     let accent: Color
     @State private var panel: NSPanel?
+    var panes = PanePreferences()
 
     var body: some View {
         let chat = workspace.questions
@@ -24,6 +25,12 @@ struct VisualizeChatButton: View {
         .buttonStyle(.plain).fixedSize().keyboardShortcut("g", modifiers: [.option, .command])
         .disabled(chat.asking && chat.picture == nil)
         .help(chat.picture == nil ? workspace.chatDisclosure : "Reopen this thread’s diagram (⌥⌘G)")
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didEndLiveResizeNotification)) { event in
+            guard let panel, event.object as? NSPanel === panel, !panel.isZoomed else { return }
+            let size = panel.contentRect(forFrameRect: panel.frame).size
+            panes.diagramWidth = size.width
+            panes.diagramHeight = size.height
+        }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { event in
             guard let panel, event.object as? NSPanel === panel else { return }
             chat.cancelPicture()
@@ -41,9 +48,13 @@ struct VisualizeChatButton: View {
         window.isRestorable = false
         window.hidesOnDeactivate = false
         window.worksWhenModal = true
-        window.contentViewController = NSHostingController(rootView: ChatDiagramPanel(workspace: workspace).modifier(StudioScope()))
-        window.contentMinSize = NSSize(width: 550, height: 360)
-        window.setContentSize(NSSize(width: 960, height: 710))
+        let content = ChatDiagramPanel(workspace: workspace, window: window).modifier(StudioScope())
+        window.contentViewController = NSHostingController(rootView: content)
+        window.contentMinSize = PaneSize.diagramMinimum
+        let screen = NSApp.keyWindow?.screen ?? NSScreen.main
+        let room = screen.map { window.contentRect(forFrameRect: $0.visibleFrame).size }
+        window.setContentSize(PaneSize.diagram(width: panes.diagramWidth, height: panes.diagramHeight,
+                                               available: room ?? CGSize(width: 960, height: 710)))
         if let owner = NSApp.keyWindow, let screen = owner.screen,
            screen.visibleFrame.maxX - owner.frame.maxX > window.frame.width + 12 {
             window.setFrameTopLeftPoint(NSPoint(x: owner.frame.maxX + 12, y: owner.frame.maxY))
@@ -57,6 +68,8 @@ struct VisualizeChatButton: View {
 
 private struct ChatDiagramPanel: View {
     let workspace: Workspace
+    weak var window: NSPanel?
+    @State private var zoomed = false
     @Environment(\.studio) private var studio
     private var chat: DiagramQuestions { workspace.questions }
     private var images: Int { chat.chatRequest?.images.count ?? 0 }
@@ -84,6 +97,7 @@ private struct ChatDiagramPanel: View {
                 } else if chat.picture != nil {
                     generateButton
                 }
+                ExpandButton(name: "chat diagram", expanded: zoomed) { window?.zoom(nil) }
             }
             .padding(.horizontal, 5).frame(height: studio.compact ? 50 : 66)
             if let error = chat.pictureError {
@@ -111,6 +125,9 @@ private struct ChatDiagramPanel: View {
         .padding(.horizontal, studio.rowInset)
         .padding(.bottom, studio.rowInset)
         .background(studio.canvas)
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResizeNotification)) { event in
+            if let window, event.object as? NSPanel === window { zoomed = window.isZoomed }
+        }
     }
 
     private var status: String {

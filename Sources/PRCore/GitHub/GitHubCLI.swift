@@ -9,11 +9,12 @@ enum GitHubCLI {
         return executable
     }
 
-    static func command(_ path: String, put: [String: String]? = nil) throws -> Process {
+    static func command(_ path: String, put: [String: String]? = nil, graphql: Bool = false) throws -> Process {
         let env = ProcessInfo.processInfo.environment
         let process = Process()
         process.executableURL = try executable()
-        var args = ["api", "--hostname", "github.com", "--method", put == nil ? "GET" : "PUT", path]
+        let method = graphql ? "POST" : (put == nil ? "GET" : "PUT")
+        var args = ["api", "--hostname", "github.com", "--method", method, path]
         if let put {
             args.append("--include")
             for (key, value) in put { args += ["--raw-field", "\(key)=\(value)"] }

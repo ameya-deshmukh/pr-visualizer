@@ -62,7 +62,7 @@ enum GitHubToken {
         return token
     }
 
-    static func request(_ path: String, token: String, put: [String: String]? = nil) async throws -> Data {
+    static func authorizedRequest(_ path: String, token: String) throws -> URLRequest {
         guard let url = URL(string: "https://api.github.com/\(path)") else {
             throw GitHubFailure("Invalid GitHub request.")
         }
@@ -70,6 +70,26 @@ enum GitHubToken {
         request.setValue("Bearer \(try checked(token))", forHTTPHeaderField: "Authorization")
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         request.setValue("PR-Visualizer", forHTTPHeaderField: "User-Agent")
+        return request
+    }
+
+    static func inbox(_ poll: InboxRequest, token: String, using transport: @Sendable (URLRequest) async throws -> (Data, URLResponse)
+                      = { try await session.data(for: $0) }) async throws -> InboxResponse {
+        var request = try authorizedRequest(poll.path, token: token)
+        request.setValue(poll.etag, forHTTPHeaderField: "If-None-Match")
+        if let query = poll.query {
+            request.httpMethod = "POST"
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = query
+        }
+        try Task.checkCancellation()
+        let (data, response) = try await transport(request)
+        guard let http = response as? HTTPURLResponse else { throw InboxResponse.invalid }
+        return InboxResponse(status: http.statusCode, data: data) { http.value(forHTTPHeaderField: $0) }
+    }
+
+    static func request(_ path: String, token: String, put: [String: String]? = nil) async throws -> Data {
+        var request = try authorizedRequest(path, token: token)
         if let put {
             request.httpMethod = "PUT"
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")

@@ -21,6 +21,14 @@ package struct AgentBrief: Decodable, Equatable, Sendable {
     package let risk: String
     package let evidence: [PatchReference]
 
+    package init(agent: String, head: String, change: String, risk: String, evidence: [PatchReference]) {
+        self.agent = agent
+        self.head = head
+        self.change = change
+        self.risk = risk
+        self.evidence = evidence
+    }
+
     package static func read(_ pull: PullRequest) -> Self? {
         let start = "<!-- agent-inbox:v1"
         guard let marker = pull.body.range(of: start),

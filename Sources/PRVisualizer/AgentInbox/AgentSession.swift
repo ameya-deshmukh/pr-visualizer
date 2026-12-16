@@ -114,8 +114,6 @@ final class AgentSession {
             return pull.id
         })
         queue.replace(snapshot)
-        let revisions = Set(queue.items.map(\.revision))
-        failed = failed.filter { revisions.contains($0.key) }
         let live = Set(queue.items.map(\.evidenceKey))
         patches = patches.filter { live.contains($0.key) }
         coverage = coverage.filter { live.contains($0.key) }

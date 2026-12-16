@@ -60,4 +60,23 @@ struct TriageQueueTests {
         #expect(times[94] < .milliseconds(100))
         print("500-row queue, selection p95", times[94])
     }
+
+    @Test func clearFiltersAndSwitchQueuesWithoutRetainingAnInvisibleSelection() throws {
+        var queue = TriageQueue()
+        let parent = pull(1), child = pull(2, base: "task-1")
+        queue.replace(InboxSnapshot(pulls: [parent, child]))
+        queue.choose(.waiting)
+        let row = try #require(queue.selected)
+        #expect(row.id == child.id && queue.status(row) == "Depends on #1")
+        queue.query = "no match"
+        queue.risk = .elevated
+        queue.selectFirst()
+        #expect(queue.filtered && queue.selected == nil)
+        queue.resetFilters()
+        #expect(!queue.filtered && queue.selected?.id == child.id)
+        queue.choose(.review)
+        #expect(queue.selected?.id == parent.id)
+        queue.marks[row.revision] = .uncertain
+        #expect(queue.status(row) == "Unconfirmed")
+    }
 }

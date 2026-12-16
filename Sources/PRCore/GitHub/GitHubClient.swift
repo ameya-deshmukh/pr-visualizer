@@ -11,7 +11,7 @@ struct GitHubFailure: LocalizedError {
 
 /// GitHub.com transport. Repository discovery never triggers a pull or file fetch.
 public struct GitHubClient: Sendable {
-    private static let pageSize = 100
+    static let pageSize = 100
     private let get: @Sendable (String) async throws -> Data
 
     typealias Put = @Sendable (String, [String: String]) async throws -> Data
@@ -59,12 +59,7 @@ public struct GitHubClient: Sendable {
         var seen: Set<Int> = []
         try await each("repos/\(repository)/pulls?state=open&sort=updated") { (pr: Pull) in
             guard seen.insert(pr.number).inserted else { return }
-            pulls.append(PullRequest(
-                repository: repository, number: pr.number, title: pr.title,
-                author: pr.user?.login ?? "ghost", base: pr.base.ref, head: pr.head.ref,
-                headSHA: pr.head.sha, updatedAt: pr.updatedAt, isDraft: pr.draft ?? false,
-                body: pr.body ?? ""
-            ))
+            pulls.append(pr.value(in: repository))
         }
         return pulls
     }
@@ -160,11 +155,20 @@ public struct GitHubClient: Sendable {
         try Task.checkCancellation()
         let data = try await get(path)
         try Task.checkCancellation()
+        return try Self.decode(data)
+    }
+
+    static func decode<Value: Decodable>(_ data: Data) throws -> Value {
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
         decoder.dateDecodingStrategy = .iso8601
         do { return try decoder.decode(Value.self, from: data) }
         catch { throw GitHubFailure("GitHub returned an unexpected response. Try refreshing.") }
+    }
+
+    static func pullPage(_ data: Data, in repository: String) throws -> [PullRequest] {
+        let rows: [Pull] = try decode(data)
+        return rows.map { $0.value(in: repository) }
     }
 }
 
@@ -193,6 +197,12 @@ private struct Pull: Decodable {
     let updatedAt: Date
     let draft: Bool?
     let body: String?
+
+    func value(in repository: String) -> PullRequest {
+        PullRequest(repository: repository, number: number, title: title, author: user?.login ?? "ghost",
+                    base: base.ref, head: head.ref, headSHA: head.sha, updatedAt: updatedAt,
+                    isDraft: draft ?? false, body: body ?? "")
+    }
 }
 
 private struct FileChange: Decodable {

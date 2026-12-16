@@ -43,7 +43,7 @@ struct PRVisualizerApp: App {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Color(nsColor: .controlBackgroundColor))
+                .background(StudioBackdrop())
                 if !showingInbox && !hidden && onRight { Divider(); sidebar }
             }
             .background(InboxKeys { event, editing in
@@ -187,7 +187,7 @@ struct PRVisualizerApp: App {
 
     private var sidebar: some View {
         Inbox(state: state) { managing = true }
-            .padding(.top, 14).frame(width: 275).background(.regularMaterial)
+            .frame(width: 275)
     }
 
     private var layout: some View {

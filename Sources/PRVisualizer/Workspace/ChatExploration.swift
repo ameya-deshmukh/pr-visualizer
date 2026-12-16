@@ -29,7 +29,10 @@ final class ChatExploration {
     init(_ diagram: ChatDiagram) { map = ChatMap(diagram) }
 
     var active: Exchange? { depth == .example ? selected : nil }
-    var branch: Int? { ending ?? (style == .walkthrough ? map.endings.first : nil) }
+    var branch: Int? {
+        if let active { return active.ending }
+        return ending ?? (style == .walkthrough ? map.endings.first : nil)
+    }
     var route: ChatRoute { map.route(ending: branch, example: active?.example) }
     var working: Bool { task != nil }
     private var prompt: String { draft.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -46,7 +49,7 @@ final class ChatExploration {
         let chat = workspace.questions
         guard canSend, !chat.drawing, let picture = chat.picture, picture.exploration === self else { return }
         let prior = active
-        let ending = prior?.ending ?? branch
+        let ending = branch
         if let saved = examples.last(where: {
             $0.ending == ending && $0.prompt == prompt && ($0.previous == prior?.id || $0.id == prior?.id)
         }) {

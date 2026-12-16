@@ -18,7 +18,7 @@ struct ChatPictureView: View {
         let layout = ChatLayout(route, style: view.style, overview: view.depth == .overview, turns: turns)
         let path = "\(view.branch ?? -1)-\(view.active?.id.uuidString ?? "")"
         let key = "\(view.style)-\(view.depth)-\(path)-\(scheme)"
-        ChatStyleBar(view: view)
+        ChatStyleBar(view: view, player: $player)
         Divider()
         Group {
             if let image {
@@ -129,6 +129,8 @@ final class ChatImageBank {
 
 private struct ChatStyleBar: View {
     @Bindable var view: ChatExploration
+    @Binding var player: ChatPlayback?
+    @State private var showingSteps = false
 
     var body: some View {
         HStack(spacing: 12) {
@@ -145,7 +147,16 @@ private struct ChatStyleBar: View {
             }
             .labelsHidden().pickerStyle(.segmented).fixedSize()
             Spacer(minLength: 0)
-            if view.map.endings.count > 1 && view.active == nil {
+            if let entry = view.active {
+                Button("\(entry.example.steps.count) steps", systemImage: "list.number") {
+                    if player?.running == true { player?.toggle() }
+                    showingSteps = true
+                }
+                .help("Jump to a step and see where the diagram applies")
+                .popover(isPresented: $showingSteps) {
+                    steps(view.route)
+                }
+            } else if view.map.endings.count > 1 {
                 Picker("Path", selection: Binding(get: { view.branch }, set: { view.ending = $0 })) {
                     if view.style != .walkthrough { Text("All paths").tag(nil as Int?) }
                     ForEach(view.map.endings, id: \.self) { i in
@@ -156,6 +167,33 @@ private struct ChatStyleBar: View {
             }
         }
         .padding(.horizontal, 14).frame(height: 44)
+    }
+
+    private func steps(_ route: ChatRoute) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(verbatim: route.title).font(.headline)
+                Text(verbatim: route.takeaway).foregroundStyle(.secondary)
+                ForEach(route.cards.indices, id: \.self) { index in
+                    let card = route.cards[index]
+                    Button {
+                        player = ChatPlayback(route, through: index)
+                        showingSteps = false
+                    } label: {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("\(index + 1). \(card.title)").font(.headline)
+                            Text(verbatim: card.detail)
+                            if let source = card.source {
+                                Label(view.map.diagram.nodes[source].title, systemImage: "arrow.turn.down.right")
+                                    .font(.callout).foregroundStyle(.tint)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                    }.buttonStyle(.plain)
+                    Divider()
+                }
+            }.padding(16)
+        }.frame(width: 380, height: 380)
     }
 }
 

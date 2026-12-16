@@ -27,7 +27,8 @@ private let trace = """
     #expect(route.cards.map(\.parent) == [nil, 0, 1])
     #expect(route.cards.map(\.source) == [nil, 2, nil])
     #expect(route.cards.map(\.replies) == [[], [1], []])
-    #expect(route.cards[1].scene == map.scenes[2])
+    #expect(route.cards[1].scene.drawing == map.scenes[2].drawing)
+    #expect(route.cards[1].scene.label == "Friday" && map.scenes[2].label == "Draft")
 }
 
 @Test func playbackKeepsAlternativeOutcomesSeparateAndReplaysTheSelectedPath() throws {
@@ -56,6 +57,7 @@ private let trace = """
     let stub = """
     input=$(cat)
     case "$input" in
+      *"Draw one explanatory diagram"*"later reply"*) printf '%s' '\(graph.replacingOccurrences(of: "[1]", with: "[1,2]"))' ;;
       *"Draw one explanatory diagram"*) printf '%s' '\(graph)' ;;
       *"exampleQuestion"*)
         case "$input" in *"unsent"*|*"later reply"*|*"break"*) exit 1 ;; esac
@@ -105,4 +107,15 @@ private let trace = """
     #expect(!view.working && view.error == nil)
     chat.select(chat.recent)
     #expect(chat.picture?.exploration === view)
+    let original = try #require(chat.picture)
+    let saved = try #require(view.examples.first)
+    view.draft = ""
+    chat.visualizeChat(in: state)
+    try await wait()
+    let latest = try #require(chat.picture)
+    #expect(chat.pictures.count == 2 && latest.replyCount == 2)
+    chat.display(original, example: saved)
+    #expect(chat.picture?.replyCount == 1 && view.active?.id == saved.id)
+    chat.display(latest)
+    #expect(chat.picture?.id == latest.id)
 }

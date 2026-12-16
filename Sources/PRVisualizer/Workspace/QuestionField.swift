@@ -29,6 +29,7 @@ struct QuestionField: NSViewRepresentable {
     }
 
     func updateNSView(_ field: Field, context: Context) {
+        field.isEnabled = context.environment.isEnabled
         field.placeholderString = placeholder
         if field.stringValue != workspace.questions.question { field.stringValue = workspace.questions.question }
     }
@@ -50,7 +51,7 @@ struct QuestionField: NSViewRepresentable {
             super.viewDidMoveToWindow()
             guard window != nil else { return }
             DispatchQueue.main.async { [weak self] in
-                guard let self, let window = self.window else { return }
+                guard let self, self.isEnabled, let window = self.window else { return }
                 window.makeFirstResponder(self)
             }
         }

@@ -17,7 +17,9 @@ struct PRVisualizerApp: App {
     private var panes = PanePreferences()
     @State private var sidebarPopover = false
 
-    private var floatingSidebar: Bool { !showingInbox && state.tutor.presented && width < 1260 }
+    private var floatingSidebar: Bool {
+        !showingInbox && (state.expandedPane != nil || (state.tutor.presented && width < 1260))
+    }
 
     var body: some Scene {
         Window("superagent", id: "workspace") {
@@ -54,7 +56,8 @@ struct PRVisualizerApp: App {
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             .onChange(of: floatingSidebar) { sidebarPopover = false }
             .background(InboxKeys { event, editing in
-                guard returnToInbox, !showingInbox, !editing, state.questions.selection == nil, !state.tutor.presented,
+                guard returnToInbox, !showingInbox, !editing, state.expandedPane == nil,
+                      state.questions.selection == nil, !state.tutor.presented,
                       event.keyCode == 53, !event.isARepeat else { return false }
                 toggleInbox()
                 return true
@@ -169,7 +172,10 @@ struct PRVisualizerApp: App {
                 Button(showingInbox ? "Back to Visualizer" : "Agent Inbox", action: toggleInbox)
                     .keyboardShortcut("i").disabled(state.applying || session?.preview != nil)
                 layout
-                Button("Reset Pane Sizes") { panes.reset() }
+                Button("Reset Pane Sizes") {
+                    panes.reset()
+                    state.expandedPane = nil
+                }
                 Button(floatingSidebar ? "Show Pull Requests" : hidden ? "Show Sidebar" : "Hide Sidebar",
                        action: toggleSidebar)
                     .keyboardShortcut("s", modifiers: [.control, .command]).disabled(showingInbox)

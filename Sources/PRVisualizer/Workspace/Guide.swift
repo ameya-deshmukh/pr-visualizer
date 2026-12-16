@@ -23,7 +23,8 @@ struct Guide: View {
                 }.pickerStyle(.segmented).labelsHidden().frame(maxWidth: 360)
                 Spacer()
                 Button("Done") { dismiss() }
-                    .keyboardShortcut(samples.questions.selection == nil && !samples.tutor.presented ? .cancelAction : nil)
+                    .keyboardShortcut(samples.expandedPane == nil && samples.questions.selection == nil
+                                      && !samples.tutor.presented ? .cancelAction : nil)
             }.padding(16)
             Divider()
             switch page {

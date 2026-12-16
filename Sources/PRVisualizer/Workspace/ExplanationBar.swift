@@ -46,7 +46,7 @@ struct ExplanationBar: View {
     @Environment(DiagramQuestions.self) private var questions
     @Environment(\.colorScheme) private var scheme
     @Environment(\.studio) private var studio
-    @State private var expanded = false
+    private var expanded: Bool { workspace.expandedPane == .chat }
     @State private var showingInfo = false
     @State private var dropping = false
     @State private var headerHeight: CGFloat = 0
@@ -176,14 +176,11 @@ struct ExplanationBar: View {
                     .popover(isPresented: $showingInfo) {
                         Text(disclosure + "\n\n" + workspace.chatDisclosure).frame(width: 290).padding()
                     }
-                IconButton(title: expanded ? "Show diagram" : "Expand thread",
-                           systemImage: expanded ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right") {
-                    expanded.toggle()
-                }
-                .help(expanded ? "Show diagram" : "Expand thread")
             }
+            ReviewExpandButton(workspace: workspace, pane: .chat)
             IconButton(title: "Hide thread", systemImage: "xmark") { questions.select(nil) }
-                .keyboardShortcut(.cancelAction).help("Hide thread (Esc)")
+                .keyboardShortcut(workspace.expandedPane == nil ? .cancelAction : nil)
+                .help(expanded ? "Hide thread" : "Hide thread (Esc)")
         }
         .foregroundStyle(.secondary)
     }

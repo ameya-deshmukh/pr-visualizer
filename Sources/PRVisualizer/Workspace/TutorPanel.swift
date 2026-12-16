@@ -69,8 +69,10 @@ struct TutorPanel: View {
                         }.frame(width: 288).fixedSize(horizontal: false, vertical: true).padding(18)
                     }
                 Spacer()
+                ReviewExpandButton(workspace: workspace, pane: .tutor)
                 IconButton(title: "Hide tutor", systemImage: "xmark", action: tutor.hide)
-                    .keyboardShortcut(selection == nil && !workspace.generating ? .cancelAction : nil)
+                    .keyboardShortcut(workspace.expandedPane == nil && selection == nil && !workspace.generating
+                                      ? .cancelAction : nil)
                     .help("Hide tutor and keep this lesson")
             }
             HStack(spacing: 8) {

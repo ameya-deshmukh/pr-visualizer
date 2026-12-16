@@ -5,6 +5,30 @@ import Testing
 
 @MainActor
 struct ReviewControlsTests {
+    @Test func expandingBeforeTheFirstReplyKeepsBothDraftsUntilThePRChanges() throws {
+        let state = Workspace(examplesOnly: true)
+        state.refresh()
+        let selection = DiagramSelection(text: "What does Tab B show?", context: "Draft sync", files: [])
+        state.questions.select(selection)
+        state.questions.question = "Which title survives?"
+        state.tutor.show(selection: selection)
+        state.tutor.draft = "Friday"
+        let bar = ExplanationBar(workspace: state, selection: selection, availableHeight: 480) { _ in }
+            .frame(width: 556).environment(state.questions)
+        state.expandedPane = .chat
+        #expect(NSHostingView(rootView: bar).fittingSize.height == 480)
+        state.expandedPane = .tutor
+        state.expandedPane = .diagram
+        state.expandedPane = nil
+        #expect(state.questions.selection == selection && state.tutor.presented)
+        #expect(state.questions.question == "Which title survives?" && state.tutor.draft == "Friday")
+        #expect(!state.questions.asking && !state.tutor.busy)
+        state.expandedPane = .tutor
+        let next = try #require(state.pulls.last)
+        state.select(next)
+        #expect(state.expandedPane == nil && !state.tutor.presented && state.questions.selection == nil)
+    }
+
     @Test(arguments: [false, true])
     func widestToolbarFitsMinimumWindow(compact: Bool) throws {
         let workspace = Workspace(examplesOnly: true)

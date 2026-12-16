@@ -39,7 +39,7 @@ struct Review: View {
         let visual = state.visual
         let illustrated = state.mode.illustrated && visual != nil
         VStack(alignment: .leading, spacing: 0) {
-            if !illustrated {
+            if !illustrated && state.expandedPane == nil {
                 heading(showFiles: true)
                     .padding(.horizontal, studio.compact ? 16 : 22).padding(.top, studio.compact ? 10 : 18)
             }
@@ -55,6 +55,7 @@ struct Review: View {
                 .padding(12).background(.orange.opacity(0.1))
             }
             GeometryReader { area in
+                let expanded = state.expandedPane
                 let gap: CGFloat = studio.compact ? 8 : 12
                 let tutor = PaneSize.tutor(panes.tutor, width: area.size.width, gap: gap)
                 HStack(spacing: 0) {
@@ -63,23 +64,34 @@ struct Review: View {
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                             .studioPanel(cornerRadius: 16)
                             .clipShape(.rect(cornerRadius: 16))
+                            .concealed(expanded == .chat, along: .vertical, size: area.size.height)
                         if let selection = state.questions.selection {
                             ExplanationBar(workspace: state, selection: selection, availableHeight: area.size.height,
                                            openFile: openFile, answeringTutor: answeringTutor)
                                 .id(selection)
+                                .concealed(expanded == .diagram, along: .vertical, size: area.size.height)
                         }
                     }
+                    .concealed(expanded == .tutor, along: .horizontal, size: area.size.width)
                     if state.tutor.presented {
-                        PaneDivider(name: "tutor", edge: .trailing, size: tutor, preferred: panes.$tutor)
-                            .frame(width: gap)
+                        if expanded == nil {
+                            PaneDivider(name: "tutor", edge: .trailing, size: tutor, preferred: panes.$tutor)
+                                .frame(width: gap)
+                        }
                         TutorPanel(workspace: state, openFile: openFile, answering: $answeringTutor)
-                            .frame(width: tutor.value)
+                            .frame(width: expanded == .tutor ? area.size.width : tutor.value)
+                            .concealed(expanded == .chat || expanded == .diagram, along: .horizontal, size: tutor.value)
                     }
                 }
             }.padding(.horizontal, studio.compact ? 10 : 16).padding(.bottom, studio.compact ? 8 : 14)
         }
         .background(studio.canvas)
         .environment(state.questions)
+        .onChange(of: state.questions.selection) { state.expandedPane = nil }
+        .onChange(of: state.tutor.presented) { state.expandedPane = nil }
+        .onChange(of: state.expandedPane) {
+            if state.expandedPane == .chat || state.expandedPane == .diagram { answeringTutor = false }
+        }
         .sheet(isPresented: $showingExample) { EagleExample() }
         .sheet(item: $inspecting) { file in
             PatchViewer(files: state.files, selected: file)
@@ -222,7 +234,7 @@ struct Review: View {
 
     func controls(illustrated: Bool) -> some View {
         let canGenerateWithKeys = state.questions.selection == nil && !state.tutor.presented
-        return HStack(spacing: 8) {
+        return HStack(spacing: state.mode == .eagle ? 4 : 8) {
             ReviewMenu(title: state.mode.label.title, icon: state.mode.label.systemImage) {
                 Picker("Style", selection: $state.mode) {
                     ForEach(VisualMode.allCases, id: \.self) { mode in
@@ -245,7 +257,10 @@ struct Review: View {
                 }
                 .fixedSize().help("Manage this repository’s component map or try a sample run")
             }
-            if illustrated && !state.files.isEmpty {
+            if state.expandedPane == nil || state.expandedPane == .diagram {
+                ReviewExpandButton(workspace: state, pane: .diagram)
+            }
+            if (illustrated || state.expandedPane != nil) && !state.files.isEmpty {
                 Divider().frame(height: 16)
                 changedFiles
             }
@@ -272,7 +287,8 @@ struct Review: View {
                 }.pickerStyle(.inline)
             }.help("Choose the local CLI")
             if state.generating {
-                Button("Cancel") { state.stopGeneration() }.keyboardShortcut(.cancelAction)
+                Button("Cancel") { state.stopGeneration() }
+                    .keyboardShortcut(state.expandedPane == nil ? .cancelAction : nil)
             } else {
                 Button(action: state.generate) {
                     Label(actionTitle, systemImage: "sparkles")

@@ -4,7 +4,7 @@ struct ReviewOutbox: Sendable {
     let directory: URL
 
     func routing(for draft: ReviewDraft) throws -> ReviewRouting? {
-        if let issue = draft.issue { throw GitHubFailure(issue) }
+        if let issue = draft.identityIssue { throw GitHubFailure(issue) }
         let route = directory.appending(path: "routes")
             .appending(path: draft.account.lowercased()).appending(path: draft.pull.repository.lowercased())
             .appending(path: "\(draft.pull.number)-\(draft.pull.headSHA).json")

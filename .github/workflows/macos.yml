@@ -30,3 +30,31 @@ jobs:
         run: Scripts/test
       - name: Verify the disk image
         run: Scripts/package-dmg
+
+  coverage:
+    if: github.event_name == 'pull_request' && github.repository == 'ameya-deshmukh/pr-visualizer' && github.event.pull_request.head.repo.full_name == github.repository
+    name: Measure PR head coverage
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - run: Scripts/test --enable-code-coverage
+      - name: Export measured lines for this revision
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -eo pipefail
+          bin="$(swift build --show-bin-path)"
+          xcrun llvm-cov export "$bin/PRVisualizerPackageTests.xctest/Contents/MacOS/PRVisualizerPackageTests" \
+            -instr-profile "$bin/codecov/default.profdata" -format=lcov |
+            python3 Scripts/coverage.py > "$RUNNER_TEMP/coverage.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pr-coverage-${{ github.event.pull_request.number }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/coverage.json
+          if-no-files-found: error
+          retention-days: 14

@@ -28,6 +28,7 @@ struct Review: View {
     @State private var showingDetails = false
     @State private var showingExample = false
     @FocusState private var answeringTutor: Bool
+    var panes = PanePreferences()
 
     private var actionTitle: String {
         if state.generated != nil { return "Regenerate" }
@@ -54,7 +55,9 @@ struct Review: View {
                 .padding(12).background(.orange.opacity(0.1))
             }
             GeometryReader { area in
-                HStack(spacing: studio.compact ? 8 : 12) {
+                let gap: CGFloat = studio.compact ? 8 : 12
+                let tutor = PaneSize.tutor(panes.tutor, width: area.size.width, gap: gap)
+                HStack(spacing: 0) {
                     VStack(spacing: 0) {
                         diagram(visual)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -67,8 +70,10 @@ struct Review: View {
                         }
                     }
                     if state.tutor.presented {
+                        PaneDivider(name: "tutor", edge: .trailing, size: tutor, preferred: panes.$tutor)
+                            .frame(width: gap)
                         TutorPanel(workspace: state, openFile: openFile, answering: $answeringTutor)
-                            .frame(width: min(410, max(296, area.size.width * 0.33)))
+                            .frame(width: tutor.value)
                     }
                 }
             }.padding(.horizontal, studio.compact ? 10 : 16).padding(.bottom, studio.compact ? 8 : 14)

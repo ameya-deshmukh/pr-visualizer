@@ -28,6 +28,18 @@ struct PaneSize {
     func adjusted(from start: CGFloat, by delta: CGFloat) -> CGFloat {
         min(bounds.upperBound, max(bounds.lowerBound, start + delta))
     }
+
+    static func tutor(_ preference: Double, width: CGFloat, gap: CGFloat) -> Self {
+        PaneSize(preference, automatic: min(410, width * 0.33), minimum: 296,
+                 maximum: width - gap - 556)
+    }
+
+    static func chat(_ preference: Double, height: CGFloat, controls: CGFloat,
+                     transcript: CGFloat) -> Self {
+        let minimum = controls + (transcript > 0 ? 56 : 0)
+        return PaneSize(preference, automatic: max(controls, transcript), minimum: minimum,
+                        maximum: min(height, max(minimum, height - 120)))
+    }
 }
 
 struct PaneDivider: View {

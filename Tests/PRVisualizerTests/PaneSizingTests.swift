@@ -3,6 +3,24 @@ import Testing
 @testable import PRVisualizer
 
 struct PaneSizingTests {
+    @Test func tutorLeavesRoomForChatAndDiagram() {
+        #expect(PaneSize.tutor(10, width: 928, gap: 12).value == 296)
+        #expect(PaneSize.tutor(850, width: 928, gap: 12).value == 360)
+        #expect(PaneSize.tutor(850, width: 1600, gap: 12).value == 850)
+        #expect(PaneSize.tutor(0, width: 1600, gap: 12).value == 410)
+    }
+
+    @Test func chatReservesTheComposerAndSpaceForTheDiagram() {
+        func height(_ preference: Double, controls: CGFloat, transcript: CGFloat) -> CGFloat {
+            PaneSize.chat(preference, height: 460, controls: controls, transcript: transcript).value
+        }
+        #expect(height(0, controls: 120, transcript: 0) == 120)
+        #expect(height(0, controls: 120, transcript: 230) == 230)
+        #expect(height(10, controls: 194, transcript: 230) == 250)
+        #expect(height(520, controls: 194, transcript: 230) == 340)
+        #expect(height(88, controls: 300, transcript: 230) == 356)
+    }
+
     @Test func narrowingDoesNotOverwriteCustomSize() {
         let preferred = 470.0
         func sidebar(_ width: CGFloat) -> PaneSize {

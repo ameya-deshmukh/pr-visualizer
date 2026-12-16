@@ -7,6 +7,14 @@ struct ActionRequest: Identifiable {
 }
 
 private extension MergeTarget {
+    func tint(_ studio: StudioTheme) -> Color {
+        switch state {
+        case .ready: studio.accent
+        case .unstable, .conflicts: StudioAccent.orange.color(dark: studio.dark)
+        default: StudioAccent.graphite.color(dark: studio.dark)
+        }
+    }
+
     var action: (title: String, icon: String) {
         switch state {
         case .ready: ("Squash & merge", "arrow.triangle.merge")
@@ -45,13 +53,14 @@ private extension MergeTarget {
 struct PullActionButton: View {
     let state: Workspace
     @Binding var request: ActionRequest?
+    @Environment(\.studio) private var studio
 
     var body: some View {
         if state.checkingStatus {
             pill("Checking…", icon: nil, tint: .secondary)
         } else if let target = state.mergeTarget {
             Button { request = ActionRequest(target: target) } label: {
-                pill(target.action.title, icon: target.action.icon, tint: tint(target))
+                pill(target.action.title, icon: target.action.icon, tint: target.tint(studio))
             }
             .buttonStyle(.plain)
             .help("Review \(target.pull.repository) #\(target.pull.number) · \(target.action.title)")
@@ -67,8 +76,8 @@ struct PullActionButton: View {
 
     private func pill(_ title: String, icon: String?, tint: Color) -> some View {
         HStack(spacing: 6) {
-            if let icon { Image(systemName: icon) }
-            else { ProgressView().controlSize(.small) }
+            if let icon { Image(systemName: icon).frame(width: 16).accessibilityHidden(true) }
+            else { ProgressView().controlSize(.small).frame(width: 16) }
             Text(title)
         }
         .font(.body.weight(.semibold)).fixedSize()
@@ -76,16 +85,7 @@ struct PullActionButton: View {
         // Keep the adjacent paging controls stationary while status changes.
         .frame(minWidth: 154, minHeight: 28)
         .background(tint.opacity(0.12), in: Capsule())
-        .contentShape(Capsule())
-    }
-
-    @Environment(\.colorScheme) private var scheme
-    private func tint(_ target: MergeTarget) -> Color {
-        switch target.state {
-        case .ready: scheme == .dark ? .mint : SketchInk.after.accent
-        case .unstable, .conflicts: scheme == .dark ? .orange : SketchInk.before.accent
-        default: .primary
-        }
+        .contentShape(Rectangle())
     }
 }
 

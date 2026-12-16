@@ -37,6 +37,7 @@ final class Workspace {
     private(set) var filesError: String?
     private(set) var generationError: String?
     let questions = DiagramQuestions()
+    let tutor = TutorSession()
 
     var mode: VisualMode = .sketchbook {
         didSet { if oldValue != mode { stopGeneration() } }
@@ -44,6 +45,7 @@ final class Workspace {
     var harness: Harness {
         didSet {
             guard oldValue != harness else { return }
+            tutor.reset(keepOpen: true)
             stopGeneration()
             if !examplesOnly { defaults.set(harness.rawValue, forKey: "harness") }
         }
@@ -191,6 +193,7 @@ final class Workspace {
     }
 
     func select(_ pull: PullRequest?) {
+        tutor.reset()
         stopWaiting()
         statusTask?.cancel()
         statusTask = nil
@@ -292,6 +295,7 @@ final class Workspace {
     }
 
     func stop() {
+        tutor.reset()
         stopWaiting()
         inboxTask?.cancel()
         statusTask?.cancel()

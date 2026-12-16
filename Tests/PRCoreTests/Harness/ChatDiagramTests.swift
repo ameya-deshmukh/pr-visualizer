@@ -4,8 +4,8 @@ import Testing
 
 private let diagram = """
 {"title":"What happens to the edit?","takeaway":"A dirty tab keeps its text.","nodes":[
-{"kind":"decision","parent":0,"relation":"Start","title":"Check edits","detail":"Is Tab B dirty?","replies":[1]},
-{"kind":"outcome","parent":1,"relation":"Yes","title":"Keep text","detail":"Keep local changes.","replies":[2]}]}
+{"kind":"decision","parent":0,"drawing":"tabs","label":"Tab B","relation":"Start","title":"Check edits","detail":"Is Tab B dirty?","replies":[1]},
+{"kind":"outcome","parent":1,"drawing":"document","label":"Draft","relation":"Yes","title":"Keep text","detail":"Keep local changes.","replies":[2]}]}
 """
 
 private func exchange(_ number: Int) -> DiagramTurn {
@@ -35,7 +35,7 @@ private func exchange(_ number: Int) -> DiagramTurn {
     _ = try JSONSerialization.jsonObject(with: Data(ChatDiagram.schema.utf8))
     for (old, new) in [("\"parent\":1", "\"parent\":2"), ("\"parent\":0", "\"parent\":1"),
                        ("\"parent\":1", "\"parent\":0"), ("[2]", "[0]"), ("[2]", "[3]"), ("[1]", "[1,1]"),
-                       ("decision", "html"), ("Keep text", " "), ("\"Yes\"", "\"Yes\",\"url\":1")] {
+                       ("tabs", "custom"), ("Tab B", "a very long label"), ("decision", "html"), ("Keep text", " "), ("\"Yes\"", "\"Yes\",\"url\":1")] {
         let data = Data(diagram.replacingOccurrences(of: old, with: new).utf8)
         #expect(throws: HarnessError.self) { try ChatDiagram.decode(data, count: 2) }
     }

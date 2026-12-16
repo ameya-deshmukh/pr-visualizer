@@ -2,6 +2,7 @@ import PRCore
 import SwiftUI
 
 struct VisualizationCanvas: View {
+    @Environment(\.studio) private var studio
     let mode: VisualMode
     let visualization: Visualization
     let openFile: (String) -> Void
@@ -142,7 +143,7 @@ struct VisualizationCanvas: View {
                                     .frame(width: 56, alignment: .trailing)
                             }
                             .padding(.horizontal, 12).padding(.vertical, compact ? 6 : 12)
-                            .background(.indigo.opacity(row == position ? 0.11 : 0), in: .rect(cornerRadius: 10))
+                            .background(studio.accent.opacity(row == position ? 0.11 : 0), in: .rect(cornerRadius: 10))
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
@@ -168,13 +169,13 @@ struct VisualizationCanvas: View {
                                     connector(hidden: index == 0, filled: index <= selected)
                                     Text("\(index + 1)").font(.headline.monospacedDigit())
                                         .frame(width: 32, height: 32)
-                                        .foregroundStyle(index == selected ? .white : Color.primary)
-                                        .background(index == selected ? .indigo : .secondary.opacity(0.12), in: Circle())
+                                        .foregroundStyle(index == selected ? studio.onAccent : Color.primary)
+                                        .background(index == selected ? studio.accent : .secondary.opacity(0.12), in: Circle())
                                     connector(hidden: index == steps.count - 1, filled: index < selected)
                                 }
                                 if steps.count <= 5 {
                                     Text(steps[index].title).font(.callout.weight(.medium))
-                                        .foregroundStyle(index == selected ? Color.indigo : .secondary)
+                                        .foregroundStyle(index == selected ? studio.accent : .secondary)
                                         .multilineTextAlignment(.center)
                                         .fixedSize(horizontal: false, vertical: true)
                                         .padding(.horizontal, 4)
@@ -213,7 +214,7 @@ struct VisualizationCanvas: View {
     }
 
     private func connector(hidden: Bool, filled: Bool) -> some View {
-        Rectangle().fill(filled ? Color.indigo : .secondary.opacity(0.15))
+        Rectangle().fill(filled ? studio.accent : .secondary.opacity(0.15))
             .frame(height: 2).opacity(hidden ? 0 : 1)
     }
 }

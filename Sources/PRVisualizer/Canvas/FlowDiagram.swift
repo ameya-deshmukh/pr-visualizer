@@ -2,6 +2,7 @@ import PRCore
 import SwiftUI
 
 struct FlowDiagram: View {
+    @Environment(\.studio) private var studio
     let steps: [VisualStep]
     let selected: Int
     let select: (Int) -> Void
@@ -59,7 +60,7 @@ struct FlowDiagram: View {
                 }
                 context.fill(dots, with: .color(.primary.opacity(0.14)))
             }
-            .background(.indigo.opacity(0.025))
+            .background(studio.accent.opacity(0.025))
         }
     }
 
@@ -72,8 +73,8 @@ struct FlowDiagram: View {
                 Text("\(index + 1)")
                     .font(.system(size: 14, weight: .semibold, design: .rounded))
                     .frame(width: 26, height: 26)
-                    .foregroundStyle(active ? .white : .indigo)
-                    .background(active ? .white.opacity(0.2) : .indigo.opacity(0.11), in: Circle())
+                    .foregroundStyle(active ? studio.onAccent : studio.accent)
+                    .background(active ? studio.onAccent.opacity(0.10) : studio.accent.opacity(0.11), in: Circle())
                 VStack(alignment: .leading, spacing: 5) {
                     Text(step.title)
                         .font(.system(size: 14, weight: .semibold, design: .rounded))
@@ -86,16 +87,16 @@ struct FlowDiagram: View {
                                 Text("+\(step.files.count - 1)").fixedSize()
                             }
                         }
-                        .font(.caption).foregroundStyle(active ? .white.opacity(0.85) : .secondary)
+                        .font(.caption).foregroundStyle(active ? studio.onAccent : .secondary)
                     }
                 }
             }
-            .foregroundStyle(active ? .white : Color.primary)
+            .foregroundStyle(active ? studio.onAccent : Color.primary)
             .padding(.horizontal, 12).padding(.vertical, 16)
             .frame(width: width, alignment: .leading)
-            .background(active ? .indigo : Color(nsColor: .controlBackgroundColor), in: shape)
+            .background(active ? studio.accent : Color(nsColor: .controlBackgroundColor), in: shape)
             .overlay(shape.strokeBorder(.primary.opacity(0.10)))
-            .shadow(color: active ? .indigo.opacity(0.24) : .black.opacity(0.07), radius: 5, y: 3)
+            .shadow(color: active ? studio.accent.opacity(0.24) : .black.opacity(0.07), radius: 5, y: 3)
             .contentShape(shape)
         }
         .buttonStyle(.plain)
@@ -112,7 +113,7 @@ struct FlowDiagram: View {
                 for input in step.dependsOn {
                     guard let source = frames[input] else { continue }
                     let active = index == selected || input == selected
-                    let color = active ? Color.indigo : .secondary.opacity(0.6)
+                    let color = active ? studio.accent : .secondary.opacity(0.6)
                     let start = CGPoint(x: source.maxX, y: source.midY)
                     let end = CGPoint(x: target.minX - 2, y: target.midY)
                     let middle = (start.x + end.x) / 2

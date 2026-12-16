@@ -8,6 +8,7 @@ struct PRVisualizerApp: App {
     @State private var showingInbox = false
     @State private var returnToInbox = false
     @State private var managing = false
+    @State private var styling = false
     @State private var guide: GuidePage?
     @State private var action: ActionRequest?
     @AppStorage("sidebarOnRight") private var onRight = false
@@ -79,8 +80,7 @@ struct PRVisualizerApp: App {
                 }
             }
             .frame(minWidth: 960, minHeight: 620)
-            .tint(state.mode.illustrated ? SketchInk.after.accent : .indigo)
-            .sheet(isPresented: $managing) { Connections(state: state).tint(.indigo) }
+            .sheet(isPresented: $managing) { Connections(state: state) }
             .sheet(item: $guide) { page in Guide(page: page) }
             .sheet(item: $action) { request in
                 PullActionSheet(state: state, target: request.target)
@@ -91,9 +91,6 @@ struct PRVisualizerApp: App {
                         Button("Toggle sidebar", systemImage: onRight ? "sidebar.right" : "sidebar.left") {
                             hidden.toggle()
                         }.help("Toggle sidebar (⌃⌘S)")
-                        Menu("Layout", systemImage: "rectangle.split.2x1") {
-                            layout
-                        }.help("Sidebar position")
                     }
                     Button(action: toggleInbox) {
                         Label(showingInbox ? "Visualizer" : "Agent Inbox", systemImage: showingInbox ? "chevron.left" : "tray.full")
@@ -111,8 +108,15 @@ struct PRVisualizerApp: App {
                     #endif
                 }
                 ToolbarItem(placement: .primaryAction) {
+                    Button("Appearance", systemImage: "paintpalette") { styling.toggle() }
+                        .help("Appearance and layout (⌥⌘,)")
+                        .disabled(state.applying || session?.preview != nil)
+                        .popover(isPresented: $styling, arrowEdge: .bottom) { AppearanceOptions() }
+                }
+                ToolbarItem(placement: .primaryAction) {
                     Button("Setup and examples", systemImage: "questionmark.circle") { guide = .setup }
                         .help("Check setup, try sample PRs and view shortcuts")
+                        .disabled(session?.preview != nil)
                 }
                 ToolbarItem(placement: .primaryAction) {
                     Button(state.isSample ? "Connect GitHub" : "Repositories", systemImage: "folder.badge.gearshape") {
@@ -121,6 +125,7 @@ struct PRVisualizerApp: App {
                     .help(state.isSample ? "Connect GitHub" : "Manage repositories").disabled(session?.preview != nil)
                 }
             }
+            .modifier(StudioScope())
             .onChange(of: onRight) { hidden = false }
             .onChange(of: [state.source?.rawValue ?? "", state.account] + state.repositories) {
                 session?.stop()
@@ -149,6 +154,8 @@ struct PRVisualizerApp: App {
                 Link("Release Notes", destination: ProjectLinks.releases)
             }
             CommandGroup(after: .sidebar) {
+                Button("Appearance…") { styling.toggle() }.keyboardShortcut(",", modifiers: [.option, .command])
+                    .disabled(state.applying || session?.preview != nil)
                 Button(showingInbox ? "Back to Visualizer" : "Agent Inbox", action: toggleInbox)
                     .keyboardShortcut("i").disabled(state.applying || session?.preview != nil)
                 layout

@@ -4,6 +4,7 @@ import SwiftUI
 struct PatchViewer: View {
     let files: [ChangedFile]
     @State var selected: ChangedFile
+    var citation: PatchReference? = nil
     @Environment(\.dismiss) private var dismiss
 
     private func tint(for line: String) -> Color {
@@ -24,18 +25,25 @@ struct PatchViewer: View {
             }.padding(16)
             Divider()
             if let patch = selected.patch, !patch.isEmpty {
-                ScrollView([.horizontal, .vertical]) {
-                    LazyVStack(alignment: .leading, spacing: 0) {
-                        let lines = patch.components(separatedBy: "\n")
-                        ForEach(lines.indices, id: \.self) { index in
-                            let line = lines[index]
-                            Text(verbatim: line.isEmpty ? " " : line)
-                                .font(.system(size: 12, design: .monospaced))
-                                .textSelection(.enabled)
-                                .padding(.horizontal, 14).padding(.vertical, 3)
-                                .frame(minWidth: 780, alignment: .leading)
-                                .background(tint(for: line).opacity(0.11))
+                let anchor = citation?.offset(in: selected)
+                ScrollViewReader { reader in
+                    ScrollView([.horizontal, .vertical]) {
+                        LazyVStack(alignment: .leading, spacing: 0) {
+                            let lines = patch.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n")
+                            ForEach(lines.indices, id: \.self) { index in
+                                let line = lines[index]
+                                Text(verbatim: line.isEmpty ? " " : line)
+                                    .font(.system(size: 12, design: .monospaced))
+                                    .textSelection(.enabled)
+                                    .padding(.horizontal, 14).padding(.vertical, 3)
+                                    .frame(minWidth: 780, alignment: .leading)
+                                    .background(index == anchor ? Color.yellow.opacity(0.28) : tint(for: line).opacity(0.11))
+                                    .id(index)
+                            }
                         }
+                    }
+                    .onAppear {
+                        if let anchor { reader.scrollTo(anchor, anchor: UnitPoint(x: 0, y: 0.5)) }
                     }
                 }.id(selected.id)
             } else {
@@ -45,6 +53,9 @@ struct PatchViewer: View {
             Divider()
             HStack {
                 Text(selected.status.capitalized)
+                if let citation, citation.offset(in: selected) != nil {
+                    Text("Line \(citation.line) highlighted")
+                }
                 Spacer()
                 Text("Patch excerpts are limited to \(PatchLimits.perFile / 1024) KiB per file and \(PatchLimits.perPull / 1024) KiB per PR.")
             }.font(.caption).foregroundStyle(.secondary).padding(12)

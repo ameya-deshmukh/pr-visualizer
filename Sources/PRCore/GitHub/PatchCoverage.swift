@@ -43,7 +43,7 @@ package struct PatchCoverage: Equatable, Sendable {
         struct Report: Decodable {
             let version, number, run, attempt: Int
             let repository, head: String
-            let files: [String: [Int: Int]]
+            let files: [String: [Int: UInt64]]
         }
         guard let measurement = try? JSONDecoder().decode(Report.self, from: report),
               measurement.version == 1, measurement.repository == pull.repository,
@@ -51,7 +51,7 @@ package struct PatchCoverage: Equatable, Sendable {
               measurement.run == run, measurement.attempt == attempt,
               !measurement.files.isEmpty, measurement.files.allSatisfy({ path, counts in
                   path.hasPrefix("Sources/") && !path.split(separator: "/").contains("..") &&
-                  counts.allSatisfy { $0.key > 0 && $0.value >= 0 }
+                  counts.keys.allSatisfy { $0 > 0 }
               }) else { throw GitHubFailure("The coverage report doesn’t match this review.") }
 
         var total = 0, hits = 0, misses = 0
@@ -63,7 +63,8 @@ package struct PatchCoverage: Equatable, Sendable {
             total += file.additions
             guard let counts = measurement.files[file.path] else { continue }
             for line in file.addedLines {
-                guard let count = counts[line] else { continue }
+                // LCOV can export wrapped counters near UInt64.max. Leave only that line unmeasured.
+                guard let count = counts[line], count <= UInt64(Int64.max) else { continue }
                 if count > 0 { hits += 1 }
                 else {
                     uncovered[file.path, default: []].append(line)

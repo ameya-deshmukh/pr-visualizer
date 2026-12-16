@@ -43,6 +43,13 @@ struct PatchCoverageTests {
         }
     }
 
+    @Test func wrappedCountersPreserveNeighboringHitsAndMisses() throws {
+        let content = report.replacingOccurrences(of: #""2":8"#, with: #""2":8,"3":18446744073709551615"#)
+        let result = try PatchCoverage(report: Data(content.utf8), pull: pull, files: [file(diff)], run: 99, attempt: 2)
+        #expect(result.executed == 1 && result.missed == 1 && result.unknown == 1)
+        #expect(result.missedLines == ["Sources/App.swift": [10]])
+    }
+
     @Test func rejectOtherRevisionsAndInvalidHits() {
         for old in ["abc", "org/app", "12", "99", #""attempt":2"#, #""2":8"#] {
             let invalid = report.replacingOccurrences(of: old, with: old == #""2":8"# ? #""2":-1"# : "0")

@@ -1,8 +1,26 @@
-# A review in pictures
+# superagent in pictures
 
 [Home](../README.md) · [User guide](guide.md) · [Five views](#sketchbook) · [Inside a component](#inside-a-component) · [Questions](#questions) · [Review queue](#review-queue) · [Setup](#setup)
 
-The examples use fictional repositories, people and changes. Try the same draft sync PR in **Help → Explore Sample PRs**. Each diagram links back to the code that supports it.
+The examples use fictional repositories, people and changes. Try the draft sync PR in **Help → Explore Sample PRs**. GitHub responses, review previews and coverage in these examples are simulated.
+
+## Agent Inbox
+
+Press **⌘I**. The author says two tabs can save in the same millisecond. The change passed CI, but the coverage report shows a missed line in the receiving tab. Open that line and check how the editor handles equal timestamps.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/inbox-pilot-dark.webp"><img src="images/inbox-pilot-light.webp" width="100%" alt="Five PRs in the queue. The selected PR has two citations and a missed line."></picture>
+
+| Find an action with ⌘K | Choose a view with V |
+| --- | --- |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="images/inbox-commands-dark.webp"><img src="images/inbox-commands-light.webp" alt="Keyboard commands for moving, reviewing and viewing evidence."></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="images/inbox-styles-dark.webp"><img src="images/inbox-styles-light.webp" alt="Five visual styles and their number keys."></picture> |
+
+## Appearance
+
+**⌥⌘,** opens [Appearance](guide.md#personalize-the-workspace). Compare the same inbox with a compact right sidebar in Iris and a frosted left sidebar in Lagoon.
+
+| Compact · Iris | Frost · Lagoon |
+| --- | --- |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="images/compact-dark.webp"><img src="images/compact-light.webp" alt="Iris accent and a compact sidebar on the right."></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="images/frost-dark.webp"><img src="images/frost-light.webp" alt="Frosted controls with the Lagoon accent."></picture> |
 
 ## Sketchbook
 
@@ -76,6 +94,8 @@ A second example follows a PDF preview job that arrives after its browser sessio
 
 ### Chat diagrams
 
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/chat-dark.webp"><img src="images/chat-light.webp" width="100%" alt="A diagram of the reply separates saved updates from an unsaved Friday edit."></picture>
+
 Choose [**Visualize chat**](guide.md#visualize-a-chat) to follow the conversation in its own window. In the tab-sync example, the diagram might show two paths. **Apply Tuesday** shows what happens when Tab B has no pending edits. **Keep Friday** shows why the same incoming change leaves a local draft alone. Select the decision to read the replies behind it.
 
 Try the [checkout example](guide.md#ask-for-a-concrete-example) to put that decision in context. Switch from Sketchbook to Eagle’s Eye mid-playback to follow the same step in a different view.
@@ -111,6 +131,12 @@ Move between filtered PRs with **⌘[** and **⌘]**. The toolbar action follows
 For a supported same-repository conflict, review the [data sent to Codex](guide.md#work-through-a-pr-queue). Here, two branches add different settings. Compare each side with the suggested replacement. **Push resolution** requires a separate confirmation. A squash merge is a separate action too.
 
 ![One side adds retries and the other adds a timeout. The Codex proposal keeps both properties.](images/codex-preview.png)
+
+### When GitHub is slow
+
+**Stop waiting** releases the sheet. GitHub may still finish the request. Refresh and check the remote PR before deciding what to do next.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="images/waiting-dark.png"><img src="images/waiting-light.png" width="580" alt="A simulated request is in progress with Stop waiting available."></picture>
 
 ## Setup
 

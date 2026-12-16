@@ -77,9 +77,8 @@ struct AgentInboxView: View {
                         session.preview = nil
                         session.confirm(reviewed)
                     }
-                    .background(Color(nsColor: .windowBackgroundColor), in: RoundedRectangle(cornerRadius: 18))
-                    .overlay(RoundedRectangle(cornerRadius: 18).stroke(.primary.opacity(0.14)))
-                    .shadow(color: .black.opacity(0.25), radius: 22, y: 8)
+                    .studioPanel(cornerRadius: 22)
+                    .compositingGroup().shadow(color: .black.opacity(0.25), radius: 22, y: 8)
                     .accessibilityAddTraits(.isModal)
                 }
             }

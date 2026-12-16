@@ -8,7 +8,7 @@ struct ReviewComposer: View {
     @State private var editor: ReviewEditor
     @FocusState private var editingNote: Bool
     let cancel: () -> Void
-    @Environment(\.colorScheme) private var scheme
+    @Environment(\.studio) private var studio
 
     init(draft: ReviewDraft, stillCurrent: Bool, cancel: @escaping () -> Void, submit: @escaping (ReviewDraft) -> Void) {
         self.draft = draft
@@ -18,12 +18,12 @@ struct ReviewComposer: View {
         _editor = State(initialValue: ReviewEditor(draft))
     }
 
-    private var accent: Color { scheme == .dark ? .mint : SketchInk.after.accent }
+    private var accent: Color { studio.accent }
     private var pull: PullRequest { draft.pull }
 
     var body: some View {
         let issue = editor.issue(stillCurrent: stillCurrent)
-        VStack(alignment: .leading, spacing: 15) {
+        VStack(alignment: .leading, spacing: studio.compact ? 12 : 16) {
             header
             if draft.verdict == .changes { reasons }
             VStack(alignment: .leading, spacing: 6) {
@@ -32,15 +32,16 @@ struct ReviewComposer: View {
                           text: $editor.note, axis: .vertical)
                     .disabled(editor.needsReason)
                     .textFieldStyle(.plain).lineLimit(3, reservesSpace: true).focused($editingNote)
-                    .padding(10).background(.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 8))
-                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(editingNote ? accent : .secondary.opacity(0.32)))
+                    .padding(12).background(.primary.opacity(0.035), in: .rect(cornerRadius: 12))
+                    .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(editingNote ? accent : .secondary.opacity(0.32)))
                     .accessibilityLabel("Review note")
             }
             preview
             Divider()
             HStack(spacing: 9) {
                 if let issue {
-                    Text(verbatim: issue).font(.callout).foregroundStyle(stillCurrent ? Color.secondary : .orange)
+                    Text(verbatim: issue).font(.callout)
+                        .foregroundStyle(stillCurrent ? Color.secondary : StudioAccent.orange.color(dark: studio.dark))
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
@@ -50,11 +51,11 @@ struct ReviewComposer: View {
                 } label: {
                     HStack(spacing: 8) {
                         Text(verbatim: editor.action)
-                        Text("⌘↩").opacity(0.8).accessibilityHidden(true)
+                        InboxShortcut(key: "⌘↩").accessibilityHidden(true)
                     }.fixedSize()
                 }
                 .keyboardShortcut(.return, modifiers: .command)
-                .buttonStyle(PrimaryActionStyle(accent: SketchInk.after.accent))
+                .buttonStyle(PrimaryActionStyle(accent: accent, foreground: studio.onAccent))
                 .disabled(issue != nil || editor.submitted)
             }
         }
@@ -66,16 +67,17 @@ struct ReviewComposer: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 7) {
             HStack {
-                Text(verbatim: draft.verdict.rawValue).font(.title2.bold())
+                Text(verbatim: draft.verdict.rawValue).font(.system(size: 20, weight: .semibold))
+                    .accessibilityAddTraits(.isHeader)
                 if draft.event == "COMMENT", draft.verdict != .comment {
                     Text("Comment only").font(.callout.weight(.medium)).foregroundStyle(accent)
                         .padding(.horizontal, 8).padding(.vertical, 3).background(accent.opacity(0.1), in: Capsule())
                 }
                 Spacer()
-                Text(verbatim: "@\(draft.account)").foregroundStyle(.secondary).lineLimit(1)
+                Text(verbatim: "@\(draft.account)").foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
             }
-            Text(verbatim: "\(pull.repository)  #\(pull.number)").font(.callout.weight(.medium)).foregroundStyle(.secondary)
-                .lineLimit(1).truncationMode(.middle)
+            Text(verbatim: "\(pull.repository)  #\(pull.number)").font(.callout.weight(.medium)).foregroundStyle(accent)
+                .lineLimit(1).truncationMode(.middle).help(pull.id)
             Text(verbatim: pull.title).font(.headline).lineLimit(2).help(pull.title)
             HStack(spacing: 8) {
                 branch(pull.head, pull.headSHA)
@@ -104,13 +106,14 @@ struct ReviewComposer: View {
                         Task { @MainActor in editingNote = true }
                     } label: {
                         HStack(spacing: 4) {
-                            Text("\(index + 1)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                            InboxShortcut(key: String(index + 1)).foregroundStyle(.secondary)
                             Text(verbatim: reason.rawValue)
                         }
                         .font(.callout.weight(.medium)).foregroundStyle(chosen ? accent : Color.primary)
-                        .fixedSize().padding(.horizontal, 9)
-                        .frame(maxWidth: .infinity, minHeight: 28)
-                        .background(chosen ? accent.opacity(0.14) : .primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 7))
+                        .fixedSize().padding(.horizontal, 5)
+                        .frame(maxWidth: .infinity, minHeight: studio.compact ? 28 : 32)
+                        .background(chosen ? accent.opacity(0.10) : .primary.opacity(0.04), in: .rect(cornerRadius: 10))
+                        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(chosen ? accent.opacity(0.6) : .clear))
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -133,8 +136,8 @@ struct ReviewComposer: View {
                 Text(verbatim: editor.preview.body).textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(height: 66).padding(10)
-            .background(accent.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+            .frame(height: 66).padding(12)
+            .background(accent.opacity(0.06), in: .rect(cornerRadius: 12))
         }
     }
 }

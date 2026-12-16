@@ -82,6 +82,13 @@ final class Workspace {
             self.source = source
             account = name
             repositories = defaults.stringArray(forKey: "repositories") ?? []
+            let oldPilot = "ameya-deshmukh/pr-visualizer"
+            if repositories.contains(where: { $0.lowercased() == oldPilot }) {
+                repositories.removeAll { [oldPilot, CoverageClient.pilot].contains($0.lowercased()) }
+                repositories.append(CoverageClient.pilot)
+                repositories.sort()
+                defaults.set(repositories, forKey: "repositories")
+            }
         }
     }
 

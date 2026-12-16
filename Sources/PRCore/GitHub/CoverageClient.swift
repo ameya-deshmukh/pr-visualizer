@@ -2,7 +2,7 @@ import CryptoKit
 import Foundation
 
 package enum CoverageClient {
-    private static let pilot = "ameya-deshmukh/pr-visualizer"
+    package static let pilot = "ameya-deshmukh/superagent"
     private static let archiveLimit = 1_048_576
     private static let unavailable = GitHubFailure("Coverage unavailable. Check the workflow and Actions read access.")
 
@@ -77,7 +77,7 @@ package enum CoverageClient {
         defer { session.invalidateAndCancel() }
         var request = URLRequest(url: url)
         request.setValue("Bearer \(try GitHubToken.checked(GitHubToken.read()))", forHTTPHeaderField: "Authorization")
-        request.setValue("PR-Visualizer", forHTTPHeaderField: "User-Agent")
+        request.setValue("superagent", forHTTPHeaderField: "User-Agent")
         try Task.checkCancellation()
         let (stream, response) = try await session.bytes(for: request)
         guard (response as? HTTPURLResponse)?.statusCode == 200,

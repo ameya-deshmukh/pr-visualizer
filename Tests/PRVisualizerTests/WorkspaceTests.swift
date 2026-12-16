@@ -5,6 +5,25 @@ import Testing
 
 @MainActor
 struct WorkspaceTests {
+    @Test func renamedPilotPreservesAccountAndOtherRepositories() {
+        let suite = UUID().uuidString
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set(GitHubSource.cli.rawValue, forKey: "connection")
+        defaults.set("someone", forKey: "login")
+        let old = "ameya-deshmukh/PR-Visualizer"
+        let other = "another/pr-visualizer"
+        for names in [[old, other], [other, old, CoverageClient.pilot], [other]] {
+            defaults.set(names, forKey: "repositories")
+            let expected = names.contains(old) ? [CoverageClient.pilot, other] : [other]
+            let state = Workspace(defaults: defaults)
+            #expect(state.account == "someone" && state.source == .cli)
+            #expect(state.repositories == expected)
+            #expect(defaults.stringArray(forKey: "repositories") == expected)
+            #expect(!state.refreshing)
+        }
+    }
+
     @Test func previewHasGroundedFilesAndNoAutomaticGeneration() {
         let state = Workspace(defaults: UserDefaults(suiteName: UUID().uuidString)!)
         state.refresh()

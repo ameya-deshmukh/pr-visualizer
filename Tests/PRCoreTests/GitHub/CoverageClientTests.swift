@@ -4,7 +4,7 @@ import Testing
 @testable import PRCore
 
 struct CoverageClientTests {
-    private let repository = "ameya-deshmukh/pr-visualizer"
+    private let repository = "ameya-deshmukh/superagent"
     private let sha = String(repeating: "b", count: 40)
     private var pull: PullRequest {
         .init(repository: repository, number: 2, title: "", author: "dev", base: "main", head: "work",

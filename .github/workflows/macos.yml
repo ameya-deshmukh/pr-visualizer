@@ -32,7 +32,7 @@ jobs:
         run: Scripts/package-dmg
 
   coverage:
-    if: github.event_name == 'pull_request' && github.repository == 'ameya-deshmukh/pr-visualizer' && github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name == 'pull_request' && github.repository == 'ameya-deshmukh/superagent' && github.event.pull_request.head.repo.full_name == github.repository
     name: Measure PR head coverage
     runs-on: macos-15
     timeout-minutes: 15

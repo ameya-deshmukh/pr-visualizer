@@ -30,6 +30,25 @@ private let trace = """
     #expect(route.cards[1].scene == map.scenes[2])
 }
 
+@Test func playbackKeepsAlternativeOutcomesSeparateAndReplaysTheSelectedPath() throws {
+    let route = ChatMap(try ChatDiagram.decode(Data(graph.utf8), count: 1)).route()
+    #expect(ChatPlayback(route).trail == [0, 1])
+    var track = ChatPlayback(route, through: 2)
+    #expect(track.finished && track.trail == [0, 2])
+    track.toggle()
+    #expect(track.running && track.current == 0)
+    track.toggle()
+    track.advance()
+    #expect(!track.running && track.current == 0)
+    track.toggle()
+    track.advance()
+    #expect(track.finished && !track.running && track.current == 2)
+    track.seek(-5)
+    #expect(track.current == 0)
+    track.seek(9)
+    #expect(track.current == 2)
+}
+
 @Test @MainActor func examplesRespectTheSnapshotAndCancelWithThePanel() async throws {
     let suite = UUID().uuidString
     let defaults = try #require(UserDefaults(suiteName: suite))

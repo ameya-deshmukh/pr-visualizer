@@ -2,15 +2,18 @@ import Foundation
 
 package extension ChangedFile {
     /// Return only complete, count-checked head-side coordinates for GitHub's unified diff.
-    var addedLines: [Int] {
-        guard let patch, additions > 0 else { return [] }
+    var addedLines: [Int] { addedRows.keys.sorted() }
+
+    var addedRows: [Int: Int] {
+        guard let patch, additions > 0 else { return [:] }
         var before = 0, after = 0, next = 0, removed = 0
-        var lines: [Int] = []
-        for row in patch.replacingOccurrences(of: "\r\n", with: "\n").split(separator: "\n") {
+        var lines: [Int: Int] = [:]
+        for (offset, row) in patch.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n").enumerated() {
+            if row.isEmpty { continue }
             if let header = row.prefixMatch(of: /@@ -[0-9]+(?:,([0-9]+))? \+([0-9]+)(?:,([0-9]+))? @@/) {
                 guard before == 0, after == 0, let old = Int(header.1 ?? "1"),
                       let start = Int(header.2), let new = Int(header.3 ?? "1"),
-                      start >= next, start <= Int32.max, start > 0 || new == 0 else { return [] }
+                      start >= next, start <= Int32.max, start > 0 || new == 0 else { return [:] }
                 before = old
                 after = new
                 next = start
@@ -18,16 +21,16 @@ package extension ChangedFile {
             }
             if row == #"\ No newline at end of file"# { continue }
             switch row.first {
-            case "+": lines.append(next)
+            case "+": lines[next] = offset
             case "-": removed += 1
             case " ": break
-            default: return []
+            default: return [:]
             }
             if row.first != "+" { before -= 1 }
             if row.first != "-" { after -= 1; next += 1 }
-            guard before >= 0, after >= 0 else { return [] }
+            guard before >= 0, after >= 0 else { return [:] }
         }
-        guard before == 0, after == 0, lines.count == additions, removed == deletions else { return [] }
+        guard before == 0, after == 0, lines.count == additions, removed == deletions else { return [:] }
         return lines
     }
 }

@@ -10,22 +10,7 @@ package struct PatchReference: Codable, Hashable, Sendable {
     }
 
     package func offset(in file: ChangedFile) -> Int? {
-        guard path == file.path, line > 0, let patch = file.patch else { return nil }
-        var next = 0, end = 0
-        for (index, row) in patch.components(separatedBy: "\n").enumerated() {
-            if row.hasPrefix("@@") {
-                guard let header = row.firstMatch(of: /^@@ -[0-9]+(?:,[0-9]+)? \+([0-9]+)(?:,([0-9]+))? @@/),
-                      let start = Int(header.1), let count = Int(header.2 ?? "1"),
-                      start > 0, count >= 0, start <= Int.max - count else { return nil }
-                next = start
-                end = start + count
-            } else if row.hasPrefix("+") || row.hasPrefix(" ") {
-                guard next < end else { return nil }
-                if next == line && row.hasPrefix("+") { return index }
-                next += 1
-            } else if !row.hasPrefix("-") && !row.hasPrefix("\\") && !row.isEmpty { return nil }
-        }
-        return nil
+        path == file.path ? file.addedRows[line] : nil
     }
 }
 

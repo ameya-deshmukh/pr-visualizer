@@ -68,6 +68,7 @@ final class ChatExploration {
                 let exchange = Exchange(prompt: prompt, example: result, ending: ending, previous: prior?.id)
                 examples.append(exchange)
                 show(exchange)
+                workspace.diagrams.didGenerate(in: workspace, chat: true)
                 draft = ""
             } catch {
                 if !Task.isCancelled, chat.picture?.exploration === self { self.error = error.localizedDescription }

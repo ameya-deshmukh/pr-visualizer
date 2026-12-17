@@ -7,6 +7,7 @@ import PRCore
 final class Workspace {
     private(set) var source: GitHubSource?
     private(set) var account = ""
+    private(set) var changedAccount = false
     private(set) var avatarURL: URL?
     private(set) var repositories: [String] = []
     private(set) var pulls: [PullRequest] = []
@@ -37,6 +38,7 @@ final class Workspace {
     private(set) var filesError: String?
     private(set) var generationError: String?
     let questions = DiagramQuestions()
+    let diagrams: DiagramSaving
     let tutor = TutorSession()
     var expandedPane: ReviewPane?
 
@@ -70,8 +72,10 @@ final class Workspace {
     private var generationTask: Task<Void, Never>?
 
     init(defaults: UserDefaults = .standard, runner: HarnessClient = HarnessClient(), examplesOnly: Bool = false,
+         archive: DiagramArchive = .shared,
          client: @escaping (GitHubSource) -> GitHubClient = GitHubClient.init(source:)) {
         self.defaults = defaults
+        self.diagrams = DiagramSaving(defaults, archive: archive)
         self.examplesOnly = examplesOnly
         self.runner = runner
         self.client = client
@@ -106,6 +110,7 @@ final class Workspace {
         unconfirmedPull = nil
         source = connection
         account = login
+        changedAccount = false
         repositories = names.sorted()
         defaults.set(connection?.rawValue, forKey: "connection")
         defaults.set(login, forKey: "login")
@@ -135,6 +140,7 @@ final class Workspace {
             do {
                 let profile = try await service.profile()
                 try Task.checkCancellation()
+                changedAccount = profile.login != account
                 guard profile.login == account else {
                     unconfirmedPull = nil
                     actionNotice = nil
@@ -281,6 +287,7 @@ final class Workspace {
                 try Task.checkCancellation()
                 guard pull.sameContent(as: selected) else { return }
                 responses[mode, default: [:]][harness] = output
+                diagrams.didGenerate(in: self)
             } catch {
                 if !Task.isCancelled { generationError = error.localizedDescription }
             }

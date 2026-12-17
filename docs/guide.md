@@ -16,7 +16,7 @@ Select a file link to inspect its patch. The file list before generation compare
 
 ## Install or build
 
-Releases through 0.11.0 use the earlier name. Build from source for the inbox and appearance controls.
+Upgrading from PR Visualizer? Quit the old app before replacing it. Your preferences carry over. Open chats and lessons end when you quit.
 
 Download the Apple silicon DMG and SHA256SUMS from the [latest release](https://github.com/ameya-deshmukh/superagent/releases/latest). In the folder containing both files, run `shasum -a 256 -c SHA256SUMS` and check for `OK`. Open the disk image and drag the app to Applications. The current app uses an ad-hoc signature. It lacks a Developer ID signature and Apple notarization, so macOS may block it.
 
@@ -117,6 +117,20 @@ Press **T** in Agent Inbox or **⌥⌘T** in a review. Pick **Whole PR** or poin
 
 Each topic keeps its own draft and progress. Use the topic menu to return to a previous one. **Chat** opens the current question in a separate composer when no thread is open. You decide whether to send it. The tutor stays available across style changes. Hiding it cancels pending work. Changing PRs, revisions or providers, or quitting, clears lessons.
 
+## Revise a diagram
+
+Use the field below a PR diagram to ask for a specific change. For example, enter “Show what happens if Tab B is offline when Tab A saves Tuesday.” Press **Return** or choose **Update diagram**. To ask a question while keeping the picture as it is, use chat.
+
+The selected CLI receives your instruction, the current diagram and the usual PR evidence for that style. The app leaves out chat messages, their screenshots and tutor answers. The previous picture stays visible while you wait. **Undo diagram edit** restores the last version without another model request.
+
+## Save a diagram
+
+For a connected PR, open **History** in the review or use the clock in the chat diagram window. Choose **Save snapshot** to keep the current picture. **Auto-save for this PR** is off by default. Turn it on to keep future completed PR and chat diagrams for that PR.
+
+Open **File → Diagram History…** (⇧⌘D) to revisit a saved image, including one from a closed PR in a selected repository. Pick a PR, filter by revision or chat and choose a timestamp. You can zoom, copy or delete a snapshot. Each PNG captures a single view. It cannot restore a conversation, resume playback or reopen an editable diagram.
+
+Saved images may show private project details. They remain on this Mac after you disconnect. Each PR can hold up to 60 snapshots or 128 MiB, whichever comes first. If history fills up, delete an older snapshot to make room.
+
 ## Ask about a diagram
 
 Click a drawing in Sketchbook, or double-click a word or drag across a phrase in the diagram's explanation. In Change map, Impact and Walkthrough, you can also select a step and click **Explain**, or right-click it for the same action.
@@ -194,12 +208,13 @@ Sign into Codex with `codex login` or Claude Code with `claude auth login`. The 
 | ⌘ [ / ⌘ ] | Previous or next matching PR in any style |
 | ⌃ ⌘ S | Toggle the sidebar |
 | ⌘ D | Inspect changed files |
+| ⇧ ⌘ D | [Open Diagram History](#save-a-diagram) |
 | ⌥ ⌘ E | Open, resume or hide a diagram thread |
 | ⌥ ⌘ T | Open or hide the Socratic tutor |
 | ⌥ ⌘ G | Visualize the current chat or reopen its diagram |
 | ⌥ ⌘ K | In Eagle’s Eye, pick an item to ask about. Return chooses the current item and Escape cancels. |
 | ⌘ V | Paste text or attach a screenshot in the Codex question field |
-| ⌘ Return | Confirm a review in the inbox composer. In a review, send a tutor answer or chat question from its field. With both panels closed, generate the selected view. |
+| ⌘ Return | Confirm a review in the inbox composer. In the visualizer, submit the focused diagram edit, tutor answer or chat question. With the panels closed and the edit field unfocused, generate the selected view. |
 | ⌘ 0 / ⌘ 1 | In Eagle’s Eye, show the system or zoom into the active component |
 | ⌥ ← / → | Move between PRs in Sketchbook, operations in Eagle’s Eye or steps in other styles |
 | ⌥ ⌘ P | Play, pause, resume or replay a sketch or Eagle’s Eye scenario |

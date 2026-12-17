@@ -100,6 +100,8 @@ Choose [**Visualize chat**](guide.md#visualize-a-chat) to follow the conversatio
 
 Try the [checkout example](guide.md#ask-for-a-concrete-example) to put that decision in context. Switch from Sketchbook to Eagle’s Eye mid-playback to follow the same step in a different view.
 
+Want to compare both pictures later? Use the clock in the chat diagram window to [save a snapshot](guide.md#save-a-diagram) of each style. Press **⇧⌘D** to see them together in the same thread.
+
 <details>
 <summary>Earlier design · Single-question preview</summary>
 
@@ -123,6 +125,8 @@ Move between filtered PRs with **⌘[** and **⌘]**. The toolbar action follows
 | Pending or failing checks | Blocked merge |
 | --- | --- |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="images/unstable-dark.png"><img src="images/unstable-light.png" width="100%" alt="A warning suggests reviewing pending or failing checks on GitHub."></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="images/blocked-dark.png"><img src="images/blocked-light.png" width="100%" alt="A blocked merge links to GitHub for required checks or approvals."></picture> |
+
+The screenshots above show earlier versions of the status sheet. In 0.12.0, **Inspect failed check** can show the first failure and its location. The [inbox](agent-inbox.md#review-a-change) also shows requested reviews and offers **Mark ready** on eligible drafts.
 
 ### Resolve a conflict
 

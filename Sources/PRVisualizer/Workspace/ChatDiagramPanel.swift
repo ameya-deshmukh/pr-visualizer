@@ -49,6 +49,7 @@ struct VisualizeChatButton: View {
         window.hidesOnDeactivate = false
         window.worksWhenModal = true
         let content = ChatDiagramPanel(workspace: workspace, window: window).modifier(StudioScope())
+            .overlay { ResizeCursors.windowFrame.ignoresSafeArea().allowsHitTesting(false) }
         window.contentViewController = NSHostingController(rootView: content)
         window.contentMinSize = PaneSize.diagramMinimum
         let screen = NSApp.keyWindow?.screen ?? NSScreen.main

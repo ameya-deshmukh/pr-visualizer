@@ -91,6 +91,7 @@ struct PRVisualizerApp: App {
                 }
             }
             .frame(minWidth: 960, minHeight: 620)
+            .overlay { ResizeCursors.windowFrame.ignoresSafeArea().allowsHitTesting(false) }
             .sheet(isPresented: $managing) { Connections(state: state) }
             .sheet(isPresented: $diagramHistory) { DiagramLibrary(workspace: state) }
             .sheet(item: $guide) { page in Guide(page: page) }

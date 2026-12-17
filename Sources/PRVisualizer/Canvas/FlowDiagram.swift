@@ -7,6 +7,7 @@ struct FlowDiagram: View {
     let selected: Int
     let select: (Int) -> Void
     let explain: (Int) -> Void
+    var exporting = false
 
     // References point backward, so one pass places each step after all its inputs.
     private var depths: [Int] {
@@ -18,34 +19,18 @@ struct FlowDiagram: View {
     }
 
     var body: some View {
+        if exporting { graph(gap: 42, nodeWidth: 180) }
+        else { canvas }
+    }
+
+    private var canvas: some View {
         GeometryReader { area in
-            let depth = depths
-            let groups = (0...(depth.max() ?? 0)).map { level in
-                steps.indices.filter { depth[$0] == level }
-            }
             let gap = max(36, min(88, area.size.width * 0.07))
             let available = area.size.width - 44 - CGFloat(groups.count - 1) * gap
             let nodeWidth = min(220, max(168, available / CGFloat(groups.count)))
             ScrollViewReader { proxy in
                 ScrollView([.horizontal, .vertical]) {
-                    HStack(spacing: gap) {
-                        ForEach(groups.indices, id: \.self) { column in
-                            VStack(spacing: 26) {
-                                ForEach(groups[column], id: \.self) { index in
-                                    node(index, width: nodeWidth)
-                                        .anchorPreference(key: NodeBounds.self, value: .bounds) { [index: $0] }
-                                        .id(index)
-                                }
-                            }
-                        }
-                    }
-                    .padding(22)
-                    .frame(minWidth: area.size.width, minHeight: area.size.height)
-                    .backgroundPreferenceValue(NodeBounds.self) { anchors in
-                        GeometryReader { content in
-                            links(anchors.mapValues { content[$0] }, depth: depth)
-                        }
-                    }
+                    graph(gap: gap, nodeWidth: nodeWidth, minimum: area.size)
                 }
                 .onChange(of: selected, initial: true) { proxy.scrollTo(selected, anchor: .center) }
             }
@@ -61,6 +46,35 @@ struct FlowDiagram: View {
                 context.fill(dots, with: .color(.primary.opacity(0.14)))
             }
             .background(studio.accent.opacity(0.025))
+        }
+    }
+
+    private var groups: [[Int]] {
+        let depth = depths
+        return (0...(depth.max() ?? 0)).map { level in
+            steps.indices.filter { depth[$0] == level }
+        }
+    }
+
+    private func graph(gap: CGFloat, nodeWidth: CGFloat, minimum: CGSize = .zero) -> some View {
+        let groups = self.groups
+        return HStack(spacing: gap) {
+            ForEach(groups.indices, id: \.self) { column in
+                VStack(spacing: 26) {
+                    ForEach(groups[column], id: \.self) { index in
+                        node(index, width: nodeWidth)
+                            .anchorPreference(key: NodeBounds.self, value: .bounds) { [index: $0] }
+                            .id(index)
+                    }
+                }
+            }
+        }
+        .padding(22)
+        .frame(minWidth: minimum.width, minHeight: minimum.height)
+        .backgroundPreferenceValue(NodeBounds.self) { anchors in
+            GeometryReader { content in
+                links(anchors.mapValues { content[$0] }, depth: depths)
+            }
         }
     }
 

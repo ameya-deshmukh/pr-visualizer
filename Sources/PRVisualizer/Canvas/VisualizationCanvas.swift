@@ -244,7 +244,7 @@ struct FileLinks: View {
     }
 }
 
-private extension ReviewPriority {
+extension ReviewPriority {
     var tint: Color {
         switch self {
         case .high: .red

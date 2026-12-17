@@ -27,6 +27,10 @@ struct StudioThemeTests {
             return 0.2126 * Double(rgb.linearRed) + 0.7152 * Double(rgb.linearGreen) + 0.0722 * Double(rgb.linearBlue)
         }
         for dark in [true, false] {
+            for highContrast in [true, false] {
+                let theme = StudioTheme(dark: dark, highContrast: highContrast)
+                #expect(1.05 / (luminance(theme.messageBlue) + 0.05) >= 4.5)
+            }
             for hue in StudioAccent.allCases {
                 let theme = StudioTheme(hue: hue, dark: dark)
                 let a = luminance(theme.accent), b = luminance(theme.onAccent)

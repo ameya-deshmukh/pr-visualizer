@@ -182,7 +182,7 @@ struct TutorPanel: View {
     @ViewBuilder private var controls: some View {
         if tutor.busy {
             HStack {
-                ProgressView().controlSize(.small)
+                TypingDots().accessibilityHidden(true)
                 Text("Waiting for \(provider)…").foregroundStyle(.secondary)
                 Spacer()
                 Button("Cancel", action: tutor.cancel)
@@ -233,7 +233,7 @@ struct TutorPanel: View {
                 Button { tutor.send(.answer(tutor.draft), in: workspace) } label: {
                     Image(systemName: "arrow.up").fontWeight(.bold)
                 }
-                .buttonStyle(PrimaryActionStyle(accent: studio.accent, foreground: studio.onAccent))
+                .buttonStyle(ChatSendStyle())
                 .disabled(!valid).accessibilityLabel("Send answer").help("Send answer (⌘Return)")
                 .keyboardShortcut(answering ? KeyboardShortcut(.return, modifiers: .command) : nil)
             }

@@ -115,7 +115,8 @@ struct ExplanationBar: View {
             }
             if let error = attachments.error ?? questions.error {
                 HStack {
-                    Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.secondary)
+                    Label(error, systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(StudioAccent.orange.color(dark: studio.dark))
                     if attachments.error != nil {
                         Button("Dismiss") { attachments.dismissError() }.buttonStyle(.borderless)
                     }
@@ -213,7 +214,7 @@ struct ExplanationBar: View {
         let initial = questions.turns.isEmpty
         return HStack(spacing: 10) {
             if questions.asking {
-                ProgressView().controlSize(.small)
+                TypingDots().accessibilityHidden(true)
                 Text("\(workspace.harness.name) is replying…").foregroundStyle(.secondary)
                 Spacer()
                 Button("Cancel") { questions.cancel() }
@@ -227,9 +228,13 @@ struct ExplanationBar: View {
                 Button {
                     questions.ask(in: workspace)
                 } label: {
-                    Label("Ask \(workspace.harness.name)", systemImage: "paperplane.fill")
+                    if questions.error == nil {
+                        Label("Ask \(workspace.harness.name)", systemImage: "arrow.up")
+                    } else {
+                        Label("Try again", systemImage: "arrow.clockwise")
+                    }
                 }
-                .fixedSize().buttonStyle(PrimaryActionStyle(accent: accent, foreground: studio.onAccent))
+                .fixedSize().buttonStyle(ChatSendStyle()).help(disclosure)
                 .keyboardShortcut(answeringTutor ? nil : KeyboardShortcut(.return, modifiers: .command))
                 .disabled(!questions.canAsk)
             }

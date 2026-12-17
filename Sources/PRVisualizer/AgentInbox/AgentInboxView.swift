@@ -10,6 +10,7 @@ struct AgentInboxView: View {
     @State private var panel: Panel?
     @State private var focusEvidence = 0
     @AppStorage("sidebarOnRight") private var onRight = false
+    var panes = PanePreferences()
     @Environment(\.scenePhase) private var phase
     @Environment(\.studio) private var studio
 
@@ -36,11 +37,12 @@ struct AgentInboxView: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let sidebarWidth = min(530, proxy.size.width * 0.35)
+            let sidebar = PaneSize(panes.inbox, automatic: min(530, proxy.size.width * 0.35),
+                                   minimum: 304, maximum: proxy.size.width - 624)
             ZStack(alignment: onRight ? .trailing : .leading) {
                 InboxSidebar(session: session, search: $searching,
                              commands: { panel = .commands }, activity: { panel = .activity })
-                    .frame(width: sidebarWidth)
+                    .sidebarSize(sidebar, preferred: panes.$inbox, onRight: onRight)
                 VStack(spacing: 0) {
                     if let warning = session.warning { banner(warning, caution: true) }
                     if let notice = session.notice { banner(notice, caution: false) }
@@ -64,7 +66,7 @@ struct AgentInboxView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .padding(.top, studio.compact ? 6 : 12)
                 .padding(onRight ? .leading : .trailing, studio.compact ? 6 : 12)
-                .padding(onRight ? .trailing : .leading, sidebarWidth)
+                .padding(onRight ? .trailing : .leading, sidebar.value)
             }
         }
         .background(studio.canvas)

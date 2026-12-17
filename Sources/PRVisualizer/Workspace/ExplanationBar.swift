@@ -49,6 +49,9 @@ struct ExplanationBar: View {
     @State private var expanded = false
     @State private var showingInfo = false
     @State private var dropping = false
+    @State private var headerHeight: CGFloat = 0
+    @State private var footerHeight: CGFloat = 0
+    var panes = PanePreferences()
 
     private var accent: Color { studio.accent }
     private var gap: CGFloat { expanded ? 0 : (studio.compact ? 8 : 12) }
@@ -57,13 +60,12 @@ struct ExplanationBar: View {
     private var supportsImages: Bool { workspace.harness == .codex && !questions.asking }
     private var attachments: ChatAttachments { questions.attachments }
     private var showImages: Bool { supportsImages && !attachments.images.isEmpty }
-    private var panelHeight: CGFloat? {
-        guard started else { return nil }
-        if expanded { return availableHeight }
+    private var panel: PaneSize {
         let normal = workspace.tutor.presented && questions.turns.count <= 1
             ? min(260, max(208, availableHeight * 0.4))
             : min(335, max(216, availableHeight * 0.47))
-        return min(max(0, availableHeight - gap), normal + (showImages ? 58 : 0))
+        return .chat(panes.chat, height: availableHeight - gap, controls: headerHeight + footerHeight,
+                     transcript: started ? normal + (showImages ? 58 : 0) : 0)
     }
     private var disclosure: String {
         let input = workspace.harness == .codex ? "question, attached images" : "question"
@@ -71,13 +73,44 @@ struct ExplanationBar: View {
     }
 
     var body: some View {
+        let automaticDraft = !started && !expanded && panes.chat == 0
         VStack(alignment: .leading, spacing: 0) {
             header.padding(.leading, inset).padding(.trailing, inset - 6).padding(.vertical, studio.compact ? 4 : 7)
+                .fixedSize(horizontal: false, vertical: true)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headerHeight = $0 }
             if started {
                 Divider()
                 ThreadTranscript(harness: workspace.harness, accent: accent, openFile: openFile)
                 Divider()
-            } else if let focus = questions.eagleFocus {
+            } else {
+                Spacer(minLength: 0)
+            }
+            footer.fixedSize(horizontal: false, vertical: true)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { footerHeight = $0 }
+        }
+        .fixedSize(horizontal: false, vertical: automaticDraft)
+        .frame(height: automaticDraft ? nil : expanded ? availableHeight : panel.value)
+        .studioPanel(cornerRadius: 16)
+        .overlay {
+            if dropping { RoundedRectangle(cornerRadius: 16).strokeBorder(accent, lineWidth: 2).allowsHitTesting(false) }
+        }
+        .padding(.top, gap)
+        .overlay(alignment: .top) {
+            if !expanded {
+                PaneDivider(name: "chat", edge: .bottom, size: panel, preferred: panes.$chat)
+                    .frame(height: gap)
+            }
+        }
+        .onDrop(of: supportsImages ? [UTType.image, .fileURL] : [], isTargeted: $dropping) { items in
+            guard supportsImages else { return false }
+            attachments.add(providers: items)
+            return true
+        }
+    }
+
+    private var footer: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if !started, let focus = questions.eagleFocus {
                 comparison(focus).padding(.horizontal, inset).padding(.bottom, 8)
             }
             if let error = attachments.error ?? questions.error {
@@ -105,17 +138,6 @@ struct ExplanationBar: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, inset).padding(.bottom, 12)
             }
-        }
-        .frame(height: panelHeight)
-        .studioPanel(cornerRadius: 16)
-        .overlay {
-            if dropping { RoundedRectangle(cornerRadius: 16).strokeBorder(accent, lineWidth: 2).allowsHitTesting(false) }
-        }
-        .padding(.top, gap)
-        .onDrop(of: supportsImages ? [UTType.image, .fileURL] : [], isTargeted: $dropping) { items in
-            guard supportsImages else { return false }
-            attachments.add(providers: items)
-            return true
         }
     }
 

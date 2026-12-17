@@ -93,7 +93,7 @@ struct PRVisualizerApp: App {
             .sheet(isPresented: $managing) { Connections(state: state) }
             .sheet(item: $guide) { page in Guide(page: page) }
             .sheet(item: $action) { request in
-                PullActionSheet(state: state, target: request.target)
+                PullActionSheet(state: state, target: request.target, report: request.report)
             }
             .toolbar {
                 ToolbarItemGroup(placement: .navigation) {

@@ -156,3 +156,7 @@ The composer blocks submission when the revision changes. Reopen the latest revi
 <img src="docs/images/inbox-stale.png" width="480" alt="The revision changed and the submission button is disabled.">
 
 </details>
+
+## Acknowledgments
+
+Thanks to Refound AI for the Product Taste exercises and Humbleteam for the design review rubric. They helped shape how superagent presents the next step in a review.

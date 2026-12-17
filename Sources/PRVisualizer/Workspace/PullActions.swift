@@ -3,6 +3,7 @@ import SwiftUI
 
 struct ActionRequest: Identifiable {
     let target: MergeTarget
+    var report: ReviewReadiness?
     var id: String { target.pull.id }
 }
 
@@ -23,7 +24,7 @@ private extension MergeTarget {
         case .conflicts: ("Resolve conflicts", "arrow.triangle.branch")
         case .behind: ("Update branch", "arrow.triangle.2.circlepath")
         case .draft: (canMarkReady ? "Mark ready…" : "Draft", "circle.dashed")
-        case .blocked: ("Merge blocked", "lock")
+        case .blocked: ("Check blockers", "lock")
         case .checking: ("Check status", "clock")
         case .closed: ("Closed", "xmark.circle")
         }
@@ -42,7 +43,7 @@ private extension MergeTarget {
         case .draft:
             "Couldn’t verify the draft status. Refresh the PR or check it on GitHub."
         case .blocked:
-            "GitHub is blocking this merge. Open the PR to check required reviews, checks or merge queue rules."
+            "GitHub requires more before this PR can merge."
         case .checking:
             "GitHub is still calculating whether this PR can be merged. Refresh in a moment."
         case .closed:
@@ -53,6 +54,7 @@ private extension MergeTarget {
 
 struct PullActionButton: View {
     let state: Workspace
+    @State private var latest: ActionRequest?
     @Binding var request: ActionRequest?
     @Environment(\.studio) private var studio
 
@@ -60,12 +62,21 @@ struct PullActionButton: View {
         if state.checkingStatus {
             pill("Checking…", icon: nil, tint: .secondary)
         } else if let target = state.mergeTarget {
-            Button { request = ActionRequest(target: target) } label: {
-                pill(target.action.title, icon: target.action.icon, tint: target.tint(studio))
+            let report = latest?.target == target ? latest?.report : nil
+            let title = target.state == .blocked ? report?.headline ?? target.action.title : target.action.title
+            Button { request = ActionRequest(target: target, report: report) } label: {
+                pill(title, icon: target.action.icon, tint: target.tint(studio))
             }
             .buttonStyle(.plain)
-            .help("Review \(target.pull.repository) #\(target.pull.number) · \(target.action.title)")
+            .help("Review \(target.pull.repository) #\(target.pull.number) · \(title)")
             .disabled(!state.canAct(on: target))
+            .task(id: target) {
+                latest = nil
+                guard target.state == .blocked || target.state == .unstable, let source = state.source else { return }
+                let report = try? await state.client(source).readiness(for: target.pull, baseSHA: target.baseSHA,
+                                                                     account: state.account)
+                if !Task.isCancelled { latest = ActionRequest(target: target, report: report) }
+            }
         } else {
             Button { state.refresh() } label: {
                 pill("Refresh status", icon: "arrow.clockwise", tint: .primary)
@@ -93,6 +104,10 @@ struct PullActionButton: View {
 struct PullActionSheet: View {
     let state: Workspace
     let target: MergeTarget
+    var report: ReviewReadiness?
+    @State private var fetched: ReviewReadiness?
+    @State private var checking = false
+    @State private var cardHeight: CGFloat = 64
     @Environment(\.dismiss) private var dismiss
     @Environment(\.studio) private var studio
     @State private var proposal: ConflictProposal?
@@ -107,6 +122,7 @@ struct PullActionSheet: View {
     private var working: Bool { preparing != nil || state.applying }
     private var heading: String {
         if markingReady { return "Mark draft ready for review?" }
+        if target.state == .blocked { return "What’s blocking this PR?" }
         return proposal == nil ? target.action.title : "Review resolution"
     }
 
@@ -164,7 +180,13 @@ struct PullActionSheet: View {
                           systemImage: "exclamationmark.triangle.fill").foregroundStyle(warning)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                details(target.explanation)
+                if target.state == .blocked || target.state == .unstable {
+                    ScrollView {
+                        ReviewStatusCard(pull: pull, report: report ?? fetched, loading: checking)
+                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { cardHeight = $0 }
+                    }.frame(height: min(cardHeight, target.canSquash ? 150 : 246))
+                }
+                if target.state != .blocked { details(target.explanation) }
                 if target.canResolve {
                     Label("Uses a temporary Git repository. Your local checkout stays untouched.", systemImage: "sparkles")
                         .font(.callout).foregroundStyle(.secondary)
@@ -202,6 +224,13 @@ struct PullActionSheet: View {
         }
         .padding(studio.compact ? 18 : 22).frame(width: proposal == nil ? 540 : 760)
         .background(studio.canvas)
+        .task {
+            guard report == nil, target.state == .blocked || target.state == .unstable,
+                  let source = state.source else { return }
+            checking = true
+            defer { checking = false }
+            fetched = try? await state.client(source).readiness(for: pull, baseSHA: target.baseSHA, account: state.account)
+        }
         .onDisappear {
             preparing?.cancel()
             if state.mergeTarget == target { state.stopWaiting() }

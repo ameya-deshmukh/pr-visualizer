@@ -1,4 +1,4 @@
-import Foundation
+import SwiftUI
 import Testing
 @testable import PRCore
 @testable import PRVisualizer
@@ -42,6 +42,11 @@ struct DiagramSavingTests {
         state.configure(.cli, login: "me", repositories: ["org/app"])
         while state.refreshing || state.loadingFiles { try await Task.sleep(for: .milliseconds(10)) }
         let scope = try #require(state.diagramScope)
+        state.mode = .eagle
+        state.harness = .claude
+        let controls = Review(state: state, pull: try #require(state.selected)).controls(illustrated: true)
+        #expect(NSHostingView(rootView: controls).fittingSize.width <= 652)
+        state.harness = .codex
         state.mode = .flow
         state.generate()
         while state.generating { try await Task.sleep(for: .milliseconds(10)) }

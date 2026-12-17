@@ -9,6 +9,7 @@ struct PRVisualizerApp: App {
     @State private var returnToInbox = false
     @State private var managing = false
     @State private var styling = false
+    @State private var diagramHistory = false
     @State private var guide: GuidePage?
     @State private var action: ActionRequest?
     @AppStorage("sidebarOnRight") private var onRight = false
@@ -91,6 +92,7 @@ struct PRVisualizerApp: App {
             }
             .frame(minWidth: 960, minHeight: 620)
             .sheet(isPresented: $managing) { Connections(state: state) }
+            .sheet(isPresented: $diagramHistory) { DiagramLibrary(workspace: state) }
             .sheet(item: $guide) { page in Guide(page: page) }
             .sheet(item: $action) { request in
                 PullActionSheet(state: state, target: request.target, report: request.report)
@@ -189,6 +191,9 @@ struct PRVisualizerApp: App {
                 Button("Refresh Pull Requests") {
                     if showingInbox { session?.refresh() } else { state.refresh() }
                 }.keyboardShortcut("r").disabled(state.isSample)
+                Button("Diagram History…") { diagramHistory = true }
+                    .keyboardShortcut("d", modifiers: [.command, .shift])
+                    .disabled(!state.historyAvailable || state.applying || session?.preview != nil)
                 Button("Manage GitHub…") { managing = true }.keyboardShortcut(",")
                     .disabled(session?.preview != nil)
             }

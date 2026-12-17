@@ -16,7 +16,7 @@ struct AgentInboxView: View {
     @Environment(\.studio) private var studio
 
     private enum Panel: Identifiable {
-        case commands, activity, snooze(InboxItem), styles(InboxItem)
+        case commands, activity, snooze(InboxItem), styles(InboxItem), ready(InboxItem)
         case patch([ChangedFile], ChangedFile, PatchReference?)
 
         var id: String {
@@ -25,6 +25,7 @@ struct AgentInboxView: View {
             case .activity: "activity"
             case .snooze: "snooze"
             case .styles: "styles"
+            case .ready: "ready"
             case .patch: "patch"
             }
         }
@@ -53,7 +54,8 @@ struct AgentInboxView: View {
                         InboxDetail(session: session, item: item, workspace: workspace, expanded: $expanded,
                                     focusEvidence: focusEvidence,
                                     inspect: inspect, tutor: { perform(.tutor) },
-                                    visualize: { perform(.visualize) }, open: { perform(.open) })
+                                    visualize: { perform(.visualize) }, open: { perform(.open) },
+                                    markReady: { perform(.markReady) })
                             .id(item.evidenceKey)
                         InboxDock(session: session, item: item, enabled: enabled, perform: perform) {
                             panel = .activity
@@ -157,6 +159,7 @@ struct AgentInboxView: View {
         case .next, .previous: !session.queue.visible.isEmpty
         case .evidence, .diff: session.files?.isEmpty == false
         case .open, .visualize, .tutor: current != nil && !workspace.applying
+        case .markReady: current.map { session.canPrepare($0, in: workspace) } ?? false
         case .refresh: session.source != nil && !session.refreshing && (session.retryAfter ?? .distantPast) <= .now
         case .new: !session.queue.arrivals.isEmpty
         default: true
@@ -184,6 +187,7 @@ struct AgentInboxView: View {
         case .back: back()
         case .diff: if let file = session.files?.first { inspect(file, nil) }
         case .open: if let current { open(current.pull, nil) }
+        case .markReady: if let current { panel = .ready(current) }
         case .tutor:
             guard let current else { return }
             open(current.pull, nil)
@@ -202,6 +206,7 @@ struct AgentInboxView: View {
     @ViewBuilder private func sheet(_ panel: Panel) -> some View {
         switch panel {
         case .commands: InboxPalette(enabled: enabled, perform: perform)
+        case .ready(let item): InboxReady(session: session, item: item, workspace: workspace)
         case .activity: ReviewActivity(session: session)
         case .patch(let files, let file, let link): PatchViewer(files: files, selected: file, citation: link)
         case .snooze(let item):

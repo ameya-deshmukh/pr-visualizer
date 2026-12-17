@@ -21,6 +21,9 @@ struct InboxDetail: View {
     let tutor: () -> Void
     let visualize: () -> Void
     let open: () -> Void
+    let markReady: () -> Void
+    @State private var report: ReviewReadiness?
+    @State private var inspecting = false
     @State private var independent = false
     @FocusState private var atEvidence: Bool
     @Environment(\.studio) private var studio
@@ -35,6 +38,11 @@ struct InboxDetail: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: studio.compact ? 12 : 18) {
                     heading
+                    if needsAction {
+                        ReviewStatusCard(pull: pull, report: report, fallback: item.facts, loading: inspecting,
+                                         parent: item.parent, visitParent: visitParent,
+                                         markReady: session.canPrepare(item, in: workspace) ? markReady : nil)
+                    }
                     Divider()
                     brief
                     if let error = session.detailError {
@@ -74,6 +82,36 @@ struct InboxDetail: View {
         }
         .font(.system(size: 13))
         .clipShape(.rect(cornerRadius: 20)).studioPanel(cornerRadius: 20)
+        .task(id: Inspection(date: session.updated, draft: pull.isDraft, visible: needsAction)) {
+            report = nil
+            inspecting = false
+            guard needsAction, let facts = item.facts, let client = session.client,
+                  session.retryAfter == nil else { return }
+            inspecting = true
+            let value = try? await client.readiness(for: pull, baseSHA: facts.baseSHA, account: session.account)
+            guard !Task.isCancelled else { return }
+            inspecting = false
+            report = value
+        }
+    }
+
+    private struct Inspection: Equatable {
+        let date: Date?
+        let draft, visible: Bool
+    }
+
+    private var needsAction: Bool {
+        guard !item.stale, session.source != nil else { return false }
+        return pull.isDraft || item.parent != nil || item.ci == "Failed" || item.ci == "Running" ||
+            item.facts?.mergeState == "BLOCKED" || item.facts?.decision == "REVIEW_REQUIRED" ||
+            item.facts?.decision == "CHANGES_REQUESTED"
+    }
+
+    private func visitParent() {
+        guard let parent = item.parent, let match = session.queue.items.first(where: {
+            $0.pull.repository == pull.repository && $0.pull.number == parent && $0.pull.head == pull.base
+        }) else { return }
+        session.queue.show(match)
     }
 
     private var heading: some View {
@@ -109,7 +147,7 @@ struct InboxDetail: View {
                 Text(verbatim: priority.reason).lineLimit(1).truncationMode(.middle).help(priority.reason)
                 if priority.incomplete && priority.level == .elevated { Text("· Incomplete diff") }
                 Spacer(minLength: 0)
-                if let parent = item.parent { Text("Depends on #\(parent)") }
+                if let parent = item.parent, !needsAction { Text("Depends on #\(parent)") }
             }
             .font(.callout).foregroundStyle(.secondary)
             .help("Local rules inspect size, file paths and possible writes. Standard risk still needs human review.")
@@ -138,16 +176,18 @@ struct InboxDetail: View {
                 Text(verbatim: "\(facts.fileCount) \(facts.fileCount == 1 ? "file" : "files")  +\(facts.additions)  −\(facts.deletions)")
                     .monospacedDigit().fixedSize()
             }
-            if pull.isDraft { Text("Draft").fontWeight(.semibold) }
+            if pull.isDraft && !needsAction { Text("Draft").fontWeight(.semibold) }
         }
     }
 
     @ViewBuilder private var checkStats: some View {
         if let facts = item.facts {
             HStack(spacing: 12) {
-                InboxChecks(item: item)
-                if let unresolved = facts.unresolved { Text("\(unresolved) unresolved") }
-                else { Text("Threads unknown") }
+                if !needsAction {
+                    InboxChecks(item: item)
+                    if let unresolved = facts.unresolved { Text("\(unresolved) unresolved") }
+                    else { Text("Threads unknown") }
+                }
                 if facts.mergeState == "DIRTY" { Text("Conflicts").foregroundStyle(warning) }
             }
         } else { Text("Checks and review details unavailable") }

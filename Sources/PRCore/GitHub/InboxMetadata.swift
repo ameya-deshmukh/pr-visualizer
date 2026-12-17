@@ -10,12 +10,13 @@ struct InboxMetadata: Decodable {
     let data: Result?
     let errors: [Problem]?
 
-    static func request(_ repository: String, _ pulls: ArraySlice<PullRequest>) throws -> InboxRequest {
+    static func request(_ repository: String, _ pulls: ArraySlice<PullRequest>, inspect: Bool = false) throws -> InboxRequest {
         guard GitHubClient.isValidRepository(repository), pulls.allSatisfy({ $0.number > 0 }) else {
             throw InboxResponse.invalid
         }
         let parts = repository.split(separator: "/")
         let fields = pulls.map { "p\($0.number):pullRequest(number:\($0.number)){ ...details }" }
+        let detail = inspect && pulls.count == 1 ? pulls.first.map { ReviewReadiness.fields(for: $0.number) } : nil
         let query = """
         query {
           viewer { login }
@@ -26,6 +27,7 @@ struct InboxMetadata: Decodable {
           reviewDecision mergeStateStatus additions deletions changedFiles
           commits(last:1) { nodes { commit { oid statusCheckRollup { state } } } }
           reviewThreads(first:100) { nodes { isResolved isOutdated } pageInfo { hasNextPage } }
+          \(detail ?? "")
         }
         """
         return InboxRequest(query: try JSONEncoder().encode(["query": query]))
@@ -36,7 +38,10 @@ struct InboxMetadata: Decodable {
         struct Commits: Decodable {
             struct Item: Decodable {
                 struct Commit: Decodable {
-                    struct Rollup: Decodable { let state: String }
+                    struct Rollup: Decodable {
+                        let state: String
+                        let contexts: ReviewReadiness.Contexts?
+                    }
                     let oid: String
                     let statusCheckRollup: Rollup?
                 }
@@ -58,6 +63,7 @@ struct InboxMetadata: Decodable {
         let additions, deletions, changedFiles: Int
         let commits: Commits?
         let reviewThreads: Threads?
+        let reviewRequests: ReviewReadiness.Requests?
 
         func facts(for pull: PullRequest) -> InboxFacts? {
             guard repository.nameWithOwner.lowercased() == pull.repository.lowercased(), number == pull.number,

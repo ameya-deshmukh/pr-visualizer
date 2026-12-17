@@ -160,6 +160,13 @@ struct TriageQueue {
         }
     }
 
+    mutating func reflectReady(_ open: PullRequest) {
+        guard !open.isDraft, let i = items.firstIndex(where: { open.sameContent(as: $0.pull) }) else { return }
+        let old = items[i]
+        items[i] = InboxItem(pull: open, facts: old.facts, parent: old.parent, stale: old.stale, brief: old.brief)
+        if selectedID == open.id, split == .waiting { split = section(items[i]) }
+    }
+
     mutating func revealArrivals() {
         let arriving = items.first { arrivals.contains($0.id) }
         arrivals.removeAll()

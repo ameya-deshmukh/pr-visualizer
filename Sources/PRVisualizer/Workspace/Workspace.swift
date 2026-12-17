@@ -95,6 +95,27 @@ final class Workspace {
         }
     }
 
+    // An inbox confirmation must not change the PR or discard drafts in the visualizer behind it.
+    convenience init(confirmation target: MergeTarget, from parent: Workspace) {
+        self.init(defaults: parent.defaults, runner: parent.runner, examplesOnly: parent.examplesOnly,
+                  client: parent.client)
+        account = parent.account
+        repositories = parent.repositories
+        source = parent.source
+        selected = target.pull
+        mergeTarget = target
+    }
+
+    func reflectReady(_ open: PullRequest) {
+        guard !open.isDraft else { return }
+        actionNotice = "#\(open.number) is ready for review."
+        if let index = pulls.firstIndex(where: { open.sameContent(as: $0) }) { pulls[index] = open }
+        if open.sameContent(as: selected), let source {
+            selected = open
+            recheckStatus(open, using: client(source))
+        }
+    }
+
     func configure(_ connection: GitHubSource?, login: String = "", repositories names: [String] = []) {
         guard !examplesOnly else { return }
         stopWaiting()

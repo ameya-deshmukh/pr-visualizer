@@ -38,12 +38,12 @@ final class AgentSession {
     @ObservationIgnored private var analysisTask: Task<Void, Never>?
     @ObservationIgnored var refreshTask: Task<Void, Never>?
 
-    init(workspace: Workspace, reviews: ReviewService? = nil) {
+    init(workspace: Workspace, reviews: ReviewService? = nil, sync: InboxSync? = nil) {
         source = workspace.source
         account = workspace.account
         repositories = workspace.repositories
         client = workspace.source.map(workspace.client)
-        sync = workspace.source.map(InboxSync.init(source:))
+        self.sync = sync ?? workspace.source.map(InboxSync.init(source:))
         self.reviews = reviews ?? workspace.source.map(ReviewService.init(source:))
         runner = workspace.runner
         if source == nil { loadSamples() }

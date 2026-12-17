@@ -5,6 +5,27 @@ import Testing
 
 @MainActor
 struct ReviewControlsTests {
+    @Test(arguments: [false, true])
+    func diagramEditorFitsSharingSpaceWithTheTutor(compact: Bool) throws {
+        struct Editor: View {
+            @FocusState private var editing: Bool
+            let workspace: Workspace
+            let visual: VisualResult
+            var body: some View { DiagramEditBar(workspace: workspace, visual: visual, editing: $editing) }
+        }
+        let workspace = Workspace(examplesOnly: true)
+        workspace.refresh()
+        workspace.diagramRequest = "Show a concrete example"
+        let bar = Editor(workspace: workspace, visual: try #require(workspace.visual))
+            .frame(width: 556)
+            .environment(\.studio, StudioTheme(compact: compact))
+        let height = NSHostingView(rootView: bar).fittingSize.height
+        #expect(height >= 28 && height <= (compact ? 42 : 48))
+        workspace.diagramRequest = String(repeating: "try another example ", count: 40)
+        #expect(NSHostingView(rootView: bar).fittingSize.height == height)
+        #expect(!workspace.revising && workspace.generated == nil)
+    }
+
     @Test func expandedComposerShowsMoreLinesWithoutChangingTheQuestion() {
         let state = Workspace(examplesOnly: true)
         let draft = String(repeating: "What happens to the unsaved edit?\n", count: 10)

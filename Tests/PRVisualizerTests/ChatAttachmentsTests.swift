@@ -85,8 +85,13 @@ struct ChatAttachmentsTests {
         for text in ["", "How does this work?"] {
             questions.question = text
             questions.ask(in: state)
+            let pending = try #require(questions.transcript.last)
+            #expect(pending.reply == nil && pending.question == questions.prompt)
+            #expect(pending.images == (text.isEmpty ? [attached] : []))
             while questions.asking { try await Task.sleep(for: .milliseconds(10)) }
             #expect(questions.error == nil && questions.turns.last?.images == [attached])
+            let sent = try #require(questions.transcript.last)
+            #expect(sent.id == pending.id && sent.images == pending.images && sent.reply != nil)
             #expect(!questions.canAsk)
         }
         questions.select(nil)

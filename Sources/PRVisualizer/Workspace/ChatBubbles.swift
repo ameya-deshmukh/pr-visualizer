@@ -42,3 +42,41 @@ struct TypingDots: View {
         .accessibilityElement(children: .ignore)
     }
 }
+
+struct ChatBubble: ViewModifier {
+    let outgoing: Bool
+    @Environment(\.studio) private var studio
+
+    func body(content: Content) -> some View {
+        let shape = UnevenRoundedRectangle(topLeadingRadius: 16, bottomLeadingRadius: outgoing ? 16 : 5,
+                                           bottomTrailingRadius: outgoing ? 5 : 16, topTrailingRadius: 16)
+        let neutral = studio.hue.color(dark: studio.dark, over: studio.dark ? 0.165 : 0.96, strength: 0.04)
+        content
+            .foregroundStyle(outgoing ? .white : Color.primary)
+            .padding(.horizontal, 13).padding(.vertical, studio.compact ? 6 : 8)
+            .background(outgoing ? studio.messageBlue : neutral, in: shape)
+            .overlay(shape.strokeBorder(.primary.opacity(studio.highContrast ? 0.48 : 0.055)).allowsHitTesting(false))
+    }
+}
+
+struct SentMessage: View {
+    let text: String
+    var pending = false
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @State private var arrived = false
+
+    var body: some View {
+        let sending = pending && !reduced && !arrived
+        Text(verbatim: text)
+            .font(.system(size: 14)).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
+            .modifier(ChatBubble(outgoing: true))
+            .frame(maxWidth: 560, alignment: .trailing)
+            .frame(maxWidth: .infinity, alignment: .trailing)
+            .scaleEffect(sending ? 0.88 : 1, anchor: .bottomTrailing)
+            .offset(y: sending ? 8 : 0)
+            .onAppear {
+                guard pending && !arrived else { return }
+                withAnimation(reduced ? nil : .spring(duration: 0.32, bounce: 0.28)) { arrived = true }
+            }
+    }
+}

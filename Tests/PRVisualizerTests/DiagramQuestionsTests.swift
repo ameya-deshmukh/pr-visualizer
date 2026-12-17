@@ -55,9 +55,12 @@ struct DiagramQuestionsTests {
         questions.ask(in: state)
         while questions.asking { try await Task.sleep(for: .milliseconds(10)) }
         #expect(questions.turns.count == 2 && questions.error != nil && questions.question == "Fail please")
+        #expect(questions.transcript.map(\.question) == questions.turns.map(\.question))
         questions.question = "Cancel me"
         questions.ask(in: state)
+        #expect(questions.transcript.count == 3)
         questions.cancel()
+        #expect(questions.transcript.count == 2)
         #expect(questions.turns.count == 2 && questions.question == "Cancel me")
         questions.select(nil)
         #expect(questions.recent == target && questions.turns.isEmpty && questions.question.isEmpty)
@@ -65,6 +68,7 @@ struct DiagramQuestionsTests {
         #expect(questions.turns.isEmpty && questions.canAsk)
         questions.select(target)
         #expect(questions.turns.count == 2 && questions.error == nil)
+        #expect(questions.transcript.allSatisfy { $0.reply != nil })
         state.mode = .flow
         #expect(questions.selection == nil && questions.recent == nil)
         questions.select(target)

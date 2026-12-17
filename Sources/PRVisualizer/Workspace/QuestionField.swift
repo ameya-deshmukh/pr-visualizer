@@ -20,8 +20,9 @@ struct QuestionField: NSViewRepresentable {
         field.isEditable = true
         field.isSelectable = true
         field.controlSize = .large
-        field.isBezeled = true
-        field.bezelStyle = .roundedBezel
+        field.isBezeled = false
+        field.drawsBackground = false
+        field.focusRingType = .none
         field.font = .systemFont(ofSize: 13)
         field.cell?.wraps = true
         field.maximumNumberOfLines = lines
@@ -42,11 +43,11 @@ struct QuestionField: NSViewRepresentable {
     func sizeThatFits(_ proposal: ProposedViewSize, nsView field: Field, context: Context) -> CGSize? {
         guard let width = proposal.width, width.isFinite, width > 0, let font = field.font else { return nil }
         let bounds = (field.stringValue as NSString).boundingRect(
-            with: CGSize(width: max(1, width - 20), height: .greatestFiniteMagnitude),
+            with: CGSize(width: max(1, width - 4), height: .greatestFiniteMagnitude),
             options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: [.font: font]
         )
         let line = ceil(font.ascender - font.descender + font.leading)
-        return CGSize(width: width, height: max(30, min(ceil(bounds.height), CGFloat(lines) * line) + 12))
+        return CGSize(width: width, height: max(line, min(ceil(bounds.height), CGFloat(lines) * line)))
     }
 
     final class Field: NSTextField, NSTextFieldDelegate {

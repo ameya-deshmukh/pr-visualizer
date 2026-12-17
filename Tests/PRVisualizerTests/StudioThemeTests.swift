@@ -21,21 +21,31 @@ struct StudioThemeTests {
         #expect(theme.rowInset < StudioTheme().rowInset)
     }
 
-    @Test func filledControlsHaveLegibleLabelsForEveryPalette() {
+    @Test(arguments: [true, false])
+    func filledControlsAndMessagesHaveLegibleLabelsForEveryPalette(dark: Bool) {
+        var environment = EnvironmentValues()
+        environment.colorScheme = dark ? .dark : .light
         func luminance(_ color: Color) -> Double {
-            let rgb = color.resolve(in: EnvironmentValues())
+            let rgb = color.resolve(in: environment)
             return 0.2126 * Double(rgb.linearRed) + 0.7152 * Double(rgb.linearGreen) + 0.0722 * Double(rgb.linearBlue)
         }
-        for dark in [true, false] {
-            for highContrast in [true, false] {
-                let theme = StudioTheme(dark: dark, highContrast: highContrast)
-                #expect(1.05 / (luminance(theme.messageBlue) + 0.05) >= 4.5)
-            }
+        func contrast(_ fill: Color, _ label: Color) -> Double {
+            let a = luminance(fill), b = luminance(label)
+            return (max(a, b) + 0.05) / (min(a, b) + 0.05)
+        }
+        for material in StudioMaterial.allCases {
+            var sentFills = Set<Color>()
             for hue in StudioAccent.allCases {
-                let theme = StudioTheme(hue: hue, dark: dark)
-                let a = luminance(theme.accent), b = luminance(theme.onAccent)
-                #expect((max(a, b) + 0.05) / (min(a, b) + 0.05) >= 4.5)
+                let theme = StudioTheme(hue: hue, material: material, dark: dark)
+                let sent = theme.messageColors(outgoing: true)
+                let reply = theme.messageColors(outgoing: false)
+                #expect(contrast(theme.accent, theme.onAccent) >= 4.5)
+                #expect(contrast(sent.fill, sent.text) >= 4.5)
+                #expect(contrast(reply.fill, reply.text) >= 4.5)
+                #expect(sent.fill != reply.fill)
+                sentFills.insert(sent.fill)
             }
+            #expect(sentFills.count == StudioAccent.allCases.count)
         }
     }
 }

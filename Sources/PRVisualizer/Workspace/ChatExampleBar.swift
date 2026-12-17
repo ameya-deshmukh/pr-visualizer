@@ -56,13 +56,7 @@ struct ChatExampleBar: View {
                 .buttonStyle(ChatSendStyle()).disabled(!enabled).help(disclosure)
             }
         }
-        .padding(.leading, 5).padding(studio.compact ? 4 : 6)
-        .studioPanel(cornerRadius: 22)
-        .overlay {
-            if editing {
-                Capsule().strokeBorder(studio.accent, lineWidth: 1.5).allowsHitTesting(false)
-            }
-        }
+        .modifier(ChatComposer(focused: editing))
     }
 
     private var examples: some View {

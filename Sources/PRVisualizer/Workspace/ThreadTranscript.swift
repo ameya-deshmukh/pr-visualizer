@@ -78,7 +78,9 @@ struct ThreadTranscript: View {
             Text(verbatim: answer.answer).font(.system(size: 14)).lineSpacing(3)
                 .fixedSize(horizontal: false, vertical: true)
                 .modifier(ChatBubble(outgoing: false))
-            if !answer.files.isEmpty { FileLinks(paths: answer.files, openFile: openFile) }
+            if !answer.files.isEmpty {
+                FileLinks(paths: answer.files, openFile: openFile).foregroundStyle(accent)
+            }
         }
         .frame(maxWidth: 720, alignment: .leading)
         .padding(.trailing, 24)

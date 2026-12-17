@@ -49,6 +49,7 @@ struct ExplanationBar: View {
     private var expanded: Bool { workspace.expandedPane == .chat }
     @State private var showingInfo = false
     @State private var dropping = false
+    @FocusState private var editingChat: Bool
     @State private var headerHeight: CGFloat = 0
     @State private var footerHeight: CGFloat = 0
     @State private var exchangeHeight: CGFloat = 0
@@ -225,10 +226,14 @@ struct ExplanationBar: View {
             } else {
                 if supportsImages {
                     if attachments.loading { ProgressView().controlSize(.small) }
-                    else { AttachImagesButton(attachments: attachments) }
+                    else {
+                        AttachImagesButton(attachments: attachments)
+                            .buttonStyle(.borderless).foregroundStyle(accent)
+                    }
                 }
                 QuestionField(workspace: workspace, placeholder: initial
                               ? "Ask a question or leave blank to explain" : "Ask a follow-up…")
+                    .focused($editingChat)
                 Button {
                     questions.ask(in: workspace)
                 } label: {
@@ -244,5 +249,6 @@ struct ExplanationBar: View {
             }
         }
         .controlSize(.large)
+        .modifier(ChatComposer(focused: editingChat))
     }
 }

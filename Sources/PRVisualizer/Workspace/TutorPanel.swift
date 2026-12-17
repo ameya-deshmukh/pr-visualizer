@@ -166,7 +166,7 @@ struct TutorPanel: View {
                             if !turn.question.isEmpty {
                                 Text(verbatim: turn.question).font(.system(size: 15, weight: .semibold)).lineSpacing(3)
                             }
-                            FileLinks(paths: turn.files, openFile: openFile)
+                            FileLinks(paths: turn.files, openFile: openFile).foregroundStyle(studio.accent)
                         }
                         .modifier(ChatBubble(outgoing: false))
                         .frame(maxWidth: 720, alignment: .leading)
@@ -239,7 +239,7 @@ struct TutorPanel: View {
             HStack(spacing: 8) {
                 TextField("Your reasoning…", text: $tutor.draft, axis: .vertical)
                     .lineLimit(1...(workspace.expandedPane == .tutor ? 8 : 3))
-                    .textFieldStyle(.roundedBorder).controlSize(.large)
+                    .textFieldStyle(.plain).controlSize(.large)
                     .focused($answering).id(tutor.focus)
                 Button { tutor.send(.answer(tutor.draft), in: workspace) } label: {
                     Image(systemName: "arrow.up").fontWeight(.bold)
@@ -248,6 +248,7 @@ struct TutorPanel: View {
                 .disabled(!valid).accessibilityLabel("Send answer").help("Send answer (⌘Return)")
                 .keyboardShortcut(answering ? KeyboardShortcut(.return, modifiers: .command) : nil)
             }
+            .modifier(ChatComposer(focused: answering))
         }
     }
 }

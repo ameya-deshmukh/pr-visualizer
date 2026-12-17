@@ -23,7 +23,11 @@ package struct MergeTarget: Sendable, Equatable {
     package let baseSHA: String
     package let sameRepository: Bool
     package let state: State
+    var draftID: String? = nil
 
+    package var canMarkReady: Bool {
+        (state == .draft || state == .conflicts) && pull.isDraft && draftID != nil
+    }
     package var canSquash: Bool { state == .ready || state == .unstable }
     package var canUpdate: Bool { state == .behind && sameRepository }
     package var canResolve: Bool { state == .conflicts && sameRepository }
@@ -38,6 +42,7 @@ struct PullRevision: Decodable {
     let head: Branch
     let base: Branch?
     let number: Int?
+    let nodeId: String?
     let state, mergeableState: String?
     let draft, mergeable: Bool?
     let merged: Bool?
@@ -63,7 +68,9 @@ struct PullRevision: Decodable {
             default: .blocked
             }
         }
-        return MergeTarget(pull: pull, baseSHA: base.sha, sameRepository: sameRepo, state: status)
+        let draftID = draft ? nodeId?.trimmingCharacters(in: .whitespacesAndNewlines) : nil
+        return MergeTarget(pull: pull, baseSHA: base.sha, sameRepository: sameRepo, state: status,
+                           draftID: draftID == "" ? nil : draftID)
     }
 }
 
@@ -116,15 +123,18 @@ extension GitHubClient {
         }
     }
 
-    private func confirmMerge(_ target: MergeTarget, account: String) async throws -> String {
-        let live: PullRevision
+    func readAfterWrite(_ target: MergeTarget, account: String) async throws -> PullRevision {
         do {
             guard try await login() == account else { throw UnconfirmedWrite() }
-            live = try await decode(target.pull.endpoint)
+            return try await decode(target.pull.endpoint)
         } catch {
             try Task.checkCancellation()
             throw UnconfirmedWrite()
         }
+    }
+
+    private func confirmMerge(_ target: MergeTarget, account: String) async throws -> String {
+        let live = try await readAfterWrite(target, account: account)
         // A merge advances the base. Check the destination branch and the exact reviewed head.
         guard live.target(for: target.pull)?.sameRepository == target.sameRepository,
               live.state == "closed", live.merged == true,

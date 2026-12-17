@@ -16,21 +16,27 @@ public struct GitHubClient: Sendable {
 
     typealias Put = @Sendable (String, [String: String]) async throws -> Data
     let put: Put
+    typealias GraphQL = @Sendable (Data) async throws -> InboxResponse
+    let graphql: GraphQL
 
     public init(source: GitHubSource) {
+        let graphql: GraphQL = { try await InboxRequest(query: $0).send(using: source) }
         switch source {
         case .cli:
-            self.init(get: { try await GitHubCLI.request($0) }, put: { try await GitHubCLI.request($0, put: $1) })
+            self.init(get: { try await GitHubCLI.request($0) },
+                      put: { try await GitHubCLI.request($0, put: $1) }, graphql: graphql)
         case .token:
             self.init(get: { try await GitHubToken.request($0, token: GitHubToken.read()) },
-                      put: { try await GitHubToken.request($0, token: GitHubToken.read(), put: $1) })
+                      put: { try await GitHubToken.request($0, token: GitHubToken.read(), put: $1) }, graphql: graphql)
         }
     }
 
     init(get: @escaping @Sendable (String) async throws -> Data,
-         put: @escaping Put = { _, _ in throw GitHubFailure("Read-only connection.") }) {
+         put: @escaping Put = { _, _ in throw GitHubFailure("Read-only connection.") },
+         graphql: @escaping GraphQL = { _ in throw GitHubFailure("Read-only connection.") }) {
         self.get = get
         self.put = put
+        self.graphql = graphql
     }
 
     public static func isValidRepository(_ repository: String) -> Bool {

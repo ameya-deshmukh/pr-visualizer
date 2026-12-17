@@ -37,25 +37,25 @@ struct ReviewStatusCard: View {
                 row("circle.dashed", "Review status", "Mark ready to request reviews from code owners.", "Draft", .secondary)
             }
             if let parent {
-                Divider()
+                if pull.isDraft { Divider() }
                 row("arrow.triangle.branch", "Depends on #\(parent)", "This PR targets another open branch.", "Stacked", amber)
             }
             if let first = jobs.first {
-                Divider()
+                if pull.isDraft || parent != nil { Divider() }
                 let failed = first.result == .failed
                 let state = failed ? "Failed" : first.result == .pending ? "Running" : "Unknown"
                 let role = first.isRequired.map { $0 ? "Required check" : "Optional check" } ?? "Check"
                 row(failed ? "xmark.circle" : "clock", first.label,
                     jobs.count > 1 ? "\(role) · \(jobs.count - 1) more to inspect" : role, state, failed ? rose : amber)
             } else if let checks = facts?.checks {
-                Divider()
+                if pull.isDraft || parent != nil { Divider() }
                 let failed = ["ERROR", "FAILURE"].contains(checks)
                 let passed = checks == "SUCCESS"
                 row(passed ? "checkmark.circle" : failed ? "xmark.circle" : "clock", "Checks", nil,
                     passed ? "Passed" : failed ? "Failed" : "Pending", passed ? studio.accent : failed ? rose : amber)
             }
             if let decision = facts?.decision, ["APPROVED", "REVIEW_REQUIRED", "CHANGES_REQUESTED"].contains(decision) {
-                Divider()
+                if pull.isDraft || parent != nil || facts?.checks != nil { Divider() }
                 let reviewers = report?.reviewers.map { "@\($0)" }.joined(separator: ", ") ?? ""
                 let approved = decision == "APPROVED"
                 let changes = decision == "CHANGES_REQUESTED"
@@ -64,7 +64,7 @@ struct ReviewStatusCard: View {
                     approved ? "Approved" : changes ? "Revise" : "Waiting", approved ? studio.accent : amber)
             }
             if let count = facts?.unresolved, count > 0 {
-                Divider()
+                if pull.isDraft || parent != nil || facts?.checks != nil || facts?.decision != nil { Divider() }
                 row("bubble.left", "Unresolved conversations", "Review the open threads on GitHub.", "\(count)", amber)
             }
             if loading {

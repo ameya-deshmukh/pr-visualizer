@@ -184,7 +184,7 @@ struct PullActionSheet: View {
                     ScrollView {
                         ReviewStatusCard(pull: pull, report: report ?? fetched, loading: checking)
                             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { cardHeight = $0 }
-                    }.frame(height: min(cardHeight, target.canSquash ? 142 : 210))
+                    }.frame(height: min(cardHeight, target.canSquash ? 150 : 246))
                 }
                 if target.state != .blocked { details(target.explanation) }
                 if target.canResolve {

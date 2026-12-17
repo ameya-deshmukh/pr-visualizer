@@ -15,6 +15,7 @@ final class DiagramQuestions {
         let imageCount: Int
     }
     private struct Thread {
+        let id = UUID()
         var turns: [DiagramTurn] = []
         var attached: [ChatImage] = []
         var eagle: EagleFocus?
@@ -23,6 +24,7 @@ final class DiagramQuestions {
         var picture: Picture? { pictures.first { $0.id == displayed } ?? pictures.last }
     }
     private var threads: [DiagramSelection: Thread] = [:]
+    var threadID: UUID? { selection.flatMap { threads[$0]?.id } }
     var eagleFocus: EagleFocus? { selection.flatMap { threads[$0]?.eagle } }
     let attachments = ChatAttachments()
     private(set) var error: String?
@@ -129,6 +131,7 @@ final class DiagramQuestions {
                 }
                 threads[selection]?.pictures.append(next)
                 threads[selection]?.displayed = nil
+                workspace.diagrams.didGenerate(in: workspace, chat: true)
             } catch {
                 if !Task.isCancelled, self.selection == selection { pictureError = error.localizedDescription }
             }

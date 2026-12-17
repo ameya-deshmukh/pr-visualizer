@@ -28,6 +28,7 @@ struct Review: View {
     @State private var showingDetails = false
     @State private var showingExample = false
     @FocusState private var answeringTutor: Bool
+    @FocusState private var editingDiagram: Bool
     var panes = PanePreferences()
 
     private var actionTitle: String {
@@ -50,24 +51,31 @@ struct Review: View {
                 HStack {
                     Label(error, systemImage: "exclamationmark.triangle")
                     Spacer()
-                    Button("Dismiss") { state.stopGeneration() }.buttonStyle(.borderless)
+                    Button("Dismiss") { state.cancelGeneration() }.buttonStyle(.borderless)
                 }
                 .padding(12).background(.orange.opacity(0.1))
             }
             GeometryReader { area in
                 let expanded = state.expandedPane
+                let footer: CGFloat = visual == nil || state.generating ? 0 : (studio.compact ? 42 : 48)
                 let gap: CGFloat = studio.compact ? 8 : 12
                 let tutor = PaneSize.tutor(panes.tutor, width: area.size.width, gap: gap)
                 HStack(spacing: 0) {
                     VStack(spacing: 0) {
-                        diagram(visual)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            .studioPanel(cornerRadius: 16)
-                            .clipShape(.rect(cornerRadius: 16))
-                            .concealed(expanded == .chat, along: .vertical, size: area.size.height)
+                        VStack(spacing: 0) {
+                            diagram(visual).frame(maxWidth: .infinity, maxHeight: .infinity).clipped()
+                            if let visual, footer > 0 {
+                                DiagramEditBar(workspace: state, visual: visual, editing: $editingDiagram)
+                                    .frame(height: footer)
+                            }
+                        }
+                        .studioPanel(cornerRadius: 16)
+                        .clipShape(.rect(cornerRadius: 16))
+                        .concealed(expanded == .chat, along: .vertical, size: area.size.height)
                         if let selection = state.questions.selection {
-                            ExplanationBar(workspace: state, selection: selection, availableHeight: area.size.height,
-                                           openFile: openFile, answeringTutor: answeringTutor)
+                            ExplanationBar(workspace: state, selection: selection,
+                                           availableHeight: expanded == .chat ? area.size.height : max(0, area.size.height - footer),
+                                           openFile: openFile, answeringTutor: answeringTutor || editingDiagram)
                                 .id(selection)
                                 .concealed(expanded == .diagram, along: .vertical, size: area.size.height)
                         }
@@ -91,6 +99,7 @@ struct Review: View {
         .onChange(of: state.tutor.presented) { state.expandedPane = nil }
         .onChange(of: state.expandedPane) {
             if state.expandedPane == .chat || state.expandedPane == .diagram { answeringTutor = false }
+            if state.expandedPane == .chat || state.expandedPane == .tutor { editingDiagram = false }
         }
         .sheet(isPresented: $showingExample) { EagleExample() }
         .sheet(item: $inspecting) { file in
@@ -127,7 +136,7 @@ struct Review: View {
                     sketchHeading(story.topic, target: story.focus(story.topic, area: "Overview"))
                 }.id(story)
             case .steps(let steps):
-                VisualizationCanvas(mode: state.mode, visualization: steps, openFile: openFile)
+                VisualizationCanvas(mode: state.mode, visualization: steps, openFile: openFile).id(steps)
             }
         } else if state.files.isEmpty {
             ContentUnavailableView("No files changed", systemImage: "doc")
@@ -233,7 +242,7 @@ struct Review: View {
     }
 
     func controls(illustrated: Bool) -> some View {
-        let canGenerateWithKeys = state.questions.selection == nil && !state.tutor.presented
+        let canGenerateWithKeys = !editingDiagram && state.questions.selection == nil && !state.tutor.presented
         return HStack(spacing: state.mode == .eagle ? 4 : 8) {
             ReviewMenu(title: state.mode.label.title, icon: state.mode.label.systemImage) {
                 Picker("Style", selection: $state.mode) {
@@ -250,7 +259,7 @@ struct Review: View {
                     if !state.isSample {
                         Button(state.repositoryMap == nil ? "Build repository map" : "Rebuild repository map",
                                action: state.rebuildMap)
-                            .disabled(state.generating)
+                            .disabled(state.generating || state.revising)
                         Divider()
                     }
                     Button("Play sample run", systemImage: "play.rectangle") { showingExample = true }
@@ -286,9 +295,10 @@ struct Review: View {
                     }
                 }.pickerStyle(.inline)
             }.help("Choose the local CLI")
-            if state.generating {
-                Button("Cancel") { state.stopGeneration() }
-                    .keyboardShortcut(state.expandedPane == nil ? .cancelAction : nil)
+            if state.generating || state.revising {
+                Button("Cancel") { state.cancelGeneration() }
+                    .keyboardShortcut(state.expandedPane == nil && (state.generating || canGenerateWithKeys)
+                                      ? .cancelAction : nil)
             } else {
                 Button(action: state.generate) {
                     Label(actionTitle, systemImage: "sparkles")

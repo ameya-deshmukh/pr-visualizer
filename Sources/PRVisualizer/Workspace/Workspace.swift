@@ -32,7 +32,12 @@ final class Workspace {
     private(set) var buildingMap = false
     var refreshing: Bool { inboxTask != nil }
     var loadingFiles: Bool { filesTask != nil }
-    var generating: Bool { generationTask != nil }
+    var generating: Bool { generationTask != nil && !revising }
+    private(set) var revising = false
+    var diagramRequest = ""
+    private struct DiagramCheckpoint { let generated: VisualResult? }
+    private var checkpoint: DiagramCheckpoint?
+    var canUndoDiagramEdit: Bool { checkpoint != nil && generationTask == nil }
     private(set) var inboxError: String?
     private(set) var filesError: String?
     private(set) var generationError: String?
@@ -231,7 +236,7 @@ final class Workspace {
 
     /// Fetch tree names without starting a harness. A failed rebuild leaves the last good map intact.
     func rebuildMap() {
-        guard let source, let pull = selected, !generating else { return }
+        guard let source, let pull = selected, generationTask == nil else { return }
         questions.reset()
         generationError = nil
         generationTask = Task {
@@ -253,18 +258,45 @@ final class Workspace {
         let map = try await client(source).repositoryMap(for: pull.repository)
         try Task.checkCancellation()
         guard pull.sameContent(as: selected) else { throw CancellationError() }
-        if map != repositoryMap { responses[.eagle] = nil }
+        if map != repositoryMap {
+            responses[.eagle] = nil
+            if mode == .eagle { clearDiagramEdit() }
+        }
         maps.save(map, for: pull.repository, account: account)
         repositoryMap = map
     }
 
-    /// Only called by the Visualize action. Changing a selection never triggers a paid call.
-    func generate() {
-        guard let pull = selected, !files.isEmpty, !generating else { return }
-        questions.reset()
+    func generate() { startGeneration(edit: nil) }
+
+    func reviseDiagram() {
+        guard let visual, let edit = DiagramEdit(request: diagramRequest, current: visual) else { return }
+        startGeneration(edit: edit)
+    }
+
+    func undoDiagramEdit() {
+        guard canUndoDiagramEdit, let checkpoint else { return }
+        responses[mode, default: [:]][harness] = checkpoint.generated
+        self.checkpoint = nil
+        generationError = nil
+    }
+
+    private func clearDiagramEdit() {
+        checkpoint = nil
+        diagramRequest = ""
+    }
+
+    private func startGeneration(edit: DiagramEdit?) {
+        guard let pull = selected, !files.isEmpty, generationTask == nil else { return }
+        revising = edit != nil
+        if !revising { questions.reset() }
         generationError = nil
         generationTask = Task { [mode, harness, files] in
-            defer { if !Task.isCancelled { generationTask = nil } }
+            defer {
+                if !Task.isCancelled {
+                    revising = false
+                    generationTask = nil
+                }
+            }
             do {
                 if mode == .eagle, repositoryMap == nil, let source {
                     do {
@@ -277,9 +309,15 @@ final class Workspace {
                     }
                 }
                 let output = try await runner.generate(pull: pull, files: files, mode: mode,
-                                                       harness: harness, map: repositoryMap)
+                                                       harness: harness, map: repositoryMap, edit: edit)
                 try Task.checkCancellation()
                 guard pull.sameContent(as: selected) else { return }
+                if revising && output == visual {
+                    generationError = "The diagram came back unchanged. Try a more specific example."
+                    return
+                }
+                checkpoint = revising ? DiagramCheckpoint(generated: generated) : nil
+                diagramRequest = ""
                 responses[mode, default: [:]][harness] = output
             } catch {
                 if !Task.isCancelled { generationError = error.localizedDescription }
@@ -290,8 +328,14 @@ final class Workspace {
     func stopGeneration() {
         expandedPane = nil
         questions.reset()
+        clearDiagramEdit()
+        cancelGeneration()
+    }
+
+    func cancelGeneration() {
         generationTask?.cancel()
         generationTask = nil
+        revising = false
         buildingMap = false
         generationError = nil
     }

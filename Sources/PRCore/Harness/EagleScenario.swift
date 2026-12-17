@@ -52,7 +52,7 @@ struct EaglePrompt {
     let map: RepositoryMap
     let evidence: HarnessInput
 
-    init(map: RepositoryMap, pull: PullRequest, files: [ChangedFile]) throws {
+    init(map: RepositoryMap, pull: PullRequest, files: [ChangedFile], edit: DiagramEdit? = nil) throws {
         guard map.isValid else { throw HarnessError.invalid }
         self.map = map
         var nodes: [[String: Any]] = []
@@ -92,7 +92,7 @@ struct EaglePrompt {
         The fixed map is inferred from filenames. Use its nodes as visual landmarks, never as evidence
         of actual calls. Reuse the nearest relevant node if a new subsystem is absent. Keep unrelated
         components idle. Cite 1 to 8 exact changed paths in files. Do not claim to run the code.
-        """, focus: HarnessInput.jsonLine(["map": nodes]))
+        """, focus: HarnessInput.jsonLine(["map": nodes]), edit: edit?.context(for: .eagle, map: map))
     }
 
     var schema: String {

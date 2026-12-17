@@ -28,8 +28,8 @@ public struct HarnessClient: Sendable {
     }
 
     public func generate(pull: PullRequest, files: [ChangedFile], mode: VisualMode,
-                         harness: Harness, map: RepositoryMap? = nil) async throws -> VisualResult {
-        let prompt = try VisualizationPrompt(pull: pull, files: files, mode: mode, map: map)
+                         harness: Harness, map: RepositoryMap? = nil, edit: DiagramEdit? = nil) async throws -> VisualResult {
+        let prompt = try VisualizationPrompt(pull: pull, files: files, mode: mode, map: map, edit: edit)
         let output = try await request(harness, input: prompt.input, schema: prompt.schema)
         return try prompt.decode(output, for: harness)
     }

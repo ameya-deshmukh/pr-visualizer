@@ -20,13 +20,15 @@ struct VisualizationPrompt {
     var input: Data { evidence.data }
     var paths: Set<String> { evidence.paths }
 
-    init(pull: PullRequest, files: [ChangedFile], mode: VisualMode, map: RepositoryMap? = nil) throws {
+    init(pull: PullRequest, files: [ChangedFile], mode: VisualMode, map: RepositoryMap? = nil,
+         edit: DiagramEdit? = nil) throws {
         self.mode = mode
+        let files = edit?.prioritizingCitations(in: files) ?? files
         let direction: String
         switch mode {
         case .eagle:
             let assets = map ?? RepositoryMap.build(paths: files.map(\.path), origin: .changes)
-            let prompt = try EaglePrompt(map: assets, pull: pull, files: files)
+            let prompt = try EaglePrompt(map: assets, pull: pull, files: files, edit: edit)
             eagle = prompt
             evidence = prompt.evidence
             return
@@ -47,7 +49,8 @@ struct VisualizationPrompt {
         for zero-based indices of earlier prerequisite steps only, or [] if none.
         """
         evidence = try HarnessInput(pull: pull, files: files,
-                                    instructions: "Produce a pull request visualization. \(instructions)")
+                                    instructions: "Produce a pull request visualization. \(instructions)",
+                                    edit: edit?.context(for: mode, map: map))
     }
 
     func decode(_ output: Data, for harness: Harness) throws -> VisualResult {

@@ -49,13 +49,13 @@ struct Connections: View {
             .onChange(of: method) { token = ""; error = nil }
             if method == .cli {
                 Text("Use your existing gh login").font(.headline)
-                Text("Browsing is read-only. Each review, merge, update or resolution push requires confirmation and uses your existing CLI permissions. Choose a token to limit access by repository.")
+                Text("Browsing is read-only. Each draft change, review, merge, branch update or resolution push needs your confirmation and uses your CLI permissions. Choose a token to limit access by repository.")
                 Text("If needed, run gh auth login in Terminal first.")
                     .font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
             } else {
                 Link("Create a token on GitHub ↗", destination: URL(string:
                     "https://github.com/settings/personal-access-tokens/new?name=superagent&pull_requests=read")!)
-                Text("Choose specific repositories and set Pull requests to Read-only. Contents read enables full maps. Actions read enables coverage. Reviews and branch updates need Pull requests write. Merging and pushing resolutions need Contents write.")
+                Text("Choose repositories and set Pull requests to Read-only for browsing. Contents read enables full maps. Actions read enables coverage. Marking drafts ready, reviewing and updating branches need Pull requests write. Merging and pushing resolutions need Contents write.")
                 SecureField("github_pat_…", text: $token)
                     .textFieldStyle(.roundedBorder)
                 Label("Saved in your Mac’s Keychain until you disconnect.", systemImage: "lock")

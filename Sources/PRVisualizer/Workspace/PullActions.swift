@@ -10,6 +10,7 @@ private extension MergeTarget {
     func tint(_ studio: StudioTheme) -> Color {
         switch state {
         case .ready: studio.accent
+        case .draft where canMarkReady: studio.accent
         case .unstable, .conflicts: StudioAccent.orange.color(dark: studio.dark)
         default: StudioAccent.graphite.color(dark: studio.dark)
         }
@@ -21,7 +22,7 @@ private extension MergeTarget {
         case .unstable: ("Squash & merge", "exclamationmark.triangle")
         case .conflicts: ("Resolve conflicts", "arrow.triangle.branch")
         case .behind: ("Update branch", "arrow.triangle.2.circlepath")
-        case .draft: ("Draft", "circle.dashed")
+        case .draft: (canMarkReady ? "Mark ready…" : "Draft", "circle.dashed")
         case .blocked: ("Merge blocked", "lock")
         case .checking: ("Check status", "clock")
         case .closed: ("Closed", "xmark.circle")
@@ -39,7 +40,7 @@ private extension MergeTarget {
         case .behind, .conflicts:
             "The source branch is in another repository or is unavailable. Open GitHub to update the contributor’s branch."
         case .draft:
-            "Mark this PR ready for review on GitHub, then refresh."
+            "Couldn’t verify the draft status. Refresh the PR or check it on GitHub."
         case .blocked:
             "GitHub is blocking this merge. Open the PR to check required reviews, checks or merge queue rules."
         case .checking:
@@ -98,18 +99,24 @@ struct PullActionSheet: View {
     @State private var index = 0
     @State private var preparing: Task<Void, Never>?
     @State private var error: String?
+    @State private var readyInstead = false
 
     private var pull: PullRequest { target.pull }
-    private var targetsBase: Bool { target.state != .conflicts && target.state != .behind }
+    private var markingReady: Bool { target.canMarkReady && (target.state == .draft || readyInstead) }
+    private var targetsBase: Bool { markingReady || (target.state != .conflicts && target.state != .behind) }
     private var working: Bool { preparing != nil || state.applying }
+    private var heading: String {
+        if markingReady { return "Mark draft ready for review?" }
+        return proposal == nil ? target.action.title : "Review resolution"
+    }
 
     var body: some View {
         let warning = StudioAccent.orange.color(dark: studio.dark)
         VStack(alignment: .leading, spacing: studio.compact ? 12 : 16) {
             HStack(spacing: 10) {
-                Image(systemName: target.action.icon).imageScale(.large)
-                    .foregroundStyle(target.tint(studio)).accessibilityHidden(true)
-                Text(proposal == nil ? target.action.title : "Review resolution").font(.title2.bold())
+                Image(systemName: markingReady ? "circle.dashed" : target.action.icon).imageScale(.large)
+                    .foregroundStyle(markingReady ? studio.accent : target.tint(studio)).accessibilityHidden(true)
+                Text(heading).font(.title2.bold())
                     .fixedSize().accessibilityAddTraits(.isHeader)
                 Spacer()
                 Text(verbatim: "@\(state.account)").foregroundStyle(.secondary).lineLimit(1)
@@ -125,7 +132,7 @@ struct PullActionSheet: View {
                 if targetsBase {
                     branch("PR branch", pull.head, pull.headSHA)
                     Image(systemName: "arrow.right").foregroundStyle(.secondary)
-                    branch("Merge into", pull.base, target.baseSHA)
+                    branch(target.canSquash ? "Merge into" : "Base branch", pull.base, target.baseSHA)
                 } else {
                     branch("Incoming base", pull.base, target.baseSHA)
                     Image(systemName: "arrow.right").foregroundStyle(.secondary)
@@ -141,6 +148,12 @@ struct PullActionSheet: View {
             } else if let phase = state.writePhase {
                 Text(verbatim: phase.help)
                     .lineSpacing(3).fixedSize(horizontal: false, vertical: true)
+            } else if markingReady {
+                details("GitHub will ask any code owners to review this PR. The PR will stay open without merging.")
+                if target.state == .conflicts {
+                    Label("Merge conflicts will remain.", systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(warning)
+                }
             } else if let proposal {
                 ConflictReview(edits: proposal.edits, index: $index)
                 Text("Push a merge commit to the PR branch, including clean changes from the base. This PR stays open.")
@@ -156,11 +169,19 @@ struct PullActionSheet: View {
                     Label("Uses a temporary Git repository. Your local checkout stays untouched.", systemImage: "sparkles")
                         .font(.callout).foregroundStyle(.secondary)
                 }
+                if target.canMarkReady && !working && state.canAct(on: target) {
+                    Button("Mark draft ready for review…") { readyInstead = true }
+                        .buttonStyle(.link)
+                }
             }
             Divider()
             HStack(spacing: 10) {
                 if let url = pull.url {
                     Link("Open on GitHub", destination: url).font(.callout).foregroundStyle(studio.accent)
+                }
+                if markingReady && !working && error == nil && state.canAct(on: target) {
+                    IconButton(title: "Refresh status", systemImage: "arrow.clockwise", action: reload)
+                        .help("Refresh status")
                 }
                 Spacer()
                 if working {
@@ -219,6 +240,8 @@ struct PullActionSheet: View {
     @ViewBuilder private var primaryButton: some View {
         if error != nil || !state.canAct(on: target) {
             refresh
+        } else if markingReady {
+            Button("Mark ready for review") { apply(.markReady) }
         } else if let proposal {
             if index + 1 < proposal.edits.count {
                 Button("Review next") { index += 1 }
@@ -237,7 +260,12 @@ struct PullActionSheet: View {
     }
 
     private var refresh: some View {
-        Button("Refresh") { dismiss(); state.refresh() }
+        Button("Refresh", action: reload)
+    }
+
+    private func reload() {
+        dismiss()
+        state.refresh()
     }
 
     private func prepare() {
@@ -282,7 +310,7 @@ private extension WritePhase {
         switch self {
         case .verifying: "Checking your account, branches and revisions. You can still cancel before sending the change."
         case .submitting: "If you stop waiting, GitHub may still complete this change. Refresh the PR before trying again."
-        case .confirming: "GitHub didn’t confirm the merge. Checking this revision without submitting it again."
+        case .confirming: "Checking the result on GitHub. This won’t submit the change again."
         }
     }
 }

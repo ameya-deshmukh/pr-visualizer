@@ -9,10 +9,16 @@ public struct PullRequest: Identifiable, Hashable, Sendable {
     public let head: String
     public let headSHA: String
     public let updatedAt: Date
-    public let isDraft: Bool
+    public internal(set) var isDraft: Bool
     public let body: String
 
     public var id: String { "\(repository.lowercased())#\(number)" }
+    package func sameContent(as other: PullRequest?) -> Bool {
+        guard var other else { return false }
+        other.isDraft = isDraft
+        return self == other
+    }
+
     public var url: URL? { URL(string: "https://github.com/\(repository)/pull/\(number)") }
 
     public init(repository: String, number: Int, title: String, author: String,

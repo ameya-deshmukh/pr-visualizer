@@ -52,7 +52,6 @@ struct ChatBubble: ViewModifier {
                                            bottomTrailingRadius: outgoing ? 5 : 16, topTrailingRadius: 16)
         let neutral = studio.hue.color(dark: studio.dark, over: studio.dark ? 0.165 : 0.96, strength: 0.04)
         content
-            .foregroundStyle(outgoing ? .white : Color.primary)
             .padding(.horizontal, 13).padding(.vertical, studio.compact ? 6 : 8)
             .background(outgoing ? studio.messageBlue : neutral, in: shape)
             .overlay(shape.strokeBorder(.primary.opacity(studio.highContrast ? 0.48 : 0.055)).allowsHitTesting(false))
@@ -69,6 +68,7 @@ struct SentMessage: View {
         let sending = pending && !reduced && !arrived
         Text(verbatim: text)
             .font(.system(size: 14)).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
+            .foregroundStyle(.white)
             .modifier(ChatBubble(outgoing: true))
             .frame(maxWidth: 560, alignment: .trailing)
             .frame(maxWidth: .infinity, alignment: .trailing)

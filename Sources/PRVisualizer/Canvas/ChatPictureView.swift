@@ -273,8 +273,9 @@ private struct ReplyTarget: View {
                             let turn = turns[number - 1]
                             Text("Reply \(number)").font(.caption.bold()).foregroundStyle(.secondary)
                             if !turn.images.isEmpty { ChatImages(images: turn.images) }
-                            Text(verbatim: turn.question).font(.headline)
+                            SentMessage(text: turn.question).padding(.leading, 24)
                             Text(verbatim: turn.response.answer).lineSpacing(2)
+                                .modifier(ChatBubble(outgoing: false))
                             ForEach(turn.response.files, id: \.self) { path in
                                 Text(verbatim: path).font(.system(.callout, design: .monospaced)).foregroundStyle(.secondary)
                             }

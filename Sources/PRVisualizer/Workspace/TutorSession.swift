@@ -15,6 +15,7 @@ final class TutorSession {
     private(set) var presented = false
     private(set) var focus: DiagramSelection?
     private(set) var error: String?
+    private(set) var pendingAnswer: String?
     var busy: Bool { task != nil }
     var lesson: SocraticLesson { pages[focus]?.lesson ?? SocraticLesson() }
     var draft: String {
@@ -54,6 +55,7 @@ final class TutorSession {
     func cancel() {
         task?.cancel()
         task = nil
+        pendingAnswer = nil
         error = nil
     }
 
@@ -63,10 +65,16 @@ final class TutorSession {
               !SocraticLesson.evidence(workspace.files, focus: focus).isEmpty else { return }
         if case .answer(let text) = action {
             guard text == draft, SocraticLesson.validAnswer(text) else { return }
+            pendingAnswer = text
         }
         error = nil
         task = Task { [lesson, focus, harness = workspace.harness, files = workspace.files] in
-            defer { if !Task.isCancelled { task = nil } }
+            defer {
+                if !Task.isCancelled {
+                    pendingAnswer = nil
+                    task = nil
+                }
+            }
             do {
                 let updated = try await lesson.responding(to: action, focus: focus, pull: pull, files: files,
                                                           harness: harness, using: workspace.runner)

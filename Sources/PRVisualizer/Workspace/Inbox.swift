@@ -3,7 +3,9 @@ import SwiftUI
 
 struct Inbox: View {
     @Bindable var state: Workspace
+    var floating = false
     let manage: () -> Void
+    var reader = ReaderSize(name: "pull requests", width: 375, height: 490)
     @State private var scrollTarget: PullRequest.ID?
     @FocusState private var searching: Bool
     @Environment(\.studio) private var studio
@@ -23,6 +25,7 @@ struct Inbox: View {
                 Text("Pull requests").font(.title3.bold()).accessibilityAddTraits(.isHeader)
                 Text("\(visible.count)").font(.body.weight(.medium)).monospacedDigit().foregroundStyle(.secondary)
                 Spacer()
+                if floating { reader.controls }
                 if state.refreshing {
                     ProgressView().controlSize(.small).frame(width: 28, height: 28)
                 } else if !state.isSample {
@@ -120,6 +123,7 @@ struct Inbox: View {
                 }.buttonStyle(.plain).help("Manage repositories")
             }
         }
+        .frame(width: floating ? reader.current.width : nil, height: floating ? reader.current.height : nil)
         .background(studio.canvas)
     }
 }

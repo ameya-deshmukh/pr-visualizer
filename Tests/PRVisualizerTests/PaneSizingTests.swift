@@ -3,6 +3,29 @@ import Testing
 @testable import PRVisualizer
 
 struct PaneSizingTests {
+    @MainActor @Test func readingControlsFitAttachmentsAndRespectTheAvailableScreen() {
+        let reader = ReaderSize(name: "replies", width: 370, height: 380)
+        let available = CGSize(width: 580, height: 480)
+        let small = reader.size(step: -1, expanded: false, available: available)
+        let large = reader.size(step: 1, expanded: false, available: available)
+        let thumbnailRow = 4 * 68 + 3 * 10
+        let paddedWidth = CGFloat(thumbnailRow + 36)
+        #expect(small.width >= paddedWidth)
+        #expect(small.width < 370)
+        #expect(large.width > 370)
+        #expect(large.height > 380)
+        #expect(reader.size(step: -1, expanded: true, available: available) == available)
+        #expect(reader.size(step: -1, expanded: false, available: available) == small)
+    }
+
+    @Test func chatDiagramOpensWithinTheCurrentDisplay() {
+        let available = CGSize(width: 1280, height: 680)
+        #expect(PaneSize.diagram(width: 0, height: 0, available: available) == CGSize(width: 960, height: 680))
+        #expect(PaneSize.diagram(width: 2500, height: 1200, available: available) == available)
+        #expect(PaneSize.diagram(width: 8, height: 1, available: available) == PaneSize.diagramMinimum)
+        #expect(PaneSize.diagram(width: 766, height: 515, available: available) == CGSize(width: 766, height: 515))
+    }
+
     @Test func tutorLeavesRoomForChatAndDiagram() {
         #expect(PaneSize.tutor(10, width: 928, gap: 12).value == 296)
         #expect(PaneSize.tutor(850, width: 928, gap: 12).value == 360)

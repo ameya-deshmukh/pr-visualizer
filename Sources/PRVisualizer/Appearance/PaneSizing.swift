@@ -5,12 +5,16 @@ struct PanePreferences: DynamicProperty {
     @AppStorage("panes.inbox") var inbox = 0.0
     @AppStorage("panes.chat") var chat = 0.0
     @AppStorage("panes.tutor") var tutor = 0.0
+    @AppStorage("panes.diagramWidth") var diagramWidth = 0.0
+    @AppStorage("panes.diagramHeight") var diagramHeight = 0.0
 
     func reset() {
         pulls = 0
         inbox = 0
         chat = 0
         tutor = 0
+        diagramWidth = 0
+        diagramHeight = 0
     }
 }
 
@@ -32,6 +36,13 @@ struct PaneSize {
     static func tutor(_ preference: Double, width: CGFloat, gap: CGFloat) -> Self {
         PaneSize(preference, automatic: min(410, width * 0.33), minimum: 296,
                  maximum: width - gap - 556)
+    }
+
+    static let diagramMinimum = CGSize(width: 550, height: 360)
+
+    static func diagram(width: Double, height: Double, available: CGSize) -> CGSize {
+        CGSize(width: PaneSize(width, automatic: 960, minimum: diagramMinimum.width, maximum: available.width).value,
+               height: PaneSize(height, automatic: 710, minimum: diagramMinimum.height, maximum: available.height).value)
     }
 
     static func chat(_ preference: Double, height: CGFloat, controls: CGFloat,

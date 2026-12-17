@@ -38,6 +38,7 @@ final class Workspace {
     private(set) var generationError: String?
     let questions = DiagramQuestions()
     let tutor = TutorSession()
+    var expandedPane: ReviewPane?
 
     var mode: VisualMode = .sketchbook {
         didSet { if oldValue != mode { stopGeneration() } }
@@ -287,6 +288,7 @@ final class Workspace {
     }
 
     func stopGeneration() {
+        expandedPane = nil
         questions.reset()
         generationTask?.cancel()
         generationTask = nil

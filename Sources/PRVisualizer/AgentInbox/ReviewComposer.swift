@@ -6,6 +6,7 @@ struct ReviewComposer: View {
     let stillCurrent: Bool
     let submit: (ReviewDraft) -> Void
     @State private var editor: ReviewEditor
+    @State private var expanded = false
     @FocusState private var editingNote: Bool
     let cancel: () -> Void
     @Environment(\.studio) private var studio
@@ -31,7 +32,7 @@ struct ReviewComposer: View {
                 TextField(editor.needsReason ? "Choose a reason above to start your note…" : "Write a note for the author…",
                           text: $editor.note, axis: .vertical)
                     .disabled(editor.needsReason)
-                    .textFieldStyle(.plain).lineLimit(3, reservesSpace: true).focused($editingNote)
+                    .textFieldStyle(.plain).lineLimit(expanded ? 5 : 3, reservesSpace: true).focused($editingNote)
                     .padding(12).background(.primary.opacity(0.035), in: .rect(cornerRadius: 12))
                     .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(editingNote ? accent : .secondary.opacity(0.32)))
                     .accessibilityLabel("Review note")
@@ -45,7 +46,7 @@ struct ReviewComposer: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
-                Button("Cancel", action: cancel).keyboardShortcut(.cancelAction)
+                Button("Cancel", action: cancel).keyboardShortcut(expanded ? nil : .cancelAction)
                 Button {
                     if let confirmed = editor.confirm(stillCurrent: stillCurrent) { submit(confirmed) }
                 } label: {
@@ -59,9 +60,12 @@ struct ReviewComposer: View {
                 .disabled(issue != nil || editor.submitted)
             }
         }
-        .padding(22).frame(width: 552)
+        .padding(22).frame(width: expanded ? 800 : 552)
         .onAppear { editingNote = !editor.needsReason }
-        .onExitCommand(perform: cancel)
+        .onExitCommand {
+            if expanded { expanded = false }
+            else { cancel() }
+        }
     }
 
     private var header: some View {
@@ -75,6 +79,8 @@ struct ReviewComposer: View {
                 }
                 Spacer()
                 Text(verbatim: "@\(draft.account)").foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                ExpandButton(name: "review note", expanded: expanded) { expanded.toggle() }
+                    .keyboardShortcut(expanded ? .cancelAction : nil)
             }
             Text(verbatim: "\(pull.repository)  #\(pull.number)").font(.callout.weight(.medium)).foregroundStyle(accent)
                 .lineLimit(1).truncationMode(.middle).help(pull.id)

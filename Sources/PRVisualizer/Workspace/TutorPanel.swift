@@ -69,8 +69,10 @@ struct TutorPanel: View {
                         }.frame(width: 288).fixedSize(horizontal: false, vertical: true).padding(18)
                     }
                 Spacer()
+                ReviewExpandButton(workspace: workspace, pane: .tutor)
                 IconButton(title: "Hide tutor", systemImage: "xmark", action: tutor.hide)
-                    .keyboardShortcut(selection == nil && !workspace.generating ? .cancelAction : nil)
+                    .keyboardShortcut(workspace.expandedPane == nil && selection == nil && !workspace.generating
+                                      ? .cancelAction : nil)
                     .help("Hide tutor and keep this lesson")
             }
             HStack(spacing: 8) {
@@ -225,7 +227,8 @@ struct TutorPanel: View {
             }
             HStack(spacing: 8) {
                 TextField("Your reasoning…", text: $tutor.draft, axis: .vertical)
-                    .lineLimit(1...3).textFieldStyle(.roundedBorder).controlSize(.large)
+                    .lineLimit(1...(workspace.expandedPane == .tutor ? 8 : 3))
+                    .textFieldStyle(.roundedBorder).controlSize(.large)
                     .focused($answering).id(tutor.focus)
                 Button { tutor.send(.answer(tutor.draft), in: workspace) } label: {
                     Image(systemName: "arrow.up").fontWeight(.bold)

@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 struct QuestionField: NSViewRepresentable {
     let workspace: Workspace
     let placeholder: String
+    private var lines: Int { workspace.expandedPane == .chat ? 8 : 3 }
 
     func makeNSView(context: Context) -> Field {
         let field = Field()
@@ -23,12 +24,17 @@ struct QuestionField: NSViewRepresentable {
         field.bezelStyle = .roundedBezel
         field.font = .systemFont(ofSize: 13)
         field.cell?.wraps = true
-        field.maximumNumberOfLines = 3
+        field.maximumNumberOfLines = lines
         field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         return field
     }
 
     func updateNSView(_ field: Field, context: Context) {
+        field.isEnabled = context.environment.isEnabled
+        if field.maximumNumberOfLines != lines {
+            field.maximumNumberOfLines = lines
+            field.invalidateIntrinsicContentSize()
+        }
         field.placeholderString = placeholder
         if field.stringValue != workspace.questions.question { field.stringValue = workspace.questions.question }
     }
@@ -40,7 +46,7 @@ struct QuestionField: NSViewRepresentable {
             options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: [.font: font]
         )
         let line = ceil(font.ascender - font.descender + font.leading)
-        return CGSize(width: width, height: max(30, min(ceil(bounds.height), 3 * line) + 12))
+        return CGSize(width: width, height: max(30, min(ceil(bounds.height), CGFloat(lines) * line) + 12))
     }
 
     final class Field: NSTextField, NSTextFieldDelegate {
@@ -50,7 +56,7 @@ struct QuestionField: NSViewRepresentable {
             super.viewDidMoveToWindow()
             guard window != nil else { return }
             DispatchQueue.main.async { [weak self] in
-                guard let self, let window = self.window else { return }
+                guard let self, self.isEnabled, let window = self.window else { return }
                 window.makeFirstResponder(self)
             }
         }

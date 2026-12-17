@@ -22,6 +22,7 @@ struct ChatImages: View {
     let images: [ChatImage]
     var remove: ((ChatImage) -> Void)?
     @State private var preview: ChatImage?
+    var reader = ReaderSize(name: "image preview", width: 660, height: 440)
 
     var body: some View {
         HStack(spacing: 10) {
@@ -66,10 +67,13 @@ struct ChatImages: View {
             VStack(alignment: .trailing, spacing: 12) {
                 if let full = NSImage(data: image.png) {
                     Image(nsImage: full).resizable().scaledToFit()
-                        .frame(width: 660, height: 440)
+                        .readerFrame(reader)
                         .accessibilityLabel("Image preview")
                 }
-                Button("Done") { preview = nil }.keyboardShortcut(.cancelAction)
+                HStack {
+                    reader.controls
+                    Button("Done") { preview = nil }.keyboardShortcut(.cancelAction)
+                }
             }
             .padding()
         }

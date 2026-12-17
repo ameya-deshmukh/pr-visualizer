@@ -5,6 +5,7 @@ import SwiftUI
 struct EagleExample: View {
     @Environment(\.dismiss) private var dismiss
     @State private var questions = DiagramQuestions()
+    var reader = ReaderSize(name: "sample run", width: 892, height: 632)
 
     static let map = RepositoryMap(planes: [
         .init("Control plane", [.init("Run queue", .input), .init("Scheduler", .route), .init("Watchdog", .clock)]),
@@ -82,9 +83,10 @@ struct EagleExample: View {
                 .foregroundStyle(SketchInk.after.accent)
             Text("PDF preview").foregroundStyle(.secondary)
             Spacer()
+            reader.controls
             Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
         }, player: Self.playing)
         .environment(questions)
-        .frame(width: 892, height: 632)
+        .readerFrame(reader)
     }
 }

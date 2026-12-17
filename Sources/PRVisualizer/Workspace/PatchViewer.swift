@@ -18,6 +18,7 @@ struct PatchViewer: View {
     let files: [ChangedFile]
     @State var selected: ChangedFile
     var citation: PatchReference? = nil
+    var reader = ReaderSize(name: "patch", width: 780, height: 506)
     @Environment(\.dismiss) private var dismiss
     @Environment(\.studio) private var studio
 
@@ -41,6 +42,7 @@ struct PatchViewer: View {
                     .lineLimit(1).truncationMode(.middle).help(selected.path)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Changes(files: [selected]).fixedSize()
+                reader.controls
                 Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
                     .buttonStyle(PrimaryActionStyle(accent: studio.accent, foreground: studio.onAccent))
             }
@@ -65,7 +67,7 @@ struct PatchViewer: View {
                 Text("Patch excerpts are limited to \(PatchLimits.perFile / 1024) KiB per file and \(PatchLimits.perPull / 1024) KiB per PR.")
             }.font(.caption).foregroundStyle(.secondary).padding(.horizontal, 6)
         }
-        .padding(14).frame(width: 780, height: 506).background(studio.canvas)
+        .padding(14).readerFrame(reader).background(studio.canvas)
     }
 
     private func code(_ excerpt: PatchExcerpt) -> some View {

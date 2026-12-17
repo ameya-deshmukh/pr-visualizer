@@ -10,6 +10,7 @@ struct ReviewActivity: View {
     @State private var pending: ReviewRecord?
     @State private var busy = false
     @State private var feedback: String?
+    var reader = ReaderSize(name: "review activity", width: 600, height: 500)
 
     var body: some View {
         let rows = entries(matching: query)
@@ -21,6 +22,7 @@ struct ReviewActivity: View {
                         .truncationMode(.middle).help(session.account)
                 }
                 Spacer()
+                reader.controls
                 if busy { ProgressView().controlSize(.small) }
                 Button("Check again", systemImage: "arrow.clockwise") {
                     busy = true
@@ -78,7 +80,7 @@ struct ReviewActivity: View {
                 Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
             }.padding(.horizontal, 18).padding(.vertical, 14)
         }
-        .frame(width: 600, height: 500)
+        .readerFrame(reader)
         .background(studio.canvas)
         .alert("Clear this unconfirmed review?", isPresented: Binding(
             get: { pending != nil }, set: { if !$0 { pending = nil } }

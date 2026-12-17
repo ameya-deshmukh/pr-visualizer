@@ -49,16 +49,18 @@ Press <kbd>T</kbd> in Agent Inbox or <kbd>⌥⌘T</kbd> in a review. Predict wha
 
 ## Try it on your Mac
 
-**macOS 14+ · Swift 6 · MIT**
+**Apple silicon · macOS 14+ · MIT**
 
-Releases through 0.11.0 predate the inbox and redesign. To try the current version, install the macOS SDK and run these commands from the repository root.
+Download **superagent-arm64.dmg** and **SHA256SUMS** from the [latest release](https://github.com/ameya-deshmukh/superagent/releases/latest). [Verify the download](docs/guide.md#install-or-build), then drag **superagent** to Applications. The app uses an ad-hoc signature and has no Apple notarization. macOS may block the download.
+
+To build from source, install Swift 6 and the macOS SDK and run these commands from the repository root.
 
 ```sh
 Scripts/build-app
 open dist
 ```
 
-In Finder, double-click **superagent**. Local builds use an ad-hoc signature and lack Apple notarization.
+In Finder, double-click **superagent**.
 
 - **Start offline.** Explore three sample PRs with <kbd>⇧⌘E</kbd>. Switch among all five views without a GitHub account or model. **Run sample** and **Ask** use your selected CLI.
 - **Connect GitHub.** Sign in with `gh` or a fine-grained token and choose repositories. The app polls GitHub and needs no local checkout of the PR. Try <kbd>⌘K</kbd> in Agent Inbox to find a command.

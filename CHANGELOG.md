@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.12.0](https://github.com/ameya-deshmukh/superagent/releases/tag/v0.12.0) · 2026-12-17
+
+### Review agent PRs in superagent
+
+PR Visualizer is now **superagent**. The app keeps the same bundle identifier so your existing preferences carry over.
+
+- Press **⌘I** to open [Agent Inbox](docs/agent-inbox.md). Compare the author’s brief with cited patch lines and available coverage, snooze a revision or preview a review before sending it. A review of your own PR or a draft posts as a comment.
+- Inspect a failed check, see requested reviewers or jump to a parent PR. Press **M** in Waiting to check the draft and its revision, then choose **Mark ready for review**. The PR stays open.
+- If a GitHub update stalls, stop waiting and check the outcome before retrying. A request already sent can still finish.
+
+### Learn and revise a diagram
+
+- Open the [Socratic tutor](docs/guide.md#learn-with-the-socratic-tutor) beside the diagram and chat. Resize the panes, choose a sidebar position and adjust the theme, accent and spacing.
+- Use **Update diagram** to try a different example in any of the five styles. Undo the last edit locally. Chat and tutor drafts stay in place.
+- Press **⇧⌘D** to browse [Diagram history](docs/guide.md#save-a-diagram). Save a PNG on this Mac or enable automatic saving for a particular PR. Snapshots are static and can include private project details.
+
+Requires Apple silicon and macOS 14 or later. Build 13 is ad-hoc signed and has no Apple notarization.
+
 ## [0.11.0](https://github.com/ameya-deshmukh/pr-visualizer/releases/tag/v0.11.0) · 2026-12-16
 
 ### Turn a conversation into a diagram

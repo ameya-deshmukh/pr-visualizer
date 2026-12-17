@@ -73,7 +73,6 @@ struct PaneDivider: View {
             .frame(width: vertical ? 3 : 38, height: vertical ? 38 : 3)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .contentShape(Rectangle())
-            .background(DividerCursor(vertical: vertical))
             .onHover { hovering = $0 }
             .gesture(DragGesture(minimumDistance: 2, coordinateSpace: .global)
                 .onChanged { drag in
@@ -98,6 +97,7 @@ struct PaneDivider: View {
             .accessibilityValue("\(Int(size.value)) points")
             .accessibilityAdjustableAction { step($0 == .increment ? 1 : -1) }
             .help("Drag to resize \(name). Double-click to reset.")
+            .dividerPointer(vertical: vertical)
     }
 
     private func step(_ direction: CGFloat) {
@@ -117,20 +117,12 @@ extension View {
     }
 }
 
-private struct DividerCursor: NSViewRepresentable {
-    let vertical: Bool
-
-    func makeNSView(context: Context) -> CursorView {
-        let view = CursorView()
-        view.cursor = vertical ? .resizeLeftRight : .resizeUpDown
-        return view
-    }
-
-    func updateNSView(_ view: CursorView, context: Context) {}
-
-    final class CursorView: NSView {
-        var cursor = NSCursor.arrow
-        override func resetCursorRects() { addCursorRect(visibleRect, cursor: cursor) }
-        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+private extension View {
+    @ViewBuilder func dividerPointer(vertical: Bool) -> some View {
+        if #available(macOS 15, *) {
+            pointerStyle(vertical ? .columnResize : .rowResize)
+        } else {
+            overlay { ResizeCursors.divider(vertical: vertical).allowsHitTesting(false) }
+        }
     }
 }

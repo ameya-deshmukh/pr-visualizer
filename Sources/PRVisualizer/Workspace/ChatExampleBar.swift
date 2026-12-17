@@ -46,19 +46,14 @@ struct ChatExampleBar: View {
                 Text("\(view.draft.count)/\(limit)").font(.caption.monospacedDigit()).foregroundStyle(.red)
             }
             if view.working {
-                ProgressView().controlSize(.small)
+                TypingDots().accessibilityLabel("Generating an example")
                 Button("Cancel") { view.cancel() }
             } else {
                 let enabled = view.canSend && !chat.drawing
                 Button { view.ask(in: workspace) } label: {
-                    Label("Ask \(workspace.harness.name)", systemImage: "arrow.up")
-                        .font(.callout.weight(.semibold)).fixedSize()
-                        .padding(.horizontal, 13).frame(height: studio.compact ? 28 : 32)
-                        .foregroundStyle(enabled ? studio.onAccent : studio.accent)
-                        .background(studio.accent.opacity(enabled ? 1 : 0.11), in: Capsule())
-                        .contentShape(Capsule())
+                    Label("Ask \(workspace.harness.name)", systemImage: "arrow.up").fixedSize()
                 }
-                .buttonStyle(.plain).disabled(!enabled).help(disclosure)
+                .buttonStyle(ChatSendStyle()).disabled(!enabled).help(disclosure)
             }
         }
         .padding(.leading, 5).padding(studio.compact ? 4 : 6)

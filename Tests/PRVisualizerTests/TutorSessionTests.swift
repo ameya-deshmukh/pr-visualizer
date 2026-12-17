@@ -44,6 +44,7 @@ struct TutorSessionTests {
         tutor.draft = "SECRET DRAFT"
         for action in [SocraticLesson.Action.hint, .explain] {
             tutor.send(action, in: state)
+            #expect(tutor.pendingAnswer == nil)
             try await wait(tutor)
             #expect(tutor.error == nil && tutor.draft == "SECRET DRAFT")
         }
@@ -51,19 +52,37 @@ struct TutorSessionTests {
         for text in ["broken", "invalid finish"] {
             tutor.draft = text
             tutor.send(.answer(text), in: state)
+            #expect(tutor.pendingAnswer == text)
             try await wait(tutor)
+            #expect(tutor.pendingAnswer == nil)
             #expect(tutor.error != nil && tutor.lesson.turns.count == 3 && tutor.draft == text)
         }
         for (text, goal) in [("guess", SocraticLesson.Stage.predict), ("Friday", .trace), ("guard", .challenge), ("tie", nil)] {
             tutor.draft = text
             tutor.send(.answer(text), in: state)
+            #expect(tutor.pendingAnswer == text)
             try await wait(tutor)
+            #expect(tutor.pendingAnswer == nil)
             #expect(tutor.error == nil && tutor.lesson.stage == goal && tutor.draft.isEmpty)
         }
         tutor.send(.hint, in: state)
         #expect(!tutor.busy && tutor.lesson.turns.count == 7)
         tutor.restart()
         #expect(tutor.lesson.stage == .predict && tutor.lesson.turns.isEmpty)
+    }
+
+    @Test func cancelledAnswersReturnToTheDraftWithoutAddingATurn() async throws {
+        let state = workspace()
+        let tutor = state.tutor
+        tutor.show(selection: nil)
+        tutor.send(.start, in: state)
+        try await wait(tutor)
+        tutor.draft = "Friday"
+        tutor.send(.answer(tutor.draft), in: state)
+        #expect(tutor.pendingAnswer == "Friday" && tutor.busy)
+        tutor.cancel()
+        #expect(tutor.pendingAnswer == nil && tutor.draft == "Friday" && !tutor.busy)
+        #expect(tutor.lesson.turns.count == 1)
     }
 
     @Test func chatAndTopicDraftsStaySeparateAcrossLayoutAndStyleChanges() async throws {

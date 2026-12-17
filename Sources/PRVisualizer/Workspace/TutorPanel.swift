@@ -16,6 +16,7 @@ struct TutorPanel: View {
     let openFile: (String) -> Void
     @FocusState.Binding var answering: Bool
     @Environment(\.studio) private var studio
+    @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var info = false
 
     private var tutor: TutorSession { workspace.tutor }
@@ -149,9 +150,8 @@ struct TutorPanel: View {
                     ForEach(lesson.turns.indices, id: \.self) { index in
                         let turn = lesson.turns[index]
                         if case .answer(let answer) = turn.action {
-                            Text(verbatim: answer).padding(10)
-                                .background(studio.accent.opacity(0.10), in: .rect(cornerRadius: 12))
-                                .frame(maxWidth: .infinity, alignment: .trailing).padding(.leading, 28)
+                            SentMessage(text: answer).padding(.leading, 28)
+                                .accessibilityLabel("Your answer, \(answer)").transition(.identity)
                         }
                         VStack(alignment: .leading, spacing: 9) {
                             if turn.question.isEmpty {
@@ -168,13 +168,24 @@ struct TutorPanel: View {
                             }
                             FileLinks(paths: turn.files, openFile: openFile)
                         }
+                        .modifier(ChatBubble(outgoing: false))
+                        .frame(maxWidth: 720, alignment: .leading)
                         .frame(maxWidth: .infinity, alignment: .leading).id(index)
+                        .transition(.opacity.combined(with: .scale(scale: 0.97, anchor: .topLeading)))
+                    }
+                    if let answer = tutor.pendingAnswer {
+                        SentMessage(text: answer, pending: true).padding(.leading, 28)
+                            .accessibilityLabel("Your answer, \(answer)").id("pending").transition(.identity)
                     }
                 }
                 .textSelection(.enabled).padding(15)
+                .animation(reduced ? nil : .snappy(duration: 0.23), value: lesson.turns.count)
             }
             .onChange(of: lesson.turns.count, initial: true) {
                 scroll.scrollTo(lesson.turns.count - 1, anchor: .top)
+            }
+            .onChange(of: tutor.pendingAnswer) {
+                if tutor.pendingAnswer != nil { scroll.scrollTo("pending", anchor: .bottom) }
             }
         }.id(tutor.focus)
     }
@@ -182,7 +193,7 @@ struct TutorPanel: View {
     @ViewBuilder private var controls: some View {
         if tutor.busy {
             HStack {
-                ProgressView().controlSize(.small)
+                TypingDots().accessibilityHidden(true)
                 Text("Waiting for \(provider)…").foregroundStyle(.secondary)
                 Spacer()
                 Button("Cancel", action: tutor.cancel)
@@ -233,7 +244,7 @@ struct TutorPanel: View {
                 Button { tutor.send(.answer(tutor.draft), in: workspace) } label: {
                     Image(systemName: "arrow.up").fontWeight(.bold)
                 }
-                .buttonStyle(PrimaryActionStyle(accent: studio.accent, foreground: studio.onAccent))
+                .buttonStyle(ChatSendStyle())
                 .disabled(!valid).accessibilityLabel("Send answer").help("Send answer (⌘Return)")
                 .keyboardShortcut(answering ? KeyboardShortcut(.return, modifiers: .command) : nil)
             }

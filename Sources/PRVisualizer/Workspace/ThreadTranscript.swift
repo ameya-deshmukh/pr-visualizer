@@ -26,12 +26,14 @@ struct ThreadTranscript: View {
     let harness: Harness
     let accent: Color
     let openFile: (String) -> Void
+    @Binding var exchangeHeight: CGFloat
     @Environment(DiagramQuestions.self) private var questions
     @Environment(\.studio) private var studio
     @Environment(\.accessibilityReduceMotion) private var reduced
 
     var body: some View {
         let rows = questions.transcript
+        let latest = rows.last?.id
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: studio.compact ? 12 : 18) {
@@ -46,11 +48,16 @@ struct ThreadTranscript: View {
                                     .transition(.opacity.combined(with: .scale(scale: 0.97, anchor: .topLeading)))
                             }
                         }
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                            if row.id == latest && row.reply != nil { exchangeHeight = height }
+                        }
+                        .padding(.bottom, row.reply == nil ? studio.rowInset : 0)
                         .animation(reduced ? nil : .snappy(duration: 0.23), value: row.reply != nil)
                     }
                 }
                 .textSelection(.enabled)
-                .padding(.horizontal, studio.compact ? 12 : 16).padding(.vertical, studio.rowInset)
+                .padding(.horizontal, studio.compact ? 12 : 16)
+                .padding(.top, studio.rowInset).padding(.bottom, questions.asking ? 0 : studio.rowInset)
             }
             .onChange(of: questions.turns.count, initial: true) {
                 if let last = rows.last, last.reply != nil { proxy.scrollTo("reply-\(last.id)", anchor: .top) }

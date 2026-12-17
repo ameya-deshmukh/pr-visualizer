@@ -51,6 +51,7 @@ struct ExplanationBar: View {
     @State private var dropping = false
     @State private var headerHeight: CGFloat = 0
     @State private var footerHeight: CGFloat = 0
+    @State private var exchangeHeight: CGFloat = 0
     var panes = PanePreferences()
 
     private var accent: Color { studio.accent }
@@ -64,8 +65,10 @@ struct ExplanationBar: View {
         let normal = workspace.tutor.presented && questions.turns.count <= 1
             ? min(260, max(208, availableHeight * 0.4))
             : min(335, max(216, availableHeight * 0.47))
-        return .chat(panes.chat, height: availableHeight - gap, controls: headerHeight + footerHeight,
-                     transcript: started ? normal + (showImages ? 58 : 0) : 0)
+        let controls = headerHeight + footerHeight
+        let fit = min(335, controls + exchangeHeight + studio.rowInset * 2 + 2)
+        return .chat(panes.chat, height: availableHeight - gap, controls: controls,
+                     transcript: started ? max(fit, normal + (showImages ? 58 : 0)) : 0)
     }
     private var disclosure: String {
         let input = workspace.harness == .codex ? "question, attached images" : "question"
@@ -80,7 +83,8 @@ struct ExplanationBar: View {
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { headerHeight = $0 }
             if started {
                 Divider()
-                ThreadTranscript(harness: workspace.harness, accent: accent, openFile: openFile)
+                ThreadTranscript(harness: workspace.harness, accent: accent, openFile: openFile,
+                                 exchangeHeight: $exchangeHeight)
                 Divider()
             } else {
                 Spacer(minLength: 0)

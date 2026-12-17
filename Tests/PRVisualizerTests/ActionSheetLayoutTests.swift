@@ -5,6 +5,18 @@ import Testing
 
 @MainActor
 struct ActionSheetLayoutTests {
+    @Test func onlyRequiredFailuresGetTheBlockingHeadline() throws {
+        let json = Data(#"{"name":"Tests","conclusion":"FAILURE","isRequired":false}"#.utf8)
+        let job = try JSONDecoder().decode(ReviewReadiness.Check.self, from: json)
+        let facts = InboxFacts(baseSHA: String(repeating: "b", count: 40), decision: "REVIEW_REQUIRED")
+        let report = ReviewReadiness(facts: facts, checks: [job], reviewers: ["dev"], partial: false)
+        #expect(report.headline == "Needs approval")
+        let pull = try #require(Demo.pulls.first)
+        let view = ReviewStatusCard(pull: pull, report: report).frame(width: 490)
+        let size = NSHostingView(rootView: view).fittingSize
+        #expect(size.width == 490 && size.height > 90 && size.height < 320)
+    }
+
     @Test(arguments: [false, true])
     func longBranchesAndWarningsStayWithinTheMinimumWindow(compact: Bool) {
         let branch = String(repeating: "very-long-component/", count: 48) + "main"

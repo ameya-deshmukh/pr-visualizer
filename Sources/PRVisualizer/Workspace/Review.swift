@@ -264,6 +264,7 @@ struct Review: View {
                 Divider().frame(height: 16)
                 changedFiles
             }
+            DiagramHistoryButton(workspace: state)
             Spacer(minLength: 0)
             Button {
                 if state.tutor.presented { state.tutor.hide() }

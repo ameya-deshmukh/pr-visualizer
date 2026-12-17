@@ -95,6 +95,7 @@ private struct ChatDiagramPanel: View {
                     ProgressView().controlSize(.small)
                     Button("Cancel") { chat.cancelPicture() }
                 } else if chat.picture != nil {
+                    DiagramHistoryButton(workspace: workspace, chat: true)
                     generateButton
                 }
                 ExpandButton(name: "chat diagram", expanded: zoomed) { window?.zoom(nil) }

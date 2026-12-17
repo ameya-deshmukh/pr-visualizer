@@ -51,11 +51,11 @@ struct DiagramTimeline: View {
                     Text("All sources").tag(Source.all)
                     Text("PR diagrams").tag(Source.review)
                     ForEach(threads, id: \.self) { id in Text(threadName(id)).tag(Source.conversation(id)) }
-                }.labelsHidden().frame(width: 164)
+                }.labelsHidden().frame(width: 155, alignment: .leading)
                 Picker("Revision", selection: $revision) {
                     Text("All revisions").tag(nil as String?)
                     ForEach(revisions, id: \.self) { sha in Text(String(sha.prefix(8))).tag(Optional(sha)) }
-                }.labelsHidden().frame(width: 148)
+                }.labelsHidden().frame(width: 148, alignment: .leading)
                 Spacer()
                 Toggle("Auto-save for this PR", isOn: $automatic).toggleStyle(.switch).controlSize(.small)
                 if current {
@@ -69,10 +69,12 @@ struct DiagramTimeline: View {
                     .foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
             }
             HStack(spacing: 12) {
-                List(visible, selection: $selected) { entry in row(entry) }
-                    .listStyle(.plain).scrollContentBackground(.hidden)
-                    .frame(width: 231).studioPanel(cornerRadius: 13)
-                    .clipShape(.rect(cornerRadius: 13))
+                if !visible.isEmpty {
+                    List(visible, selection: $selected) { entry in row(entry) }
+                        .listStyle(.inset).scrollContentBackground(.hidden)
+                        .frame(width: 231).studioPanel(cornerRadius: 13)
+                        .clipShape(.rect(cornerRadius: 13))
+                }
                 if let entry = visible.first(where: { $0.id == selected }) {
                     SnapshotPreview(scope: scope, entry: entry, archive: storage.archive) {
                         entries.removeAll { $0.id == entry.id }
@@ -89,7 +91,7 @@ struct DiagramTimeline: View {
                              visible.isEmpty ? "Try a different source or revision." : "Use the list to revisit a saved diagram.")
                     }
                 }
-            }
+            }.frame(maxWidth: .infinity, maxHeight: .infinity)
             Text("Saved on this Mac as images only. Up to \(DiagramArchive.countLimit) snapshots or \(DiagramArchive.sizeLimitMiB) MiB per PR.")
                 .font(.callout).foregroundStyle(.secondary)
         }
@@ -108,12 +110,13 @@ struct DiagramTimeline: View {
                 let source = entry.thread.map { "\(threadName($0)) · \(entry.kind.rawValue.capitalized)" } ?? "PR diagram"
                 Text(source).font(.callout)
                 Text(entry.date.formatted(date: .abbreviated, time: .standard)).font(.caption)
+                    .foregroundStyle(.secondary)
                 HStack {
                     Text(String(entry.revision.prefix(8))).font(.system(.caption, design: .monospaced)).help(entry.revision)
                     if current && workspace.selected?.headSHA == entry.revision {
                         Text("Current revision").font(.caption)
                     }
-                }
+                }.foregroundStyle(.secondary)
             }
         }.padding(.vertical, 7)
     }

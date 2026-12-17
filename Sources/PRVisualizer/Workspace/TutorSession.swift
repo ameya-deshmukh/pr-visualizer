@@ -70,7 +70,7 @@ final class TutorSession {
             do {
                 let updated = try await lesson.responding(to: action, focus: focus, pull: pull, files: files,
                                                           harness: harness, using: workspace.runner)
-                guard !Task.isCancelled, workspace.selected == pull, workspace.harness == harness,
+                guard !Task.isCancelled, pull.sameContent(as: workspace.selected), workspace.harness == harness,
                       presented, self.focus == focus else { return }
                 pages[focus, default: Page()].lesson = updated
                 if case .answer(let answer) = action, draft == answer { draft = "" }

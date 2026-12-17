@@ -251,7 +251,7 @@ final class Workspace {
         defer { if !Task.isCancelled { buildingMap = false } }
         let map = try await client(source).repositoryMap(for: pull.repository)
         try Task.checkCancellation()
-        guard pull == selected else { throw CancellationError() }
+        guard pull.sameContent(as: selected) else { throw CancellationError() }
         if map != repositoryMap { responses[.eagle] = nil }
         maps.save(map, for: pull.repository, account: account)
         repositoryMap = map
@@ -278,7 +278,7 @@ final class Workspace {
                 let output = try await runner.generate(pull: pull, files: files, mode: mode,
                                                        harness: harness, map: repositoryMap)
                 try Task.checkCancellation()
-                guard pull == selected else { return }
+                guard pull.sameContent(as: selected) else { return }
                 responses[mode, default: [:]][harness] = output
             } catch {
                 if !Task.isCancelled { generationError = error.localizedDescription }
@@ -337,7 +337,8 @@ extension Workspace {
         target == mergeTarget && target.pull == selected && repositories.contains(target.pull.repository)
     }
 
-    enum Change { case squash, update, publish(ConflictProposal) }
+    enum Change { case markReady, squash, update, publish(ConflictProposal) }
+    private enum Outcome { case ready(MergeTarget), merged(String), reload(String) }
     enum ActionError: LocalizedError {
         case stale, verificationTimedOut, timedOut
         var errorDescription: String? {
@@ -380,15 +381,14 @@ extension Workspace {
         let request = Task {
             do {
                 try Task.checkCancellation()
-                let message = try await perform(change, on: target, using: service, login: login)
+                let outcome = try await perform(change, on: target, using: service, login: login)
                 try Task.checkCancellation()
                 guard selected == pull, self.source == source, account == login, mergeTarget == target else {
                     throw ActionError.stale
                 }
                 deadline.cancel()
                 pending = nil
-                actionNotice = message
-                advance(after: change, pull: pull)
+                advance(after: outcome, pull: pull, using: service)
                 completion(.success(()))
             } catch {
                 guard !Task.isCancelled else { return }
@@ -409,29 +409,40 @@ extension Workspace {
     }
 
     private func perform(_ change: Change, on target: MergeTarget, using service: GitHubClient,
-                         login: String) async throws -> String {
+                         login: String) async throws -> Outcome {
         let pull = target.pull
         switch change {
+        case .markReady:
+            return .ready(try await service.markReady(target, account: login, progress: report))
         case .squash:
             let commit = try await service.squash(target, account: login, progress: report)
-            return "Merged #\(pull.number) into \(pull.base) · \(commit.prefix(7))"
+            return .merged("Merged #\(pull.number) into \(pull.base) · \(commit.prefix(7))")
         case .update:
             try await service.updateBranch(target, account: login, progress: report)
-            return "GitHub accepted the update for #\(pull.number). Checks may restart."
+            return .reload("GitHub accepted the update for #\(pull.number). Checks may restart.")
         case .publish(let proposal):
             guard proposal.target == target else { throw ActionError.stale }
             let commit = try await proposal.publish(progress: report)
-            return "Pushed the resolution to \(pull.head) · \(commit.prefix(7)). Review the updated PR before merging."
+            return .reload("Pushed the resolution to \(pull.head) · \(commit.prefix(7)). Review the updated PR before merging.")
         }
     }
 
-    private func advance(after change: Change, pull: PullRequest) {
-        if case .squash = change {
+    private func advance(after outcome: Outcome, pull: PullRequest, using service: GitHubClient) {
+        switch outcome {
+        case .ready(let current):
+            if let index = pulls.firstIndex(of: pull) { pulls[index] = current.pull }
+            selected = current.pull
+            mergeTarget = current
+            actionNotice = "#\(pull.number) is ready for review."
+            if current.state == .checking { recheckStatus(current.pull, using: service, delay: true) }
+        case .merged(let message):
+            actionNotice = message
             let index = visiblePulls.firstIndex(of: pull) ?? 0
             pulls.removeAll { $0.id == pull.id }
             let remaining = visiblePulls
             select(remaining.indices.contains(index) ? remaining[index] : remaining.first)
-        } else {
+        case .reload(let message):
+            actionNotice = message
             // Invalidate all evidence for the previous tip, then wait for GitHub's asynchronous update.
             select(nil)
             reloadInbox(updated: pull)

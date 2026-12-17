@@ -26,7 +26,20 @@ private actor QueueFixture {
     }
 
     let reject: Bool
-    init(reject: Bool) { self.reject = reject }
+    private var draft: Bool
+    init(reject: Bool, draft: Bool = false) {
+        self.reject = reject
+        self.draft = draft
+    }
+
+    func markReady() async -> InboxResponse {
+        writes.append("graphql")
+        await pauseIfNeeded(.submit)
+        guard !reject else { return InboxResponse(status: 403) }
+        draft = false
+        let reply = #"{"data":{"markPullRequestReadyForReview":{"pullRequest":{"id":"PR_1"}}}}"#
+        return InboxResponse(status: 200, data: Data(reply.utf8))
+    }
 
     func get(_ path: String) async throws -> Data {
         await pauseIfNeeded(writes.isEmpty ? .verify : .confirm)
@@ -37,7 +50,8 @@ private actor QueueFixture {
             let status = number == 3 && !changed ? "behind" : "clean"
             return """
             {"number":\(number),"title":"\(number == 2 ? "Other" : "Task")","user":{"login":"dev"},
-             "state":"open","draft":false,"mergeable":true,"mergeable_state":"\(status)",
+             "state":"open","node_id":"PR_\(number)","draft":\(draft && number == 1),
+             "mergeable":true,"mergeable_state":"\(status)",
              "base":{"ref":"main","sha":"\(String(repeating: "a", count: 40))","repo":{"full_name":"org/app"}},
              "head":{"ref":"pr\(number)","sha":"\(sha)","repo":{"full_name":"org/app"}},
              "updated_at":"2026-01-0\(5 - number)T00:00:00Z"}
@@ -66,7 +80,8 @@ struct QueueTests {
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         let state = Workspace(defaults: defaults) { _ in
-            GitHubClient(get: { try await api.get($0) }, put: { path, _ in try await api.put(path) })
+            GitHubClient(get: { try await api.get($0) }, put: { path, _ in try await api.put(path) },
+                         graphql: { _ in await api.markReady() })
         }
         state.configure(.cli, login: "me", repositories: ["org/app"])
         try await wait(state)
@@ -124,6 +139,43 @@ struct QueueTests {
         state.select(state.visiblePulls.first)
         try await wait(state)
         #expect(size(of: controls).width == action.width + 8)
+    }
+
+    @Test(arguments: [true, false])
+    func draftActionPreservesReviewAndRequiresFreshConfirmation(reject: Bool) async throws {
+        let api = QueueFixture(reject: reject, draft: true)
+        let state = try await connected(api)
+        state.filter = "Task"
+        state.tutor.show(selection: nil)
+        state.tutor.draft = "In progress"
+        state.questions.select(DiagramSelection(text: "Sync", context: "Editor", files: []))
+        state.questions.question = "Which tab?"
+        let target = try #require(state.mergeTarget)
+        #expect(target.canMarkReady && !target.canSquash)
+        #expect(await api.writes.isEmpty)
+        await api.hold(.submit)
+        var result: Result<Void, Error>?
+        state.apply(.markReady, to: target) { result = $0 }
+        try await waitForStall(api)
+        #expect(state.writePhase == .submitting && state.selected?.isDraft == true)
+        state.apply(.markReady, to: target) { duplicate in
+            #expect(throws: Workspace.ActionError.self) { try duplicate.get() }
+        }
+        await api.release()
+        try await wait(state)
+        #expect(await api.writes == ["graphql"])
+        #expect(state.selected == state.pulls.first && state.selected?.isDraft == reject)
+        #expect(state.filter == "Task" && state.visiblePulls.map(\.number) == [1, 3])
+        #expect(state.tutor.presented && state.tutor.draft == "In progress")
+        #expect(state.questions.question == "Which tab?")
+        #expect(!state.canAct(on: target))
+        if reject {
+            #expect(throws: GitHubFailure.self) { try result?.get() }
+            #expect(state.actionNotice == nil && state.mergeTarget == nil)
+        } else {
+            try #require(result).get()
+            #expect(state.mergeTarget?.canSquash == true && state.actionNotice?.contains("#1") == true)
+        }
     }
 
     @Test func mergeAdvancesWithinFilterAndIgnoresDoubleSubmit() async throws {

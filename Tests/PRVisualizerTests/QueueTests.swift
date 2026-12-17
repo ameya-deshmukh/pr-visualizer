@@ -141,6 +141,55 @@ struct QueueTests {
         #expect(size(of: controls).width == action.width + 8)
     }
 
+    @Test func inboxDraftConfirmationPreservesTheOtherOpenPRAndFollowsTheRow() async throws {
+        let api = QueueFixture(reject: false, draft: true)
+        let state = try await connected(api)
+        let session = AgentSession(workspace: state)
+        let draft = try #require(state.selected)
+        let base = try #require(state.mergeTarget?.baseSHA)
+        let facts = InboxFacts(baseSHA: base, checks: "SUCCESS")
+        session.queue.replace(InboxSnapshot(pulls: [draft], facts: [draft.id: facts]))
+        session.queue.choose(.waiting)
+        session.queue.query = "Task"
+        let item = try #require(session.current)
+        state.select(state.pulls[1])
+        try await wait(state)
+        state.tutor.show(selection: nil)
+        state.tutor.draft = "Do not discard"
+        let target = try await session.prepare(item, in: state)
+        let sheet = Workspace(confirmation: target, from: state)
+        #expect(await api.writes.isEmpty)
+        sheet.apply(.markReady, to: target) { result in
+            if case .failure = result { Issue.record("Draft action failed") }
+        }
+        try await wait(sheet)
+        let open = try #require(sheet.selected)
+        state.reflectReady(open)
+        session.queue.reflectReady(open)
+        #expect(session.current?.pull == open && !open.isDraft)
+        #expect(session.queue.split == .review && session.queue.query == "Task")
+        #expect(state.selected?.number == 2 && state.pulls.first == open)
+        #expect(state.tutor.draft == "Do not discard")
+        #expect(!session.canPrepare(item, in: state))
+        #expect(await api.writes == ["graphql"])
+    }
+
+    @Test func offlineOrChangedInboxRowCannotBecomeReady() async throws {
+        let api = QueueFixture(reject: false, draft: true)
+        let state = try await connected(api)
+        let session = AgentSession(workspace: state)
+        let draft = try #require(state.selected)
+        let mismatched = InboxFacts(baseSHA: String(repeating: "f", count: 40))
+        session.queue.replace(InboxSnapshot(pulls: [draft], facts: [draft.id: mismatched]))
+        session.queue.choose(.waiting)
+        let item = try #require(session.current)
+        await #expect(throws: Workspace.ActionError.stale) { try await session.prepare(item, in: state) }
+        session.queue.replace(InboxSnapshot(pulls: [draft], facts: [draft.id: mismatched],
+                                            staleRepositories: [draft.repository]))
+        #expect(!session.canPrepare(item, in: state))
+        #expect(await api.writes.isEmpty)
+    }
+
     @Test(arguments: [true, false])
     func draftActionPreservesReviewAndRequiresFreshConfirmation(reject: Bool) async throws {
         let api = QueueFixture(reject: reject, draft: true)

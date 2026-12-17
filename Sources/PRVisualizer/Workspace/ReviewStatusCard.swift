@@ -45,8 +45,10 @@ struct ReviewStatusCard: View {
                 let failed = first.result == .failed
                 let state = failed ? "Failed" : first.result == .pending ? "Running" : "Unknown"
                 let role = first.isRequired.map { $0 ? "Required check" : "Optional check" } ?? "Check"
+                let detail = first.detail?.split(separator: "\n").first.map(String.init)
                 row(failed ? "xmark.circle" : "clock", first.label,
-                    jobs.count > 1 ? "\(role) · \(jobs.count - 1) more to inspect" : role, state, failed ? rose : amber)
+                    jobs.count > 1 ? "\(role) · \(jobs.count - 1) more to inspect" : detail.map { "\(role) · \($0)" } ?? role,
+                    state, failed ? rose : amber)
             } else if let checks = facts?.checks {
                 if pull.isDraft || parent != nil { Divider() }
                 let failed = ["ERROR", "FAILURE"].contains(checks)
@@ -112,19 +114,29 @@ struct ReviewStatusCard: View {
         .padding(.vertical, studio.compact ? 7 : 10)
     }
 
+    private var primary: PrimaryActionStyle {
+        PrimaryActionStyle(accent: studio.accent, foreground: studio.onAccent)
+    }
+
+    private var secondary: PrimaryActionStyle {
+        PrimaryActionStyle(accent: .primary.opacity(0.075), foreground: .primary)
+    }
+
     private var actions: some View {
         HStack(spacing: 10) {
             if pull.isDraft, let markReady {
-                Button("Mark ready…", action: markReady)
-                    .buttonStyle(PrimaryActionStyle(accent: studio.accent, foreground: studio.onAccent))
+                Button("Mark ready…", systemImage: "arrow.triangle.pull", action: markReady)
+                    .buttonStyle(primary).help("Mark ready for review (M)")
             }
             if !jobs.isEmpty {
                 Button(expanded ? "Hide details" : jobs.first?.result == .failed ? "Inspect failed check" : "Inspect checks") {
                     expanded.toggle()
-                }
+                }.buttonStyle(pull.isDraft || expanded ? secondary : primary)
+            } else if let url = pull.url, facts?.decision == "REVIEW_REQUIRED" || facts?.decision == "CHANGES_REQUESTED" {
+                Link("View reviews ↗", destination: url).buttonStyle(secondary)
             }
-            if let parent, let visitParent { Button("Open #\(parent)", action: visitParent) }
+            if let parent, let visitParent { Button("Open #\(parent)", action: visitParent).buttonStyle(secondary) }
             Spacer(minLength: 0)
-        }.padding(.vertical, jobs.isEmpty && markReady == nil && parent == nil ? 0 : 8)
+        }.font(.callout).padding(.vertical, 7)
     }
 }

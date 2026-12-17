@@ -8,6 +8,9 @@ struct InboxCommandTests {
         #expect(InboxCommand.matches("d").first == .diff)
         #expect(InboxCommand.matches("visualization") == [.visualize])
         #expect(InboxCommand.matches("socratic") == [.tutor])
+        #expect(InboxCommand.matches("mark ready") == [.markReady])
+        #expect(shortcut("m") == .markReady)
+        #expect(shortcut("m", typing: true) == nil)
         #expect(InboxCommand.matches("no match").isEmpty)
     }
 

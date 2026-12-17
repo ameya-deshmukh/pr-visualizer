@@ -10,6 +10,10 @@ In this fictional example, CI passed but the timestamp check on line 6 never ran
 
 ## Review a change
 
+In **Waiting**, choose a draft and press **M** or find **Mark ready for review…** in **⌘K**. Check the account, branch names and both commit IDs. Only **Mark ready for review** in the confirmation sheet changes the PR. This requests reviews from any code owners. The PR stays open, and the visualizer keeps its own selection and drafts.
+
+If a check fails, **Inspect failed check** shows the job, whether GitHub requires it and the first failure annotation when available. **Open check** leads to the job or the PR checks page. **Approval required** shows requested reviewers when available. A request does not imply that person must approve. **Open #…** takes you to the parent of a stacked PR. Hidden or incomplete rules can still block merging.
+
 1. Start in **Review**. Filter by repository, reported agent, CI or risk. Open the new-items indicator when you’re ready to see arrivals. **Waiting** includes drafts, running checks, apparent dependencies on open branches and PRs returned to their authors. **Snoozed** holds a revision until its wake time or a new push. **All** includes reviewed PRs that are still open.
 2. Check the author’s claim. For example, if a PR says drafts survive a reload, open the cited line and look for the code that restores a saved draft. Follow the walkthrough into the implementation and tests. A risk label reflects local rules such as sensitive file names, large changes or possible external writes. A standard rating can still miss a bug.
 3. For a second opinion, request independent analysis. Your selected Codex or Claude Code CLI receives the title, description, file names, counts and available patch excerpts. Check its citations and suggested test gap. The app reuses the result in memory for the same revision, provider and prompt version.
@@ -29,6 +33,7 @@ The Mac polls GitHub while the inbox is open. The target interval is 30 seconds 
 | E / D / V | Focus evidence / inspect the diff / choose a visualization |
 | T | Open the [Socratic tutor](guide.md#learn-with-the-socratic-tutor) for this PR |
 | A / R / C | Draft Looks good / Needs changes / Comment |
+| M | Preview marking the selected draft ready for review |
 | 1–5 in Needs changes | Choose a reason before typing the note |
 | ⌘Return | Confirm the displayed action in the composer |
 | S | Open snooze options or wake a snoozed PR |

@@ -105,6 +105,10 @@ struct PullActionSheet: View {
     let state: Workspace
     let target: MergeTarget
     var report: ReviewReadiness?
+    var readyOnly = false
+    var refreshInbox: (() -> Void)?
+    var didMarkReady: ((PullRequest) -> Void)?
+    var stillCurrent: () -> Bool = { true }
     @State private var fetched: ReviewReadiness?
     @State private var checking = false
     @State private var cardHeight: CGFloat = 64
@@ -117,7 +121,7 @@ struct PullActionSheet: View {
     @State private var readyInstead = false
 
     private var pull: PullRequest { target.pull }
-    private var markingReady: Bool { target.canMarkReady && (target.state == .draft || readyInstead) }
+    private var markingReady: Bool { target.canMarkReady && (target.state == .draft || readyInstead || readyOnly) }
     private var targetsBase: Bool { markingReady || (target.state != .conflicts && target.state != .behind) }
     private var working: Bool { preparing != nil || state.applying }
     private var heading: String {
@@ -164,6 +168,8 @@ struct PullActionSheet: View {
             } else if let phase = state.writePhase {
                 Text(verbatim: phase.help)
                     .lineSpacing(3).fixedSize(horizontal: false, vertical: true)
+            } else if !stillCurrent() {
+                details(Workspace.ActionError.stale.localizedDescription)
             } else if markingReady {
                 details("GitHub will ask any code owners to review this PR. The PR will stay open without merging.")
                 if target.state == .conflicts {
@@ -201,7 +207,7 @@ struct PullActionSheet: View {
                 if let url = pull.url {
                     Link("Open on GitHub", destination: url).font(.callout).foregroundStyle(studio.accent)
                 }
-                if markingReady && !working && error == nil && state.canAct(on: target) {
+                if markingReady && !working && error == nil && state.canAct(on: target) && stillCurrent() {
                     IconButton(title: "Refresh status", systemImage: "arrow.clockwise", action: reload)
                         .help("Refresh status")
                 }
@@ -267,7 +273,7 @@ struct PullActionSheet: View {
     }
 
     @ViewBuilder private var primaryButton: some View {
-        if error != nil || !state.canAct(on: target) {
+        if error != nil || !state.canAct(on: target) || !stillCurrent() {
             refresh
         } else if markingReady {
             Button("Mark ready for review") { apply(.markReady) }
@@ -294,7 +300,7 @@ struct PullActionSheet: View {
 
     private func reload() {
         dismiss()
-        state.refresh()
+        if let refreshInbox { refreshInbox() } else { state.refresh() }
     }
 
     private func prepare() {
@@ -314,10 +320,12 @@ struct PullActionSheet: View {
     }
 
     private func apply(_ change: Workspace.Change) {
-        guard !working else { return }
+        guard !working, stillCurrent() else { return }
         state.apply(change, to: target) { result in
             switch result {
-            case .success: dismiss()
+            case .success:
+                if case .markReady = change, let open = state.selected { didMarkReady?(open) }
+                dismiss()
             case .failure(let error):
                 proposal = nil
                 self.error = error.localizedDescription
